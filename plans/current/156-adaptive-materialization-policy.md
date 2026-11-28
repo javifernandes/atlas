@@ -278,3 +278,25 @@ changed relations once their references exist. Full rebuild remains the referenc
 Evidence Binding publication also applies a row diff. Only a successfully observed evidence source
 can remove bindings by absence. Explicit webhook evidence can still add or update a binding, and
 deleting a target still removes its dependent bindings. Rebuild preserves the same source boundary.
+
+The Plan Relation Binding adoption proof uses Ontahí's shared diff and ordered batch execution
+inside Atlas's existing publication transaction. The lock, admission checks, and accepted
+revision remain part of that transaction. The PostgreSQL integration test checks deletion before
+referenced plan removal, insertion after plan writes, preservation of unchanged row versions, and
+equivalence with a rebuild for the persisted binding rows and snapshot content.
+
+The declarative publication proof colocates the GitHub record mapping on Pull Request and the
+derived row mapping and lifecycle reactions on Evidence Binding. The projection transaction
+executes selected Entity Mutation Commands. The PostgreSQL fixture checks that an unchanged
+observation emits no events and a failed binding insert rolls back writes and deferred events.
+
+Atlas supplies the two replicated publications as a group. Core uses the declared dependencies
+to write Pull Requests before Evidence Bindings and to remove dependents first.
+
+Evidence Binding reads the observed revisions declared by `replicated.from` when deciding whether
+to reuse its materialization checkpoint. A Plan rename can resolve the same accepted GitHub
+directive to a new binding target. The PostgreSQL proof checks the old and new binding commands,
+post-commit Events, the published snapshot, and the unchanged Pull Request row version.
+
+The Plan rename fixture also passes with the published Ontahí `1.0.0-alpha.27` packages installed
+from npm, including the unchanged Pull Request row and both post-commit Events.

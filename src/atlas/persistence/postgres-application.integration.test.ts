@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
   atlasEntities,
+  EvidenceBindingChanged,
   type AtlasMergedPullRequestInput,
   type AtlasRepositoryPushInput,
 } from '../domain/atlas-application';
@@ -671,9 +672,19 @@ Durable Atlas projection.
     let otherFailed = false;
     let step = 0;
     const loadBindings = async () =>
-      (await evidencePool.query<{ pull_request_id: string; source_revision: string; row_version: string }>(
+      (await evidencePool.query<{ id: string; pull_request_id: string; source_revision: string; row_version: string }>(
         'SELECT *, xmin::text AS row_version FROM evidence_bindings ORDER BY id',
       )).rows;
+
+    const loadPullRequests = async () =>
+      (await evidencePool.query<{ id: string; row_version: string; source_revision: string }>(
+        'SELECT id, xmin::text AS row_version, source_revision FROM pull_requests ORDER BY id',
+      )).rows;
+    const loadPublishedSnapshot = async () =>
+      (await evidencePool.query<{ snapshot: unknown }>(
+        `SELECT snapshot_json::jsonb - 'generatedAt' AS snapshot
+         FROM projection_revisions ORDER BY started_at DESC LIMIT 1`,
+      )).rows[0]?.snapshot;
 
     try {
       await adminPool.query(`CREATE SCHEMA ${evidenceSchema}`);
@@ -691,14 +702,42 @@ Durable Atlas projection.
           sourceRevisions,
         }),
       });
+      const lifecycle: Array<{ bindingId: string; action: 'created' | 'deleted' }> = [];
+      evidenceAtlas.application.events.subscribe(EvidenceBindingChanged, ({ occurrence }) => {
+        lifecycle.push(occurrence.payload);
+      });
       await evidenceAtlas.reconcile({ trigger: 'bootstrap' });
       const before = await loadBindings();
+      const beforePullRequests = await loadPullRequests();
+      const beforeSnapshot = await loadPublishedSnapshot();
       expect(before).toHaveLength(4);
+      expect(lifecycle.map(event => event.action)).toEqual(Array(4).fill('created'));
+      lifecycle.length = 0;
 
       otherFailed = true;
       pullRequests = [kept, { ...changed, mergeCommitSha: 'changed-revision' }, added];
+      await evidencePool.query(`
+        CREATE FUNCTION reject_evidence_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'test evidence publication rollback'; END;
+        $$;
+        CREATE TRIGGER reject_evidence_insert BEFORE INSERT ON evidence_bindings
+          FOR EACH ROW EXECUTE FUNCTION reject_evidence_insert();
+      `);
+      await expect(evidenceAtlas.reconcile({ trigger: 'manual' })).rejects.toThrow();
+      expect(await loadBindings()).toEqual(before);
+      expect(await loadPullRequests()).toEqual(beforePullRequests);
+      expect(await loadPublishedSnapshot()).toEqual(beforeSnapshot);
+      expect(lifecycle).toEqual([]);
+      await evidencePool.query('DROP TRIGGER reject_evidence_insert ON evidence_bindings');
+
       await evidenceAtlas.reconcile({ trigger: 'manual' });
       const selective = await loadBindings();
+      const selectivePullRequests = await loadPullRequests();
+      expect(selectivePullRequests.find(row => row.id === kept.id))
+        .toEqual(beforePullRequests.find(row => row.id === kept.id));
+      expect(selectivePullRequests.find(row => row.id === changed.id)?.source_revision)
+        .toBe('changed-revision');
+      expect(selectivePullRequests.some(row => row.id === added.id)).toBe(true);
       expect(selective.map(row => row.pull_request_id)).toEqual([
         failed.id, kept.id, changed.id, added.id,
       ]);
@@ -707,7 +746,17 @@ Durable Atlas projection.
       expect(selective.find(row => row.pull_request_id === changed.id)?.source_revision)
         .toBe('changed-revision');
 
+      expect(lifecycle).toEqual([
+        { action: 'deleted', bindingId: before.find(row => row.pull_request_id === removed.id)?.id },
+        { action: 'created', bindingId: selective.find(row => row.pull_request_id === added.id)?.id },
+      ]);
+      lifecycle.length = 0;
+      await evidenceAtlas.reconcile({ trigger: 'manual' });
+      expect(lifecycle).toEqual([]);
+
       const selectiveSnapshot = await evidenceAtlas.getProjectionSnapshot();
+      const selectivePublishedSnapshot = await loadPublishedSnapshot();
+      expect(selectivePublishedSnapshot).toBeDefined();
       expect(selectiveSnapshot?.evidence).toHaveLength(4);
       await evidenceAtlas.reconcile({ trigger: 'rebuild' });
       const withoutRowVersion = (rows: Awaited<ReturnType<typeof loadBindings>>) =>
@@ -715,6 +764,9 @@ Durable Atlas projection.
       expect(withoutRowVersion(await loadBindings())).toEqual(withoutRowVersion(selective));
       const rebuiltSnapshot = await evidenceAtlas.getProjectionSnapshot();
       expect(rebuiltSnapshot?.evidence).toEqual(selectiveSnapshot?.evidence);
+      expect(await loadPublishedSnapshot()).toEqual(selectivePublishedSnapshot);
+      expect(await loadPullRequests()).toEqual(selectivePullRequests);
+      expect(lifecycle).toEqual([]);
 
       otherFailed = false;
       await evidenceAtlas.reconcile({ trigger: 'manual' });
@@ -724,6 +776,91 @@ Durable Atlas projection.
     } finally {
       await evidencePool.end();
       await adminPool.query(`DROP SCHEMA IF EXISTS ${evidenceSchema} CASCADE`);
+    }
+  }, postgresTestTimeout);
+
+  it('reconciles EvidenceBinding after a Plan rename with unchanged accepted GitHub evidence', async () => {
+    const dependencySchema = `atlas_dependency_${randomUUID().replaceAll('-', '')}`;
+    const dependencyPool = new Pool({ connectionString, options: `-c search_path=${dependencySchema}` });
+    const pullRequest: AtlasObservedPullRequest = {
+      ...observedPullRequest,
+      directives: [{ kind: 'implements', target: '116' }],
+    };
+    const acceptedPullRequestEvidence = [{
+      sourceId: 'atlas',
+      snapshot: {
+        frontier: '2026-09-02T01:00:00.000Z',
+        records: [{ id: pullRequest.id, record: pullRequest }],
+      },
+    }];
+    let renamed = false;
+    let step = 0;
+    const bindings = () => dependencyPool.query<{ id: string; plan_id: string }>(
+      'SELECT id, plan_id FROM evidence_bindings ORDER BY id',
+    );
+    const publishedPullRequest = () => dependencyPool.query(
+      'SELECT *, xmin::text AS row_version FROM pull_requests',
+    );
+
+    try {
+      await adminPool.query(`CREATE SCHEMA ${dependencySchema}`);
+      await runAtlasMigrations({ pool: dependencyPool });
+      const dependencyAtlas = createAtlasPostgresApplication({
+        pool: dependencyPool,
+        loadProjection: async () => ({
+          acceptedPullRequestEvidence,
+          evidenceFailures: [],
+          evidenceSourceIds: ['atlas'],
+          observedAt: new Date(Date.UTC(2026, 8, 2, 0, step++)).toISOString(),
+          observedPullRequests: [],
+          records: renamed
+            ? [{ ...sourceFiles[0]!, path: 'plans/current/116-storage.md' }, ...sourceFiles.slice(1)]
+                .map(normalizeAtlasSourceRecord)
+            : records,
+          sourceRevisions: renamed
+            ? sourceRevisions.map(revision => ({ ...revision, id: 'atlas:markdown:renamed', revision: 'renamed' }))
+            : sourceRevisions,
+        }),
+      });
+
+      await dependencyAtlas.reconcile({ trigger: 'bootstrap' });
+      const [oldBinding] = (await bindings()).rows;
+      expect(oldBinding?.plan_id).toBe('plan:atlas://plans/116-persistence');
+      const originalPullRequests = (await publishedPullRequest()).rows;
+      expect(originalPullRequests).toHaveLength(1);
+
+      const lifecycle: unknown[] = [];
+      dependencyAtlas.application.events.subscribe(EvidenceBindingChanged, ({ occurrence }) => {
+        lifecycle.push(occurrence.payload);
+      });
+      renamed = true;
+      await dependencyAtlas.reconcile({ trigger: 'manual' });
+
+      const [newBinding] = (await bindings()).rows;
+      expect((await bindings()).rows).toHaveLength(1);
+      expect(newBinding?.plan_id).toBe('plan:atlas://plans/116-storage');
+      expect((await publishedPullRequest()).rows).toEqual(originalPullRequests);
+      expect(lifecycle).toEqual([
+        { action: 'deleted', bindingId: oldBinding?.id },
+        { action: 'created', bindingId: newBinding?.id },
+      ]);
+      await expect(dependencyAtlas.getProjectionSnapshot()).resolves.toMatchObject({
+        evidence: [expect.objectContaining({ targetNodeId: newBinding?.plan_id })],
+      });
+      await expect(dependencyPool.query(
+        `SELECT diagnostics_json::jsonb -> 'pullRequestEvidenceMaterialization' AS evidence
+         FROM projection_revisions ORDER BY started_at DESC LIMIT 1`,
+      )).resolves.toMatchObject({
+        rows: [{ evidence: { mode: 'rebuilt', derivedPullRequestCount: 1 } }],
+      });
+
+      lifecycle.length = 0;
+      await dependencyAtlas.reconcile({ trigger: 'manual' });
+      expect(lifecycle).toEqual([]);
+      expect((await bindings()).rows).toEqual([newBinding]);
+    } finally {
+      await dependencyPool.end();
+      await adminPool.query(`DROP SCHEMA IF EXISTS ${dependencySchema} CASCADE`);
     }
   }, postgresTestTimeout);
 
@@ -1927,6 +2064,19 @@ Atlas-Session: ${explicitStreamId}`,
       ),
     ).toEqual([expect.objectContaining({ rowCount: before.length })]);
     const incrementalRecords = await loadSourceRecords();
+    const relationDelete = queryObservations.findIndex(
+      query => query.table === 'atlas_plan_relation_bindings' && query.statement === 'delete',
+    );
+    const planDelete = queryObservations.findIndex(
+      query => query.table === 'atlas_plans' && query.statement === 'delete',
+    );
+    const relationPut = queryObservations.findIndex(
+      query => query.table === 'atlas_plan_relation_bindings' && query.statement === 'insert',
+    );
+    expect(relationDelete).toBeGreaterThanOrEqual(0);
+    expect(planDelete).toBeGreaterThan(relationDelete);
+    expect(relationPut).toBeGreaterThan(planDelete);
+
     const incrementalRelations = await loadPlanRelations();
     expect(incrementalRelations).toHaveLength(2);
     expect(incrementalRelations).toContainEqual(
@@ -1969,6 +2119,7 @@ Atlas-Session: ${explicitStreamId}`,
          FROM projection_revisions ORDER BY started_at DESC LIMIT 1`,
     )).rows[0];
     const incrementalSnapshot = await projectionContent();
+    expect(incrementalSnapshot?.snapshot).toBeDefined();
     const contentRows = (rows: Awaited<ReturnType<typeof loadSourceRecords>>) =>
       rows.map(({ row_version: _version, ...record }) => record);
     await inventoryAtlas.reconcile({ trigger: 'rebuild' });
