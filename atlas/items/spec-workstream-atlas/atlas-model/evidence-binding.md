@@ -61,3 +61,8 @@ part of the atomic reconciliation boundary rather than a later presentation look
 
 Plan Overview exposes merged PR evidence bound directly to the Plan in a compact timeline beneath
 its section index. Readers can expand the history beyond the five most recent PRs.
+
+Evidence Binding declares Pull Request, Plan, and Item as replication dependencies. A change to
+a target identity can re-resolve an accepted GitHub directive while the Pull Request row stays
+the same. Publication applies the binding delta as Entity Mutation Commands in the projection
+transaction. Creation and deletion Reactions emit Evidence Binding Events after commit.

@@ -16,7 +16,9 @@ import {
   createInProcessTaskRuntime,
   createApplicationRuntimeProtocol,
   entity,
+  event,
   ontahi,
+  readReplicatedEntityDependencies,
   relation,
   type TaskConfig,
   type TaskRunListItem,
@@ -775,9 +777,39 @@ export const AtlasPlanRelationBinding = entity({
   },
 });
 
+export const EvidenceBindingChanged = event.define({
+  id: 'atlas.evidence-binding.changed',
+  version: 1,
+  description: 'An Atlas evidence relationship was created or removed.',
+  payload: graphSchema.object({
+    bindingId: field.id(),
+    action: field.enum(['created', 'deleted']),
+  }),
+});
+
 export const PullRequest = entity({
   name: 'PullRequest',
   fields: pullRequestFields,
+  replicated: {
+    source: (pullRequests: readonly AtlasObservedPullRequest[]) => pullRequests.map(pullRequest => ({
+      id: pullRequest.id,
+      authorAvatarUrl: pullRequest.authorAvatarUrl,
+      authorProviderAccountId: pullRequest.authorProviderAccountId,
+      authorLogin: pullRequest.authorLogin,
+      mergeCommitSha: pullRequest.mergeCommitSha,
+      mergedByAvatarUrl: pullRequest.mergedByAvatarUrl,
+      mergedByLogin: pullRequest.mergedByLogin,
+      mergedAt: pullRequest.mergedAt,
+      number: pullRequest.number,
+      repositoryFullName: pullRequest.repositoryFullName,
+      sourceId: pullRequest.sourceId,
+      sourceAuthority: 'github' as const,
+      sourceRevision: pullRequest.mergeCommitSha ?? pullRequest.mergedAt,
+      observedAt: pullRequest.mergedAt,
+      title: pullRequest.title,
+      url: pullRequest.url,
+    })),
+  },
   domainOperationDefaults: {
     authority: 'server',
     exposure: 'server-only',
@@ -818,6 +850,34 @@ export const PullRequest = entity({
 export const EvidenceBinding = entity({
   name: 'EvidenceBinding',
   fields: evidenceBindingFields,
+  replicated: {
+    from: () => [PullRequest, AtlasPlan, AtlasItem],
+    derive: ({ bindings, pullRequests }: ResolvedPullRequestEvidence) => {
+      const byId = new Map(pullRequests.map(pullRequest => [pullRequest.id, pullRequest]));
+      return bindings.map(binding => {
+        const pullRequest = byId.get(binding.pullRequestId);
+        if (!pullRequest) {
+          throw new Error(`Evidence binding ${binding.id} has no Pull Request source.`);
+        }
+        return {
+          ...binding,
+          sourceId: pullRequest.sourceId,
+          sourceAuthority: 'github' as const,
+          sourceRevision: pullRequest.mergeCommitSha ?? pullRequest.mergedAt,
+        };
+      });
+    },
+  },
+  reactions: ({ created, deleted }) => [
+    created({ id: 'atlas.evidence-binding.created', delivery: 'inline' }).emit(
+      EvidenceBindingChanged,
+      ({ delta }) => ({ bindingId: String(delta.created[0]?.values.id), action: 'created' as const }),
+    ),
+    deleted({ id: 'atlas.evidence-binding.deleted', delivery: 'inline' }).emit(
+      EvidenceBindingChanged,
+      ({ delta }) => ({ bindingId: String(delta.deleted[0]?.values.id), action: 'deleted' as const }),
+    ),
+  ],
   relations: {
     item: relation.belongsTo(AtlasItemRef, { via: 'itemId' }),
     plan: relation.belongsTo(AtlasPlan, { via: 'planId' }),
@@ -1070,25 +1130,23 @@ export const createAtlasPullRequestEvidenceMaterializer = (
     pullRequests: AtlasObservedPullRequest[],
     acceptedCollections: readonly AtlasAcceptedPullRequestEvidence[],
   ) => {
-    const targets = createHash('sha256')
-      .update(JSON.stringify({
-        items: source.items.map(({ id, path, nodeId }) => [id, path, nodeId]),
-        plans: source.plans.map(({ id, path, sourceId, key }) => [id, path, sourceId, key]),
-      }))
-      .digest('hex');
     // GitHub can revise a record at the inclusive timestamp boundary.
-    const frontier = createHash('sha256')
-      .update(
-        JSON.stringify({
-          collections: acceptedCollections.map(({ sourceId, snapshot }) => [
-            sourceId,
-            snapshot.frontier,
-          ]),
-          targets,
-          pullRequests,
-        }),
-      )
+    const pullRequestInput = {
+      collections: acceptedCollections.map(({ sourceId, snapshot }) => [sourceId, snapshot.frontier]),
+      pullRequests,
+    };
+    const dependencies = readReplicatedEntityDependencies(
+      EvidenceBinding,
+      new Map<string, unknown>([
+        [PullRequest.name, pullRequestInput],
+        [AtlasItem.name, source.items.map(({ id, path, nodeId }) => [id, path, nodeId])],
+        [AtlasPlan.name, source.plans.map(({ id, path, sourceId, key }) => [id, path, sourceId, key])],
+      ]),
+    );
+    const targets = createHash('sha256')
+      .update(JSON.stringify(dependencies.filter(([name]) => name !== PullRequest.name)))
       .digest('hex');
+    const frontier = createHash('sha256').update(JSON.stringify(dependencies)).digest('hex');
     const previous = checkpoint;
 
     if (previous?.acceptance.sourceFrontier === frontier) {
@@ -1529,40 +1587,8 @@ export const buildAtlasOntahiDatasetFromSource = (
           : [];
       }),
     ),
-    PullRequest: resolvedEvidence.pullRequests.map(pullRequest => ({
-      id: pullRequest.id,
-      authorAvatarUrl: pullRequest.authorAvatarUrl,
-      authorProviderAccountId: pullRequest.authorProviderAccountId,
-      authorLogin: pullRequest.authorLogin,
-      mergeCommitSha: pullRequest.mergeCommitSha,
-      mergedByAvatarUrl: pullRequest.mergedByAvatarUrl,
-      mergedByLogin: pullRequest.mergedByLogin,
-      mergedAt: pullRequest.mergedAt,
-      number: pullRequest.number,
-      repositoryFullName: pullRequest.repositoryFullName,
-      sourceId: pullRequest.sourceId,
-      sourceAuthority: 'github' as const,
-      sourceRevision: pullRequest.mergeCommitSha ?? pullRequest.mergedAt,
-      observedAt: pullRequest.mergedAt,
-      title: pullRequest.title,
-      url: pullRequest.url,
-    })),
-    EvidenceBinding: resolvedEvidence.bindings.map(binding => {
-      const pullRequest = resolvedEvidence.pullRequests.find(
-        candidate => candidate.id === binding.pullRequestId,
-      );
-
-      if (!pullRequest) {
-        throw new Error(`Evidence binding ${binding.id} has no Pull Request source.`);
-      }
-
-      return {
-        ...binding,
-        sourceId: pullRequest.sourceId,
-        sourceAuthority: 'github' as const,
-        sourceRevision: pullRequest.mergeCommitSha ?? pullRequest.mergedAt,
-      };
-    }),
+    PullRequest: PullRequest.replicated.source(resolvedEvidence.pullRequests),
+    EvidenceBinding: EvidenceBinding.replicated.derive(resolvedEvidence),
     ProjectionRevision: [
       {
         id: projectionRevisionId,
@@ -2121,6 +2147,7 @@ const composeAtlasOntahiApplication = <TStorage extends DataGraphDefaultStorage>
     tasks: input.tasks,
     capabilities: input.capabilities,
     entities: atlasEntities,
+    events: [EvidenceBindingChanged],
   });
   const runtimeProtocol = createApplicationRuntimeProtocol<AtlasRuntimeAuthority>({
     application,
