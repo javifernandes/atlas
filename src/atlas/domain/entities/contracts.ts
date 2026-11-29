@@ -24,6 +24,7 @@ export type AtlasCapabilities = {
 };
 
 export type AtlasMergedPullRequestInput = {
+  authorAvatarUrl?: string;
   authorProviderAccountId: string | null;
   authorLogin: string | null;
   body: string | null;

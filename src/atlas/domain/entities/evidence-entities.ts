@@ -37,6 +37,7 @@ const evidenceBindingFields = {
 };
 
 const MergedPullRequestInputSchema = graphSchema.object({
+  authorAvatarUrl: field.optional(field.string()),
   authorProviderAccountId: graphSchema.nullable(field.string()),
   authorLogin: graphSchema.nullable(field.string()),
   body: graphSchema.nullable(field.string()),

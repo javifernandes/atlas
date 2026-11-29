@@ -205,6 +205,8 @@ export const atlasWorkspaceSourceImportReadPolicy = {
     providerDeliveryId: { select: true },
     triggerRevision: { select: true },
     pullRequestNumber: { select: true },
+    pullRequestTitle: { select: true },
+    pullRequestAuthorAvatarUrl: { select: true },
     repository: { select: true },
     observedRevision: { select: true },
     status: { select: true },

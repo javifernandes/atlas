@@ -1240,7 +1240,7 @@ export const createAtlasPostgresApplication = (input: {
       const triggerRevision = 'after' in webhook
         ? webhook.after
         : webhook.mergeCommitSha;
-      const pullRequestNumber = 'number' in webhook ? webhook.number : null;
+      const pullRequest = 'number' in webhook ? webhook : null;
 
       yield* entities.AtlasWorkspaceSourceImport.insert({
         id,
@@ -1249,7 +1249,9 @@ export const createAtlasPostgresApplication = (input: {
         trigger,
         providerDeliveryId: webhook.deliveryId,
         triggerRevision,
-        pullRequestNumber,
+        pullRequestNumber: pullRequest?.number ?? null,
+        pullRequestTitle: pullRequest?.title ?? null,
+        pullRequestAuthorAvatarUrl: pullRequest?.authorAvatarUrl ?? null,
         repository: triggerSource.repository,
         observedRevision: null,
         sourceRevisionsJson: '[]',

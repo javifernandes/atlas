@@ -57,8 +57,10 @@ const parseMergedPullRequest = (payload: unknown, deliveryId: string | null) => 
   }
 
   const user = isRecord(pullRequest.user) ? pullRequest.user : null;
+  const authorAvatarUrl = user ? optionalString(user.avatar_url) : null;
 
   return {
+    ...(authorAvatarUrl ? { authorAvatarUrl } : {}),
     authorProviderAccountId:
       user && (typeof user.id === 'number' || typeof user.id === 'string')
         ? String(user.id)

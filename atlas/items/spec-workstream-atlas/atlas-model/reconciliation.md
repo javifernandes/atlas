@@ -86,6 +86,8 @@ executions instead of treating the legacy global projection as multi-tenant stat
 Workspace Settings presents these executions as operational History rather than Source
 configuration. Each entry keeps its trigger, lifecycle, timing, repository, and provider revision
 navigable so owners can diagnose stale or failed projections without reconstructing webhook logs.
+For merged Pull Requests, the entry carries the title and author avatar when available and links
+to GitHub by repository and Pull Request number.
 
 Workspace convergence is now accepted as an Ontahí Durable Operation rather than an initiating
 request that remains open until GitHub loading completes. Its primary Task subject is the
