@@ -23,3 +23,20 @@ When working in this repository:
 
 Do not copy external project plans or item trees into Atlas. Federation should preserve the source
 repository as authority.
+
+## Code organization
+
+- Keep modules small and cohesive. Aim for fewer than 1,000 lines per source file and fewer than
+  1,500 lines per test file. When a file approaches its threshold or mixes responsibilities,
+  extract a cohesive unit with a clear interface. Split large test suites by behavior and keep
+  their fixtures close to the tests.
+- When a directory reaches roughly 10 direct source and test files, review its structure before
+  adding more. Group related files by domain concept or feature, keeping tests next to their
+  implementation where practical. Keep framework-required layouts and cohesive groups where they
+  make navigation easier. Both thresholds are review signals.
+- Follow existing domain boundaries and dependency direction. Keep composition at the entry
+  point and expose a small public surface. Check for import cycles when moving code.
+- Prefer a functional core with explicit effects at the boundaries. Model state transitions and
+  projections as transformations of typed data, make events and derived state explicit, and
+  compose I/O using the existing Effect conventions where they fit. Use reactive primitives for
+  reactive flows and reuse existing tools before adding a dependency.
