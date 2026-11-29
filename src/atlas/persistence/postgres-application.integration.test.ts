@@ -214,6 +214,7 @@ Durable Atlas projection.
         '025-workspace-invitations.sql',
         '026-github-pull-request-evidence-replica.sql',
         '027-ontahi-github-evidence-replica.sql',
+        '028-workspace-import-pull-request-metadata.sql',
       ],
       skipped: [],
     });
@@ -1620,6 +1621,34 @@ Atlas-Session: not-a-session`,
       trigger_revision: push.after,
       status: 'completed',
     }]);
+    const pullRequest: AtlasMergedPullRequestInput = {
+      authorAvatarUrl: 'https://avatars.githubusercontent.com/u/101',
+      authorProviderAccountId: '101',
+      authorLogin: 'javi',
+      body: null,
+      deliveryId: 'workspace-delivery-pull-request',
+      installationId: push.installationId,
+      mergeCommitSha: 'workspace-pull-request-revision',
+      mergedAt: '2026-11-07T00:00:00.000Z',
+      number: 42,
+      repositoryFullName: push.repositoryFullName,
+      title: 'Improve workspace history',
+      url: 'https://github.com/javifernandes/atlas/pull/42',
+    };
+    await expect(workspaceAtlas.application.invokeOperation(
+      workspaceAtlas.application.graph.entities.PullRequest.domain.refreshAfterMerge,
+      pullRequest,
+    )).resolves.toMatchObject({ ok: true, value: { duplicate: false } });
+    await expect(pool.query(
+      `SELECT pull_request_title, pull_request_author_avatar_url
+       FROM atlas_workspace_source_imports
+       WHERE workspace_id = $1 AND provider_delivery_id = $2`,
+      [DEFAULT_ATLAS_WORKSPACE_ID, pullRequest.deliveryId],
+    )).resolves.toMatchObject({ rows: [{
+      pull_request_title: pullRequest.title,
+      pull_request_author_avatar_url: pullRequest.authorAvatarUrl,
+    }] });
+
     await expect(
       workspaceAtlas.getWorkspaceProjectionSnapshot(DEFAULT_ATLAS_WORKSPACE_ID),
     ).resolves.toMatchObject({ nodes: expect.any(Array) });

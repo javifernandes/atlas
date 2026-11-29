@@ -171,3 +171,7 @@ repository with delivery-level idempotency. Production deployment backfills the 
 tenant's owner, installation IDs, and initial partitioned projection before the route reads it as
 an ordinary Workspace. Progress and cancellation follow over this same execution identity rather
 than introducing a second task model.
+
+Merged Pull Request imports now carry the title and author avatar from the signed delivery
+when available. Existing rows recover metadata from matching published Pull Requests.
+History links directly to GitHub and uses the Pull Request number when the title is missing.

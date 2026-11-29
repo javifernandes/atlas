@@ -75,6 +75,8 @@ const AtlasWorkspaceSourceImportSchema = defineEntitySchema('AtlasWorkspaceSourc
   providerDeliveryId: field.nullable(field.string()),
   triggerRevision: field.nullable(field.string()),
   pullRequestNumber: field.nullable(field.number()),
+  pullRequestTitle: field.nullable(field.string()),
+  pullRequestAuthorAvatarUrl: field.nullable(field.string()),
   repository: field.nullable(field.string()),
   observedRevision: field.nullable(field.string()),
   status: field.enum([
@@ -182,6 +184,8 @@ const WorkspaceSourceImport = SourceImport.view('AtlasWorkspaceSourceImportSetti
   providerDeliveryId: true,
   triggerRevision: true,
   pullRequestNumber: true,
+  pullRequestTitle: true,
+  pullRequestAuthorAvatarUrl: true,
   repository: true,
   observedRevision: true,
   status: true,

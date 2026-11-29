@@ -430,12 +430,34 @@ describe('WorkspaceSettings', () => {
         observedRevision: 'abc123',
         providerDeliveryId: null,
         pullRequestNumber: null,
+        pullRequestTitle: null,
+        pullRequestAuthorAvatarUrl: null,
         repository: 'acme/product',
         startedAt: '2026-11-05T12:00:00.000Z',
         status: 'failed',
         trigger: 'connection',
         triggerRevision: null,
         triggerSourceId: 'source-1',
+      }, {
+        id: 'import-2',
+        repository: 'acme/product',
+        trigger: 'pull-request',
+        pullRequestNumber: 42,
+        pullRequestTitle: 'Improve workspace history',
+        pullRequestAuthorAvatarUrl: 'https://avatars.githubusercontent.com/u/101',
+        startedAt: '2026-11-05T12:01:00.000Z',
+        completedAt: '2026-11-05T12:01:02.000Z',
+        status: 'completed',
+      }, {
+        id: 'import-3',
+        repository: 'acme/legacy',
+        trigger: 'pull-request',
+        pullRequestNumber: 43,
+        pullRequestTitle: null,
+        pullRequestAuthorAvatarUrl: null,
+        startedAt: '2026-11-05T12:02:00.000Z',
+        completedAt: '2026-11-05T12:02:02.000Z',
+        status: 'completed',
       }] }));
 
     render(
@@ -443,7 +465,13 @@ describe('WorkspaceSettings', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Import history' })).toBeInTheDocument();
-    expect(screen.getByText('acme/product')).toBeInTheDocument();
+    expect(screen.getAllByText('acme/product')).toHaveLength(2);
+    const pullRequest = screen.getByRole('link', { name: 'Improve workspace history' });
+    expect(pullRequest).toHaveAttribute('href', 'https://github.com/acme/product/pull/42');
+    expect(pullRequest.querySelector('img')).toHaveAttribute('src', 'https://avatars.githubusercontent.com/u/101');
+    const fallback = screen.getByRole('link', { name: 'PR #43' });
+    expect(fallback).toHaveAttribute('href', 'https://github.com/acme/legacy/pull/43');
+    expect(fallback.querySelector('img')).toBeNull();
     expect(screen.getByRole('link', { name: /abc123/ })).toHaveAttribute(
       'href',
       'https://github.com/acme/product/tree/abc123',

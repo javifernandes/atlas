@@ -364,6 +364,8 @@ const WorkspaceImportHistory = ({
     providerDeliveryId: string | null;
     triggerRevision: string | null;
     pullRequestNumber: number | null;
+    pullRequestTitle: string | null;
+    pullRequestAuthorAvatarUrl: string | null;
     repository: string | null;
     observedRevision: string | null;
     status: string;
@@ -450,13 +452,26 @@ const WorkspaceImportHistory = ({
                   <div className='mt-1 flex flex-wrap items-center gap-x-3 gap-y-1'>
                   {sourceImport.pullRequestNumber && sourceImport.repository ? (
                     <a
-                      className='inline-flex items-center gap-1 font-mono text-[11px] text-primary hover:underline'
+                      className='inline-flex min-w-0 items-center gap-1.5 text-xs text-primary hover:underline'
                       href={`https://github.com/${sourceImport.repository}/pull/${sourceImport.pullRequestNumber}`}
                       rel='noreferrer'
                       target='_blank'
                     >
-                      PR #{sourceImport.pullRequestNumber}
-                      <ExternalLink className='size-3' />
+                      {sourceImport.pullRequestAuthorAvatarUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          alt=''
+                          className='size-5 shrink-0 rounded-full bg-muted object-cover'
+                          height={20}
+                          loading='lazy'
+                          src={sourceImport.pullRequestAuthorAvatarUrl}
+                          width={20}
+                        />
+                      ) : null}
+                      <span className='truncate'>
+                        {sourceImport.pullRequestTitle?.trim() || `PR #${sourceImport.pullRequestNumber}`}
+                      </span>
+                      <ExternalLink className='size-3 shrink-0' aria-hidden='true' />
                     </a>
                   ) : null}
                   {sourceImport.triggerRevision && sourceImport.repository ? (
