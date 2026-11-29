@@ -504,7 +504,7 @@ export const buildAtlasOntahiDatasetFromSource = (
           : [];
       }),
     ),
-    PullRequest: PullRequest.replicated.source(resolvedEvidence.pullRequests),
+    PullRequest: PullRequest.replicated.source.project(resolvedEvidence.pullRequests),
     EvidenceBinding: EvidenceBinding.replicated.derive(resolvedEvidence),
     ProjectionRevision: [
       {

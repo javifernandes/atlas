@@ -2,11 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import {
-  createInMemoryReplicatedCollectionStorage,
-  createReplicatedCollectionAcceptanceRunner,
   type AcceptedCollectionSnapshot,
   type ReplicatedCollectionStorage,
 } from '@ontahi/core';
+
+import type { ReplicatedEntityCollectionSource } from '@ontahi/core/runtime/server';
 
 import { getAtlasGitHubRequestHeaders } from './installation-client';
 import { githubRepositoryCacheTag, parseGitHubRepositoryName } from './repository';
@@ -395,29 +395,62 @@ export const fetchAtlasPullRequestEvidenceChanges = async (input: {
   return { changes, complete, fetchedPullRequestCount, frontier };
 };
 
-export const loadAtlasPullRequestEvidenceObservation = async (input: {
+export const pullRequestsFromAcceptedEvidence = (
+  collections: readonly AtlasAcceptedPullRequestEvidence[],
+): AtlasObservedPullRequest[] =>
+  collections.flatMap(({ sourceId, snapshot }) =>
+    snapshot.records.map(({ record }) => ({ ...record, sourceId })),
+  );
+
+
+type GitHubPullRequestSourceContext = {
+  source: AtlasGitHubEvidenceSource;
   fetcher?: typeof fetch;
-  replicaStore?: AtlasPullRequestEvidenceReplicaStore;
-  repoRoot: string;
-  sources?: AtlasGitHubEvidenceSource[];
-}) => {
-  const sources = input.sources ?? listAtlasGitHubEvidenceSources(input.repoRoot);
-  const storage = input.replicaStore ??
-    createInMemoryReplicatedCollectionStorage<AtlasObservedPullRequest, string | null>();
-  const results = await Promise.allSettled(
-    sources.map(async source => {
-      const startedAt = performance.now();
-      let githubFetchMs = 0;
-      const runner = createReplicatedCollectionAcceptanceRunner<AtlasObservedPullRequest, string | null>({
-        observe: async (frontier, mode) => {
+  requireComplete: boolean;
+  onFetch?: (durationMs: number) => void;
+};
+
+export const githubPullRequests = ({
+  repository,
+}: {
+  repository: string | ((source: AtlasGitHubEvidenceSource) => string);
+}) => ({
+  project: (pullRequests: readonly AtlasObservedPullRequest[]) => pullRequests.map(pullRequest => ({
+    id: pullRequest.id,
+    authorAvatarUrl: pullRequest.authorAvatarUrl,
+    authorProviderAccountId: pullRequest.authorProviderAccountId,
+    authorLogin: pullRequest.authorLogin,
+    mergeCommitSha: pullRequest.mergeCommitSha,
+    mergedByAvatarUrl: pullRequest.mergedByAvatarUrl,
+    mergedByLogin: pullRequest.mergedByLogin,
+    mergedAt: pullRequest.mergedAt,
+    number: pullRequest.number,
+    repositoryFullName: pullRequest.repositoryFullName,
+    sourceId: pullRequest.sourceId,
+    sourceAuthority: 'github' as const,
+    sourceRevision: pullRequest.mergeCommitSha ?? pullRequest.mergedAt,
+    observedAt: pullRequest.mergedAt,
+    title: pullRequest.title,
+    url: pullRequest.url,
+  })),
+  collection: (context: GitHubPullRequestSourceContext) => {
+    const source = {
+      ...context.source,
+      repositoryFullName: typeof repository === 'string' ? repository : repository(context.source),
+    };
+    return {
+      collectionId: githubEvidenceCollectionId(source.repositoryFullName),
+      observer: {
+        observe: async (acceptedFrontier, mode) => {
+          const frontier = mode === 'incremental' ? acceptedFrontier : null;
           const fetchStartedAt = performance.now();
           const observation = await fetchAtlasPullRequestEvidenceChanges({
-            fetcher: input.fetcher,
+            fetcher: context.fetcher,
             frontier,
             source,
           });
-          githubFetchMs += performance.now() - fetchStartedAt;
-          if (input.replicaStore && !observation.complete) {
+          context.onFetch?.(performance.now() - fetchStartedAt);
+          if (!observation.complete && (context.requireComplete || mode === 'validation' || mode === 'repair')) {
             throw new Error(`GitHub evidence page limit reached for ${source.repositoryFullName}.`);
           }
           const byId = new Map<string, AtlasPullRequestEvidenceReplicaChange>();
@@ -438,102 +471,12 @@ export const loadAtlasPullRequestEvidenceObservation = async (input: {
             completeness: mode === 'incremental' ? 'candidate' : 'complete',
           };
         },
-      }, { collectionId: githubEvidenceCollectionId(source.repositoryFullName), storage });
-      const incremental = await runner.run('incremental');
-      const result = incremental.diagnostics.some(({ code }) => code === 'missing-accepted-frontier')
-        ? await runner.run('bootstrap')
-        : incremental;
-      if (result.status !== 'accepted' || !result.snapshot || !result.metrics) {
-        throw new Error(result.diagnostics.map(({ message }) => message).join('; ') ||
-          'GitHub evidence replica acceptance failed.');
-      }
-
-      return {
-        githubFetchMs,
-        replicaAcceptanceMs: performance.now() - startedAt - githubFetchMs,
-        changedPullRequestCount: result.metrics.changed,
-        fetchedPullRequestCount: result.metrics.fetched,
-        acceptedCollection: { sourceId: source.sourceId, snapshot: result.snapshot },
-        reusedPullRequestCount: result.metrics.reused,
-      };
-    }),
-  );
-
-  const failures = results.flatMap((result, index) =>
-      result.status === 'rejected'
-        ? [
-            {
-              repositoryFullName: sources[index]?.repositoryFullName ?? 'unknown source',
-              sourceId: sources[index]?.sourceId ?? 'unknown',
-              message: result.reason instanceof Error ? result.reason.message : String(result.reason),
-            },
-          ]
-        : [],
-    );
-  const successfulSources = results.flatMap((result, index) =>
-    result.status === 'fulfilled' && sources[index] ? [sources[index]] : [],
-  );
-  const acceptedCollections = results.flatMap(result =>
-    result.status === 'fulfilled' ? [result.value.acceptedCollection] : [],
-  );
-  const pullRequests = pullRequestsFromAcceptedEvidence(acceptedCollections);
-  const fetchedPullRequestCount = results.reduce(
-    (count, result) => count + (result.status === 'fulfilled' ? result.value.fetchedPullRequestCount : 0),
-    0,
-  );
-  const changedPullRequestCount = results.reduce(
-    (count, result) => count + (result.status === 'fulfilled' ? result.value.changedPullRequestCount : 0),
-    0,
-  );
-  const reusedPullRequestCount = results.reduce(
-    (count, result) => count + (result.status === 'fulfilled' ? result.value.reusedPullRequestCount : 0),
-    0,
-  );
-
-  return {
-    acceptedCollections,
-    changedPullRequestCount,
-    failures,
-    fetchedPullRequestCount,
-    githubFetchMs: results.reduce(
-      (total, result) => total + (result.status === 'fulfilled' ? result.value.githubFetchMs : 0), 0,
-    ),
-    pullRequests,
-    reusedPullRequestCount,
-    replicaAcceptanceMs: results.reduce(
-      (total, result) => total + (result.status === 'fulfilled' ? result.value.replicaAcceptanceMs : 0), 0,
-    ),
-    successfulSources,
-  };
-};
-
-export const pullRequestsFromAcceptedEvidence = (
-  collections: readonly AtlasAcceptedPullRequestEvidence[],
-): AtlasObservedPullRequest[] =>
-  collections.flatMap(({ sourceId, snapshot }) =>
-    snapshot.records.map(({ record }) => ({ ...record, sourceId })),
-  );
-
-export const loadAtlasPullRequestEvidence = async (input: {
-  fetcher?: typeof fetch;
-  repoRoot: string;
-  strict?: boolean;
-}) => {
-  const observation = await loadAtlasPullRequestEvidenceObservation(input);
-
-  if (input.strict && observation.failures.length > 0) {
-    throw new Error(
-      `Atlas PR evidence reconciliation failed (${observation.failures
-        .map(failure => `${failure.repositoryFullName}: ${failure.message}`)
-        .join('; ')}).`,
-    );
-  }
-
-  for (const failure of observation.failures) {
-    process.stderr.write(
-      `Failed to load Atlas PR evidence from ${failure.repositoryFullName}: ${failure.message}\n`,
-    );
-  }
-
-  return observation.pullRequests;
-};
+      },
+    };
+  },
+} satisfies ReplicatedEntityCollectionSource<
+  GitHubPullRequestSourceContext,
+  AtlasObservedPullRequest,
+  string | null,
+  { id: string }
+>);

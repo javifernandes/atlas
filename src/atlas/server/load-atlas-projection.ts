@@ -1,7 +1,6 @@
-import {
-  loadAtlasPullRequestEvidenceObservation,
-  type AtlasPullRequestEvidenceReplicaStore,
-} from '../github/pull-request-evidence';
+import type { ReplicatedCollectionStorageCapability } from '@ontahi/core';
+
+import { loadAtlasPullRequestEvidenceObservation } from '../github/load-pull-request-evidence';
 import { loadAtlasReleaseEvidenceObservation } from '../github/release-evidence';
 import {
   loadAtlasSourceObservation,
@@ -138,7 +137,7 @@ export const loadAtlasProjectionInput = async (input: {
   fetcher?: typeof fetch;
   preferRemoteAtlas?: boolean;
   providerDeliveryId?: string | null;
-  pullRequestEvidenceReplicaStore?: AtlasPullRequestEvidenceReplicaStore;
+  activeStorage?: ReplicatedCollectionStorageCapability;
   reconciliationObserver?: AtlasReconciliationStageObserver;
   repositoryFullName?: string;
   repoRoot: string;
@@ -191,7 +190,7 @@ export const loadAtlasProjectionInput = async (input: {
       () =>
         loadAtlasPullRequestEvidenceObservation({
           fetcher: input.fetcher,
-          replicaStore: input.pullRequestEvidenceReplicaStore,
+          activeStorage: input.activeStorage,
           repoRoot: input.repoRoot,
         }),
       value => ({

@@ -7,10 +7,11 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createInMemoryReplicatedCollectionStorage } from '@ontahi/core';
 
+import { loadAtlasPullRequestEvidenceObservation } from './load-pull-request-evidence';
+
 import {
   fetchAtlasPullRequestEvidenceChanges,
   fetchAtlasPullRequestEvidence,
-  loadAtlasPullRequestEvidenceObservation,
   parseAtlasPullRequestDirectives,
   githubEvidenceCollectionId,
   type AtlasPullRequestEvidenceReplicaStore,

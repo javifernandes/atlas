@@ -3,10 +3,7 @@ import path from 'node:path';
 
 import type { Pool } from 'pg';
 
-import type { AtlasReconciliationRequest } from '../domain/atlas-application';
 import { createAtlasPostgresApplication } from '../persistence/postgres-application';
-import { createPostgresReplicatedCollectionStorage } from '@ontahi/postgres';
-import type { AtlasObservedPullRequest } from '../github/pull-request-evidence';
 import { loadAtlasProjectionInput } from './load-atlas-projection';
 import {
   createAtlasWorkspaceModelProviderResolver,
@@ -34,8 +31,6 @@ export const createAtlasPostgresComposition = (input: {
   repoRoot?: string;
 }) => {
   const repoRoot = input.repoRoot ?? getAtlasRepoRoot();
-  const pullRequestEvidenceReplicaStore =
-    createPostgresReplicatedCollectionStorage<AtlasObservedPullRequest, string | null>({ pool: input.pool });
 
   return createAtlasPostgresApplication({
     assistantProvider: createAtlasWorkspaceModelProviderResolver({
@@ -43,9 +38,9 @@ export const createAtlasPostgresComposition = (input: {
       secretStore: createAtlasSecretStore(),
     }),
     pool: input.pool,
-    reconcileWorkspaceSources: ({ sources }) =>
-      reconcileAtlasWorkspaceSources({ pullRequestEvidenceReplicaStore, repoRoot, sources }),
-    loadProjection: async (request: AtlasReconciliationRequest, baseline, reconciliationObserver) => {
+    reconcileWorkspaceSources: ({ sources }, activeStorage) =>
+      reconcileAtlasWorkspaceSources({ activeStorage, repoRoot, sources }),
+    loadProjection: async (request, baseline, reconciliationObserver, activeStorage) => {
       if (request.webhook) {
         input.invalidateRepository?.(request.webhook.repositoryFullName);
       }
@@ -58,7 +53,7 @@ export const createAtlasPostgresComposition = (input: {
             : undefined,
         preferRemoteAtlas: process.env.NODE_ENV === 'production',
         providerDeliveryId: request.webhook?.deliveryId,
-        pullRequestEvidenceReplicaStore,
+        activeStorage,
         reconciliationObserver,
         repositoryFullName: request.webhook?.repositoryFullName,
         repoRoot,
