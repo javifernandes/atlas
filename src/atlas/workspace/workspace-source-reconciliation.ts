@@ -1,12 +1,13 @@
+import type { ReplicatedCollectionStorageCapability } from '@ontahi/core';
+
+import { loadAtlasPullRequestEvidenceObservation } from '../github/load-pull-request-evidence';
 import { createHash } from 'node:crypto';
 
 import { buildAtlasOntahiDataset, buildAtlasOntahiDatasetFromSource } from '../domain/atlas-application';
 import type { materializeAtlasParsedRecords } from '../markdown/parsed-record-materialization';
 import {
-  loadAtlasPullRequestEvidenceObservation,
   type AtlasGitHubEvidenceSource,
   type AtlasObservedPullRequest,
-  type AtlasPullRequestEvidenceReplicaStore,
 } from '../github/pull-request-evidence';
 import { parseGitHubRepositoryName } from '../github/repository';
 import type { PlanWorkstreamSnapshot } from '../model/snapshot';
@@ -51,7 +52,7 @@ export const reconcileAtlasWorkspaceSources = async (input: {
     failures: Array<{ repositoryFullName: string; message: string }>;
     pullRequests: AtlasObservedPullRequest[];
   }>;
-  pullRequestEvidenceReplicaStore?: AtlasPullRequestEvidenceReplicaStore;
+  activeStorage?: ReplicatedCollectionStorageCapability;
   repoRoot: string;
   sources: AtlasWorkspaceSourceReconciliationInput['sources'];
 }): Promise<AtlasWorkspaceSourceReconciliationResult> => {
@@ -74,11 +75,11 @@ export const reconcileAtlasWorkspaceSources = async (input: {
     return repositoryFullName ? [{ repositoryFullName, sourceId: source.id }] : [];
   });
   const observePullRequestEvidence = input.observePullRequestEvidence ??
-    (input.pullRequestEvidenceReplicaStore
+    (input.activeStorage
       ? ({ sources: selectedSources }: { sources: AtlasGitHubEvidenceSource[] }) =>
           loadAtlasPullRequestEvidenceObservation({
             fetcher: input.fetcher,
-            replicaStore: input.pullRequestEvidenceReplicaStore,
+            activeStorage: input.activeStorage,
             repoRoot: input.repoRoot,
             sources: selectedSources,
           })

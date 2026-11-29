@@ -67,6 +67,7 @@ const EvidenceBindingRef = entity.ref('EvidenceBinding');
 import type { AtlasObservedPullRequest } from '../../github/pull-request-evidence';
 import type { ResolvedPullRequestEvidence } from '../atlas-evidence-resolution';
 import { AtlasItem } from './atlas-item';
+import { githubPullRequests, type AtlasGitHubEvidenceSource } from '../../github/pull-request-evidence';
 import { AtlasPlan } from './atlas-plan';
 import { AtlasItemRef } from './atlas-item-ref';
 import { AtlasExecutionStreamActivityRef } from './execution-entity-refs';
@@ -81,28 +82,13 @@ export const EvidenceBindingChanged = event.define({
   }),
 });
 
+const repository = (source: AtlasGitHubEvidenceSource) => source.repositoryFullName;
+
 export const PullRequest = entity({
   name: 'PullRequest',
   fields: pullRequestFields,
   replicated: {
-    source: (pullRequests: readonly AtlasObservedPullRequest[]) => pullRequests.map(pullRequest => ({
-      id: pullRequest.id,
-      authorAvatarUrl: pullRequest.authorAvatarUrl,
-      authorProviderAccountId: pullRequest.authorProviderAccountId,
-      authorLogin: pullRequest.authorLogin,
-      mergeCommitSha: pullRequest.mergeCommitSha,
-      mergedByAvatarUrl: pullRequest.mergedByAvatarUrl,
-      mergedByLogin: pullRequest.mergedByLogin,
-      mergedAt: pullRequest.mergedAt,
-      number: pullRequest.number,
-      repositoryFullName: pullRequest.repositoryFullName,
-      sourceId: pullRequest.sourceId,
-      sourceAuthority: 'github' as const,
-      sourceRevision: pullRequest.mergeCommitSha ?? pullRequest.mergedAt,
-      observedAt: pullRequest.mergedAt,
-      title: pullRequest.title,
-      url: pullRequest.url,
-    })),
+    source: githubPullRequests({ repository }),
   },
   domainOperationDefaults: {
     authority: 'server',

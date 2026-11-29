@@ -1,3 +1,4 @@
+import type { ReplicatedCollectionStorageCapability } from '@ontahi/core';
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -292,14 +293,18 @@ export const createAtlasPostgresApplication = (input: {
   invalidatePresentation?: () => void;
   loadProjection: (
     request: AtlasReconciliationRequest,
-    baseline?: AtlasProjectionSourceBaseline,
-    reconciliationObserver?: AtlasReconciliationStageObserver,
+    baseline: AtlasProjectionSourceBaseline | undefined,
+    reconciliationObserver: AtlasReconciliationStageObserver | undefined,
+    activeStorage: ReplicatedCollectionStorageCapability,
   ) => Promise<AtlasProjectionInput>;
   observePostgresQueries?: boolean;
   onPostgresQuery?: (observation: AtlasPostgresQueryObservation) => void;
   parseRecordArtifact?: typeof parseAtlasSourceRecordArtifact;
   pool: Pick<Pool, 'connect' | 'query'>;
-  reconcileWorkspaceSources?: AtlasWorkspaceSourceReconciler['reconcile'];
+  reconcileWorkspaceSources?: (
+    request: Parameters<AtlasWorkspaceSourceReconciler['reconcile']>[0],
+    activeStorage: ReplicatedCollectionStorageCapability,
+  ) => ReturnType<AtlasWorkspaceSourceReconciler['reconcile']>;
 }) => {
   let reconcileProjection: (
     request: AtlasReconciliationRequest,
@@ -394,11 +399,9 @@ export const createAtlasPostgresApplication = (input: {
   const evidenceMaterializationStore =
     createAtlasParsedRecordMaterializationStore<AtlasPullRequestEvidenceCheckpoint['state']>(pool);
   const parsedRecordMaterializationStore = createAtlasParsedRecordMaterializationStore(pool);
+  const storage = createPostgresDataGraphStorage({ pool, overrides: atlasPostgresMappingOverrides });
   const atlas = createAtlasOntahiApplicationWithStorage({
-    storage: createPostgresDataGraphStorage({
-      pool,
-      overrides: atlasPostgresMappingOverrides,
-    }),
+    storage,
     taskStorage,
     tasks: { runtime: createInProcessTaskRuntime({ storage: taskStorage }) },
     capabilities,
@@ -1067,7 +1070,7 @@ export const createAtlasPostgresApplication = (input: {
     const projection = await input.loadProjection({
       catchUpSince: catchUpSince.iso,
       trigger: 'catch-up',
-    });
+    }, undefined, undefined, storage);
     const dataset = buildAtlasOntahiDataset(
       projection.records,
       projection.observedPullRequests,
@@ -1270,7 +1273,7 @@ export const createAtlasPostgresApplication = (input: {
               ? [{ id: source.sourceId, repository: source.repository, ref: source.ref }]
               : [],
           ),
-        }),
+        }, storage),
         catch: cause => cause,
       }).pipe(Effect.matchEffect({
         onFailure: cause => {
@@ -1412,7 +1415,7 @@ export const createAtlasPostgresApplication = (input: {
 
                   return reconciliationObserver.measure(
                     'load-projection-input',
-                    () => input.loadProjection(request, baseline, reconciliationObserver),
+                    () => input.loadProjection(request, baseline, reconciliationObserver, storage),
                     value => ({
                       evidenceFailureCount: value.evidenceFailures.length,
                       incremental: Boolean(value.sourceChangeSet),

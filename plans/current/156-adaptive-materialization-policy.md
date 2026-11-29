@@ -300,3 +300,12 @@ post-commit Events, the published snapshot, and the unchanged Pull Request row v
 
 The Plan rename fixture also passes with the published Ontahí `1.0.0-alpha.27` packages installed
 from npm, including the unchanged Pull Request row and both post-commit Events.
+
+Pull Request now declares the GitHub collection source. Atlas selects the repository from its
+Source registration and supplies the active Entity adapter to the declared source runner.
+The existing accepted collection is reused under the same repository identity. The Plan rename
+fixture reads through the GitHub adapter and verifies the accepted frontier in PostgreSQL.
+
+With Ontahí `1.0.0-alpha.28` installed from npm, the fixture passed using the published source
+runner and the active PostgreSQL adapter. The unchanged GitHub frontier and Pull Request row
+were preserved while the renamed Plan replaced the binding and emitted both lifecycle Events.

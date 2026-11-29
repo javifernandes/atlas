@@ -18,6 +18,7 @@ import {
   type AtlasMergedPullRequestInput,
   type AtlasRepositoryPushInput,
 } from '../domain/atlas-application';
+import { loadAtlasPullRequestEvidenceObservation } from '../github/load-pull-request-evidence';
 import type { AtlasObservedPullRequest } from '../github/pull-request-evidence';
 import { normalizeAtlasSourceRecord } from '../sources/normalized-source';
 import {
@@ -783,17 +784,16 @@ Durable Atlas projection.
   it('reconciles EvidenceBinding after a Plan rename with unchanged accepted GitHub evidence', async () => {
     const dependencySchema = `atlas_dependency_${randomUUID().replaceAll('-', '')}`;
     const dependencyPool = new Pool({ connectionString, options: `-c search_path=${dependencySchema}` });
-    const pullRequest: AtlasObservedPullRequest = {
-      ...observedPullRequest,
-      directives: [{ kind: 'implements', target: '116' }],
-    };
-    const acceptedPullRequestEvidence = [{
-      sourceId: 'atlas',
-      snapshot: {
-        frontier: '2026-09-02T01:00:00.000Z',
-        records: [{ id: pullRequest.id, record: pullRequest }],
-      },
-    }];
+    const frontier = '2026-09-02T01:00:00.000Z';
+    const fetcher: typeof fetch = async () => Response.json([{
+      number: observedPullRequest.number,
+      title: observedPullRequest.title,
+      body: 'Atlas-Implements: 116',
+      html_url: observedPullRequest.url,
+      merged_at: observedPullRequest.mergedAt,
+      updated_at: frontier,
+      merge_commit_sha: observedPullRequest.mergeCommitSha,
+    }]);
     let renamed = false;
     let step = 0;
     const bindings = () => dependencyPool.query<{ id: string; plan_id: string }>(
@@ -808,23 +808,37 @@ Durable Atlas projection.
       await runAtlasMigrations({ pool: dependencyPool });
       const dependencyAtlas = createAtlasPostgresApplication({
         pool: dependencyPool,
-        loadProjection: async () => ({
-          acceptedPullRequestEvidence,
-          evidenceFailures: [],
-          evidenceSourceIds: ['atlas'],
-          observedAt: new Date(Date.UTC(2026, 8, 2, 0, step++)).toISOString(),
-          observedPullRequests: [],
-          records: renamed
-            ? [{ ...sourceFiles[0]!, path: 'plans/current/116-storage.md' }, ...sourceFiles.slice(1)]
-                .map(normalizeAtlasSourceRecord)
-            : records,
-          sourceRevisions: renamed
-            ? sourceRevisions.map(revision => ({ ...revision, id: 'atlas:markdown:renamed', revision: 'renamed' }))
-            : sourceRevisions,
-        }),
+        loadProjection: async (_request, _baseline, _observer, activeStorage) => {
+          const evidence = await loadAtlasPullRequestEvidenceObservation({
+            activeStorage,
+            fetcher,
+            repoRoot: process.cwd(),
+            sources: [{ sourceId: 'atlas', repositoryFullName: observedPullRequest.repositoryFullName }],
+          });
+          expect(evidence.failures).toEqual([]);
+          expect(evidence.acceptedCollections[0]?.snapshot.frontier).toBe(frontier);
+          return {
+            acceptedPullRequestEvidence: evidence.acceptedCollections,
+            evidenceFailures: evidence.failures,
+            evidenceSourceIds: evidence.successfulSources.map(source => source.sourceId),
+            observedAt: new Date(Date.UTC(2026, 8, 2, 0, step++)).toISOString(),
+            observedPullRequests: [],
+            records: renamed
+              ? [{ ...sourceFiles[0]!, path: 'plans/current/116-storage.md' }, ...sourceFiles.slice(1)]
+                  .map(normalizeAtlasSourceRecord)
+              : records,
+            sourceRevisions: renamed
+              ? sourceRevisions.map(revision => ({ ...revision, id: 'atlas:markdown:renamed', revision: 'renamed' }))
+              : sourceRevisions,
+          };
+        },
       });
 
       await dependencyAtlas.reconcile({ trigger: 'bootstrap' });
+      await expect(dependencyPool.query(
+        "SELECT snapshot ->> 'frontier' AS frontier FROM ontahi_replicated_collections WHERE collection_id = $1",
+        ['atlas:github-evidence:javifernandes/atlas'],
+      )).resolves.toMatchObject({ rows: [{ frontier }] });
       const [oldBinding] = (await bindings()).rows;
       expect(oldBinding?.plan_id).toBe('plan:atlas://plans/116-persistence');
       const originalPullRequests = (await publishedPullRequest()).rows;
