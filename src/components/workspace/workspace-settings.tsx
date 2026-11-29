@@ -380,6 +380,27 @@ const WorkspaceImportHistory = ({
     AtlasWorkspaceAdministrationClient.domain.reconcileSources,
   );
   const [message, setMessage] = useState<string | null>(null);
+  const [repository, setRepository] = useState('');
+  const [page, setPage] = useState(0);
+  const repositories = [...new Set(imports.flatMap(row => row.repository ?? []))].sort();
+  const filtered = imports.filter(row => !repository || row.repository === repository);
+  const pageSize = 10;
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, pageCount - 1);
+  const visibleImports = filtered.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+  const counts = new Map<string, number>();
+  for (const row of filtered) {
+    const day = new Date(row.startedAt).toISOString().slice(0, 10);
+    counts.set(day, (counts.get(day) ?? 0) + 1);
+  }
+  const today = new Date();
+  const days = Array.from({ length: 14 }, (_, index) => {
+    const date = new Date(today);
+    date.setUTCDate(today.getUTCDate() - (13 - index));
+    const day = date.toISOString().slice(0, 10);
+    return { day, count: counts.get(day) ?? 0 };
+  });
+  const peak = Math.max(1, ...days.map(day => day.count));
 
   const retry = async () => {
     setMessage(null);
@@ -401,15 +422,15 @@ const WorkspaceImportHistory = ({
   }, [reconcileSources.runError?.message]);
 
   return (
-    <section className='grid gap-5'>
-      <div className='flex items-end justify-between gap-4'>
+    <section className='grid gap-4'>
+      <div className='flex flex-wrap items-start justify-between gap-3'>
         <div className='grid gap-1'>
           <div className='flex items-center gap-2'>
             <History className='size-5 text-primary' />
             <h2 className='text-xl font-medium'>Import history</h2>
           </div>
           <p className='text-sm text-muted-foreground'>
-            Imports and repository events that changed—or failed to change—this Workspace.
+            Recent imports and repository events for this Workspace.
           </p>
         </div>
         <button
@@ -428,25 +449,56 @@ const WorkspaceImportHistory = ({
             : 'Import now'}
         </button>
       </div>
+      {imports.length > 0 ? (
+        <div className='flex flex-wrap items-end justify-between gap-x-6 gap-y-3 rounded-lg border border-border px-3 py-2.5'>
+          <div className='grid min-w-0 flex-1 gap-1'>
+            <p className='text-xs text-muted-foreground'>Daily activity · Last 14 days (UTC) · Recent imports only</p>
+            <ol aria-label='Daily import counts' className='flex h-7 max-w-xs items-end gap-1'>
+              {days.map(({ day, count }) => (
+                <li
+                  className={`min-w-0 flex-1 rounded-t-sm ${count ? 'bg-primary/50' : 'bg-muted-foreground/25'}`}
+                  key={day}
+                  style={{ height: `${Math.max(8, (count / peak) * 100)}%` }}
+                  title={`${day}: ${count} loaded imports`}
+                >
+                  <span className='sr-only'>{day}: {count} loaded imports</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          {repositories.length > 1 ? (
+            <select
+              aria-label='Filter by repository'
+              className='h-8 max-w-full rounded-md border border-border bg-background px-2 text-xs'
+              onChange={event => {
+                setRepository(event.target.value);
+                setPage(0);
+              }}
+              value={repository}
+            >
+              <option value=''>All repositories</option>
+              {repositories.map(name => <option key={name} value={name}>{name}</option>)}
+            </select>
+          ) : null}
+        </div>
+      ) : null}
       <div className='overflow-hidden rounded-xl border border-border'>
-        {imports.length === 0 ? (
+        {visibleImports.length === 0 ? (
           <p className='px-4 py-6 text-sm text-muted-foreground'>
             No imports have run for this Workspace yet.
           </p>
         ) : (
-          imports.map(sourceImport => {
+          visibleImports.map(sourceImport => {
             const duration = importDuration(sourceImport.startedAt, sourceImport.completedAt);
             return (
               <div
-                className='grid gap-3 border-b border-border/70 px-4 py-4 last:border-b-0 sm:grid-cols-[1fr_auto]'
+                className='grid gap-1 border-b border-border/70 px-3 py-2 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-4'
                 key={sourceImport.id}
               >
                 <div className='min-w-0'>
-                  <p className='truncate text-sm font-medium'>
-                    {sourceImport.repository ?? 'All active Sources'}
-                  </p>
                   <p className='truncate text-xs text-muted-foreground'>
-                    {sourceImport.trigger} · {new Date(sourceImport.startedAt).toLocaleString()}
+                    <span className='font-medium text-foreground'>{sourceImport.repository ?? 'All active Sources'}</span>
+                    {' · '}{sourceImport.trigger} · {new Date(sourceImport.startedAt).toLocaleString()}
                     {duration ? ` · ${duration}` : ''}
                   </p>
                   <div className='mt-1 flex flex-wrap items-center gap-x-3 gap-y-1'>
@@ -511,6 +563,15 @@ const WorkspaceImportHistory = ({
           })
         )}
       </div>
+      {pageCount > 1 ? (
+        <div aria-label='Import history pagination' className='flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground'>
+          <span aria-live='polite'>{currentPage * pageSize + 1}–{currentPage * pageSize + visibleImports.length} of {filtered.length} recent imports</span>
+          <div className='flex gap-2'>
+            <button className='rounded-md border border-border px-3 py-1.5 disabled:opacity-40' disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)} type='button'>Newer</button>
+            <button className='rounded-md border border-border px-3 py-1.5 disabled:opacity-40' disabled={currentPage + 1 === pageCount} onClick={() => setPage(currentPage + 1)} type='button'>Older</button>
+          </div>
+        </div>
+      ) : null}
       {message ? <p className='text-xs text-destructive' role='alert'>{message}</p> : null}
     </section>
   );
@@ -841,33 +902,33 @@ export const WorkspaceSettings = ({
     );
 
   return (
-    <main className='min-h-screen bg-background px-6 py-12 text-foreground'>
+    <main className='min-h-screen bg-background px-6 py-6 text-foreground lg:py-8'>
       <WorkspaceSyncActivity runs={syncRuns} />
-      <div className='mx-auto grid w-full max-w-7xl gap-8'>
-        <header className='grid gap-2'>
+      <div className='mx-auto grid w-full max-w-7xl items-start gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8'>
+        <aside className='grid gap-4 lg:sticky lg:top-6'>
+        <header className='grid gap-1'>
           <Link className='text-sm text-muted-foreground hover:text-foreground' href={`/w/${workspace.slug}`}>
             ← Back to Atlas
           </Link>
           <p className='font-mono text-xs uppercase tracking-[0.18em] text-muted-foreground'>
             Workspace settings
           </p>
-          <h1 className='text-3xl font-semibold'>{workspace.name}</h1>
+          <h1 className='break-words text-2xl font-semibold'>{workspace.name}</h1>
           <p className='text-sm text-muted-foreground'>
             /{workspace.slug} · {workspace.visibility}
           </p>
         </header>
 
-        <div className='grid items-start gap-10 lg:grid-cols-[15rem_minmax(0,1fr)]'>
           <nav
             aria-label='Workspace settings sections'
-            className='grid gap-1 lg:sticky lg:top-8'
+            className='flex flex-wrap gap-1 lg:grid'
           >
             {settingsSections.map(section => {
               const active = section.id === activeSection;
               return (
                 <Link
                   aria-current={active ? 'page' : undefined}
-                  className={`grid gap-0.5 rounded-md border-l-2 px-4 py-3 transition-colors ${
+                  className={`grid gap-0.5 rounded-md border-l-2 px-3 py-2 transition-colors ${
                     active
                       ? 'border-primary bg-muted text-foreground'
                       : 'border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground'
@@ -876,11 +937,12 @@ export const WorkspaceSettings = ({
                   key={section.id}
                 >
                   <span className='text-sm font-medium'>{section.label}</span>
-                  <span className='text-xs'>{section.description}</span>
+                  <span className='hidden text-xs lg:block'>{section.description}</span>
                 </Link>
               );
             })}
           </nav>
+        </aside>
 
           <div className='min-w-0'>
             {activeSection === 'general' ? (
@@ -1101,7 +1163,6 @@ export const WorkspaceSettings = ({
               </div>
             ) : null}
           </div>
-        </div>
       </div>
     </main>
   );

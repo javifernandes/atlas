@@ -458,14 +458,24 @@ describe('WorkspaceSettings', () => {
         startedAt: '2026-11-05T12:02:00.000Z',
         completedAt: '2026-11-05T12:02:02.000Z',
         status: 'completed',
-      }] }));
+      }, ...Array.from({ length: 8 }, (_, index) => ({
+        id: `older-import-${index}`,
+        repository: 'acme/legacy',
+        trigger: 'pull-request',
+        pullRequestNumber: 100 + index,
+        pullRequestTitle: null,
+        pullRequestAuthorAvatarUrl: null,
+        startedAt: '2026-11-04T12:00:00.000Z',
+        completedAt: '2026-11-04T12:00:02.000Z',
+        status: 'completed',
+      }))] }));
 
     render(
       <WorkspaceSettings activeSection='history' viewer={viewer} workspaceRole='owner' />,
     );
 
     expect(screen.getByRole('heading', { name: 'Import history' })).toBeInTheDocument();
-    expect(screen.getAllByText('acme/product')).toHaveLength(2);
+    expect(screen.getAllByText('acme/product', { selector: 'span' })).toHaveLength(2);
     const pullRequest = screen.getByRole('link', { name: 'Improve workspace history' });
     expect(pullRequest).toHaveAttribute('href', 'https://github.com/acme/product/pull/42');
     expect(pullRequest.querySelector('img')).toHaveAttribute('src', 'https://avatars.githubusercontent.com/u/101');
@@ -478,6 +488,16 @@ describe('WorkspaceSettings', () => {
     );
     expect(screen.getByText('GitHub tree unavailable')).toBeInTheDocument();
     expect(screen.getByText('failed')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Daily import counts' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'PR #107' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Older' }));
+    expect(screen.getByRole('link', { name: 'PR #107' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Older' })).toBeDisabled();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter by repository' }), {
+      target: { value: 'acme/product' },
+    });
+    expect(screen.getByRole('link', { name: 'Improve workspace history' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'PR #107' })).not.toBeInTheDocument();
   });
 
   it('requires the exact slug before deleting an owner Workspace', async () => {
