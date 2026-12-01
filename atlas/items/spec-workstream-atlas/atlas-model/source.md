@@ -135,3 +135,9 @@ feeds a Source ChangeSet to the same versioned Materializer used for remote obse
 precursor for `SourceRef`. It must not be conflated with an observed Source Revision or its import
 execution. Plan 155 can adopt the v0 contract incrementally without first renaming every physical
 table.
+
+The development watcher declares the local Markdown observer through Ontahí's replicated source
+contract. The active Entity storage keeps its accepted file inventory per Workspace and checkout.
+File timestamps and sizes select candidates to reread; content hashes determine whether the
+watcher needs to reconcile the Workspace projection. A failed scan leaves the accepted inventory
+available for the next observation.

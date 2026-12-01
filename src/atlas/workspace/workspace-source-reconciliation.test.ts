@@ -2,10 +2,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { createInMemoryDataGraphStorage } from '@ontahi/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { reconcileAtlasWorkspaceSources } from './workspace-source-reconciliation';
-import { observeLocalSourceInventory } from '../sources/local-source-inventory';
+import { createLocalMarkdownReplica } from '../sources/local-markdown-replica';
 import {
   materializeLocalWorkspace,
   type LocalWorkspaceMaterialization,
@@ -31,16 +32,19 @@ describe('Workspace Source reconciliation', () => {
     fs.writeFileSync(a, '# Plan A\n');
     fs.writeFileSync(b, '# Plan B\n');
     const input = { repoRoot, sources: [{ id: 'atlas', ref: 'main', repository: 'javifernandes/atlas' }] };
-    let inventory: ReturnType<typeof observeLocalSourceInventory>['inventory'] | undefined;
+    const activeStorage = createInMemoryDataGraphStorage({ dataset: {} });
     let previous: LocalWorkspaceMaterialization | undefined;
     const reconcile = async () => {
-      const observed = observeLocalSourceInventory(repoRoot, inventory);
+      const observed = await createLocalMarkdownReplica({
+        repoRoot, workspaceId: 'atlas',
+      }, activeStorage).run();
+      if (!observed.snapshot || !observed.metrics) throw new Error('Local observation failed');
       const read = vi.spyOn(fs, 'readFileSync');
       try {
         const result = await reconcileAtlasWorkspaceSources({
           ...input,
-          localSourceFiles: Array.from(observed.inventory, ([filePath, file]) => ({
-            path: filePath, content: file.content,
+          localSourceFiles: observed.snapshot.records.map(({ id, record }) => ({
+            path: id, content: record.content,
           })),
           parseSource: async source => {
             previous = await materializeLocalWorkspace(source, previous);
@@ -48,8 +52,7 @@ describe('Workspace Source reconciliation', () => {
           },
         });
         expect(read.mock.calls.filter(([file]) => file === a || file === b)).toEqual([]);
-        inventory = observed.inventory;
-        return { result, filesRead: observed.filesRead };
+        return { result, filesRead: observed.metrics.fetched };
       } finally {
         read.mockRestore();
       }

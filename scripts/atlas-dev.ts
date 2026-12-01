@@ -5,7 +5,7 @@ import {
   createSerializedDebouncedTask,
   observeLocalAtlasSource,
 } from '../src/atlas/sources/local-source-observer';
-import { observeLocalSourceInventory } from '../src/atlas/sources/local-source-inventory';
+import { createLocalMarkdownReplica } from '../src/atlas/sources/local-markdown-replica';
 import {
   materializeLocalWorkspace,
   type LocalWorkspaceMaterialization,
@@ -27,42 +27,46 @@ let watcher: ReturnType<typeof observeLocalAtlasSource> | undefined;
 let reconciliation: ReturnType<typeof createSerializedDebouncedTask> | undefined;
 
 if (sourceWatchEnabled && hasDatabase) {
-  let inventory: ReturnType<typeof observeLocalSourceInventory>['inventory'] | undefined;
+  let publishedContentRevision: string | undefined;
   let materialized: LocalWorkspaceMaterialization | undefined;
   const pendingHints = new Set<string>();
   reconciliation = createSerializedDebouncedTask(
     async reasons => {
       const initialObservation = reasons.includes('initial observation');
       for (const reason of reasons) pendingHints.add(reason);
-      const observation = observeLocalSourceInventory(repoRoot, inventory, {
-        hints: [...pendingHints],
-        full: initialObservation,
-      });
-      if (inventory && !initialObservation && observation.changes.length === 0) {
-        inventory = observation.inventory;
-        pendingHints.clear();
-        return;
-      }
-
-      process.stdout.write(`[atlas:source] reconciling /${workspaceSlug} (${reasons.join(', ')})\n`);
       let candidate: LocalWorkspaceMaterialization | undefined;
-      await runWorkspaceReconciliation(workspaceSlug, {
-        localSourceFiles: Array.from(observation.inventory, ([filePath, file]) => ({
-          path: filePath, content: file.content,
-        })),
-        parseSource: async input => {
-          candidate = await materializeLocalWorkspace(input, materialized);
-          return candidate.materialization.source;
-        },
+      let contentRevision: string | undefined;
+      let filesRead = 0;
+      await runWorkspaceReconciliation(workspaceSlug, async ({ activeStorage, workspaceId }) => {
+        const replica = createLocalMarkdownReplica({
+          repoRoot, workspaceId, hints: [...pendingHints],
+        }, activeStorage);
+        const observation = await replica.run(initialObservation ? 'repair' : undefined);
+        if (observation.status !== 'accepted' || !observation.snapshot || !observation.metrics) {
+          throw new Error(observation.diagnostics.map(({ message }) => message).join(', '));
+        }
+        contentRevision = observation.snapshot.frontier.contentRevision;
+        if (contentRevision === publishedContentRevision) return null;
+        filesRead = observation.metrics.fetched;
+        process.stdout.write(`[atlas:source] reconciling /${workspaceSlug} (${reasons.join(', ')})\n`);
+        return {
+          localSourceFiles: observation.snapshot.records.map(({ id, record }) => ({
+            path: id, content: record.content,
+          })),
+          parseSource: async input => {
+            candidate = await materializeLocalWorkspace(input, materialized);
+            return candidate.materialization.source;
+          },
+        };
       });
-      materialized = candidate;
-      if (materialized) {
-        const { parsedRecordCount, reusedRecordCount } = materialized.materialization;
+      publishedContentRevision = contentRevision;
+      if (candidate) {
+        materialized = candidate;
+        const { parsedRecordCount, reusedRecordCount } = candidate.materialization;
         process.stdout.write(
-          `[atlas:source] read ${observation.filesRead}, parsed ${parsedRecordCount}, reused ${reusedRecordCount}\n`,
+          `[atlas:source] read ${filesRead}, parsed ${parsedRecordCount}, reused ${reusedRecordCount}\n`,
         );
       }
-      inventory = observation.inventory;
       pendingHints.clear();
     },
     {
