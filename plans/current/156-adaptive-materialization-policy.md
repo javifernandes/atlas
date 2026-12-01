@@ -309,3 +309,8 @@ fixture reads through the GitHub adapter and verifies the accepted frontier in P
 With Ontahí `1.0.0-alpha.28` installed from npm, the fixture passed using the published source
 runner and the active PostgreSQL adapter. The unchanged GitHub frontier and Pull Request row
 were preserved while the renamed Plan replaced the binding and emitted both lifecycle Events.
+
+The development watcher now declares its filesystem observer as a replicated source. Its
+accepted inventory retains file metadata for the next scan, and an independent content digest
+decides whether the Workspace projection needs reconciliation. The replica uses the active
+Entity adapter and is scoped to the Workspace and checkout.

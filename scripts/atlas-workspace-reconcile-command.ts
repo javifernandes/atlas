@@ -1,3 +1,4 @@
+import type { ReplicatedCollectionStorageCapability } from '@ontahi/core';
 import { withInvocationContext } from '@ontahi/core/runtime/server';
 import { Pool } from 'pg';
 
@@ -12,12 +13,17 @@ import {
   type AtlasWorkspaceSourceReconciliationInput,
 } from '../src/atlas/workspace/workspace-source-reconciliation';
 
+type LocalObservation = Pick<
+  Parameters<typeof reconcileAtlasWorkspaceSources>[0],
+  'localSourceFiles' | 'parseSource'
+>;
+
 export const runWorkspaceReconciliation = async (
   workspaceSlug: string | undefined,
-  observation: Pick<
-    Parameters<typeof reconcileAtlasWorkspaceSources>[0],
-    'localSourceFiles' | 'parseSource'
-  > = {},
+  prepareObservation?: (input: {
+    activeStorage: ReplicatedCollectionStorageCapability;
+    workspaceId: string;
+  }) => Promise<LocalObservation | null>,
 ) => {
   if (!workspaceSlug) {
     throw new Error('Usage: pnpm db:reconcile:workspace <workspace-slug>');
@@ -48,6 +54,10 @@ export const runWorkspaceReconciliation = async (
 
     const repoRoot = getAtlasRepoRoot();
     const atlas = createAtlasPostgresComposition({ pool, repoRoot });
+    const prepared = prepareObservation
+      ? await prepareObservation({ activeStorage: atlas.application.storage, workspaceId: workspace.id })
+      : {};
+    if (!prepared) return;
     const operation = atlas.application.graph.entities.AtlasWorkspace.domain.reconcileSources;
     const invocation = await withInvocationContext(
       {
@@ -57,7 +67,7 @@ export const runWorkspaceReconciliation = async (
             ATLAS_WORKSPACE_SOURCE_RECONCILIATION_RESOURCE,
             {
               reconcile: ({ sources }: AtlasWorkspaceSourceReconciliationInput) =>
-                reconcileAtlasWorkspaceSources({ repoRoot, sources, ...observation }),
+                reconcileAtlasWorkspaceSources({ repoRoot, sources, ...prepared }),
             },
           ],
         ]),

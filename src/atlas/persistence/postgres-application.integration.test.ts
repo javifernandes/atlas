@@ -1,7 +1,8 @@
 // @vitest-environment node
 
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 
 import { inferPostgresMappings, inspectPostgresDataGraphSchema } from '@ontahi/postgres/data-graph';
@@ -20,6 +21,7 @@ import {
 } from '../domain/atlas-application';
 import { loadAtlasPullRequestEvidenceObservation } from '../github/load-pull-request-evidence';
 import type { AtlasObservedPullRequest } from '../github/pull-request-evidence';
+import { createLocalMarkdownReplica } from '../sources/local-markdown-replica';
 import { normalizeAtlasSourceRecord } from '../sources/normalized-source';
 import {
   atlasSourceRef,
@@ -247,6 +249,33 @@ Durable Atlas projection.
       toBeCreated: [],
       unsafeChanges: [],
     });
+  }, postgresTestTimeout);
+
+  it('resumes local Markdown observation through the active PostgreSQL Entity storage', async () => {
+    const repoRoot = await mkdtemp(path.join(os.tmpdir(), 'atlas-postgres-local-replica-'));
+    try {
+      await mkdir(path.join(repoRoot, 'plans'));
+      const file = path.join(repoRoot, 'plans/200-local.md');
+      await writeFile(file, '# Local Plan');
+      const context = { repoRoot, workspaceId: 'local-test' };
+      const activeStorage = atlas.application.storage;
+      const initial = await createLocalMarkdownReplica(context, activeStorage).run();
+      expect(initial).toMatchObject({ status: 'accepted', metrics: { fetched: 1, changed: 1 } });
+
+      const resumed = createLocalMarkdownReplica(context, activeStorage);
+      expect(await resumed.current()).toEqual(initial.snapshot);
+      await expect(resumed.run()).resolves.toMatchObject({
+        status: 'accepted', metrics: { fetched: 0, reused: 1 },
+      });
+      await rm(file);
+      const removed = await resumed.run();
+      expect(removed).toMatchObject({
+        status: 'accepted', snapshot: { records: [] }, metrics: { changed: 1 },
+      });
+      expect((await resumed.run('repair')).snapshot).toEqual(removed.snapshot);
+    } finally {
+      await rm(repoRoot, { recursive: true, force: true });
+    }
   }, postgresTestTimeout);
 
   it('seeds the Ontahí replica from accepted GitHub evidence without replacing newer state', async () => {

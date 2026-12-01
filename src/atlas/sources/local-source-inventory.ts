@@ -4,16 +4,16 @@ import path from 'node:path';
 
 import { listLocalAtlasSourcePaths } from './markdown-source';
 
-type FileObservation = { mtimeMs: number; size: number; hash: string; content: string };
-type Inventory = ReadonlyMap<string, FileObservation>;
+export type FileMetadata = { mtimeMs: number; size: number; hash: string };
+type FileObservation = FileMetadata & { content: string };
 type Change = { kind: 'put'; id: string; hash: string } | { kind: 'remove'; id: string };
 
-export const observeLocalSourceInventory = (
+export const observeLocalSourceInventory = <T extends FileMetadata = FileObservation>(
   repoRoot: string,
-  previous: Inventory = new Map(),
+  previous: ReadonlyMap<string, T> = new Map(),
   options: { full?: boolean; hints?: readonly string[] } = {},
 ) => {
-  const inventory = new Map<string, FileObservation>();
+  const inventory = new Map<string, FileObservation | T>();
   const changes: Change[] = [];
   let filesRead = 0;
 
