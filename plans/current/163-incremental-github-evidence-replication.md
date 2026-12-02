@@ -175,3 +175,12 @@ identity change rebuilds explicit bindings because it can affect any PR. The che
 existing PostgreSQL materialization store and advances after a successful projection publication,
 subject to a compare-and-swap guard. If publication succeeds but checkpoint persistence fails,
 the next reconciliation can resume from the older checkpoint or rebuild.
+
+### First version checkpoint — 2026-12-02
+
+Atlas PR #141 connects the observer through the declared GitHub source on Ontahí alpha.28.
+Two production reconciliations on the same deployment exercised the unchanged publication path
+after PR #374 appeared in Evolution. The first reused 776 Evidence Bindings and wrote or removed
+none. The second reused the same projection revision, skipped publication, and wrote no Evidence
+Bindings. This confirms the publication-side no-op. Boundary-page fetch counts and timing remain
+a separate production verification item.

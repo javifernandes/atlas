@@ -207,3 +207,10 @@ idempotent durable history, and snapshot fallback for gaps. Plan 156 is now the 
 an Ontahí-owned incremental derivation kernel/SPI, with BookOps as the second validation case before
 a declarative Entity API. Plan 157 owns the remaining editing checkpoint. Cooling, eviction, and
 tier policy are explicitly deferred.
+
+### First version checkpoint — 2026-12-02
+
+The first single-authority replication slice is complete in Atlas. GitHub and local Markdown now
+use Ontahí's declared source runner and active Entity storage. Plans 156 and 163 record the
+consumer evidence. Broader incremental derivation and BookOps validation remain open. Offline
+convergence and multi-writer conflict resolution remain separate research.
