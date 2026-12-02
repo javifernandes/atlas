@@ -314,3 +314,8 @@ The development watcher now declares its filesystem observer as a replicated sou
 accepted inventory retains file metadata for the next scan, and an independent content digest
 decides whether the Workspace projection needs reconciliation. The replica uses the active
 Entity adapter and is scoped to the Workspace and checkout.
+
+The `pnpm dev` smoke exposed that a fresh Atlas database still used the older Task Storage
+schema. With migration 029 applied, editing one Markdown Plan produced one Workspace revision
+and parsed one file. A subsequent touch advanced the file inventory while preserving the
+content revision and creating neither a Workspace import nor a projection revision.

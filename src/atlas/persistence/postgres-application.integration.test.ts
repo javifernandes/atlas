@@ -218,6 +218,7 @@ Durable Atlas projection.
         '026-github-pull-request-evidence-replica.sql',
         '027-ontahi-github-evidence-replica.sql',
         '028-workspace-import-pull-request-metadata.sql',
+        '029-ontahi-alpha28-task-storage.sql',
       ],
       skipped: [],
     });
