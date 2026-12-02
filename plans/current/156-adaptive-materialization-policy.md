@@ -319,3 +319,13 @@ The `pnpm dev` smoke exposed that a fresh Atlas database still used the older Ta
 schema. With migration 029 applied, editing one Markdown Plan produced one Workspace revision
 and parsed one file. A subsequent touch advanced the file inventory while preserving the
 content revision and creating neither a Workspace import nor a projection revision.
+
+### First version checkpoint — 2026-12-02
+
+Atlas PRs #141–#143 complete the first replicated models slice. The local `pnpm dev` smoke
+with migration 029 confirmed that one Markdown edit publishes one revision and parses one file.
+A touch advances the accepted inventory while preserving the content revision and creating
+neither a Workspace import nor a projection revision.
+
+Remaining work includes a second application topology in BookOps and broader affected-output
+derivation. The accepted replica and the published projection still persist full snapshots.
