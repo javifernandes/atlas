@@ -335,8 +335,8 @@ export const PlanWorkstreamExplorer = ({
     [boardProjects, snapshot.edges, snapshot.nodes],
   );
   const globalBoardColumns = useMemo(
-    () => buildBoardColumns(snapshot.nodes, snapshot.edges, selectedBoardProjectId),
-    [selectedBoardProjectId, snapshot.edges, snapshot.nodes],
+    () => buildBoardColumns(referenceNodes, snapshot.edges, selectedBoardProjectId),
+    [referenceNodes, selectedBoardProjectId, snapshot.edges],
   );
   const visibleEdges = useMemo(
     () =>
@@ -1085,7 +1085,7 @@ export const PlanWorkstreamExplorer = ({
         })}
       </div>
 
-      <AtlasSearch nodes={snapshot.nodes} onOpenNode={openFullNode} />
+      <AtlasSearch nodes={referenceNodes} onOpenNode={openFullNode} />
 
       {atlasView === 'map' ? (
         <AtlasMapControls

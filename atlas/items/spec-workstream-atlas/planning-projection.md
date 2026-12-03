@@ -35,6 +35,9 @@ interventions rather than concepts, capabilities, entities, or other durable sys
 Completed Plans remain behind an explicit `Show history` control. Durable items may still carry
 status and horizon metadata, but that metadata does not turn them into executable Board cards.
 
+The all-project Board and global search include every imported Plan, including Plans without a
+declared Item or Goal relationship. Project membership still comes from the semantic graph.
+
 The Board can also scope that projection to one declared project. Project scope follows containment
 and shaping hierarchy from the project Atlas Item, then projects only Plans from that scope. Lateral
 relations do not pull unrelated projects into the focused view. The all-project portfolio remains
