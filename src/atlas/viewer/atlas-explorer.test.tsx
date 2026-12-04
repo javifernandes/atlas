@@ -1493,11 +1493,12 @@ Second readable paragraph.`,
     ).toBeInTheDocument();
   });
 
-  it('keeps Plans out of the ontology Map while preserving them in Board and search', async () => {
+  it('shows an unlinked imported Plan in Board and search', async () => {
     globalThis.history.replaceState({}, '', '/internal/plans');
     const user = userEvent.setup();
     const plan = createNode('map-plan', {
       kind: 'plan',
+      statusGroup: 'research',
       semanticId: 'map-plan',
       shortTitle: 'Map Plan',
       markdown: 'Map plan details.',
@@ -1510,15 +1511,9 @@ Second readable paragraph.`,
     });
     const value: PlanWorkstreamSnapshot = {
       ...snapshot,
-      nodes: [root, plan],
-      edges: [
-        {
-          id: 'root-to-plan',
-          from: root.id,
-          to: plan.id,
-          kind: 'contains',
-        },
-      ],
+      nodes: [root],
+      documents: [plan],
+      edges: [],
     };
 
     renderExplorer({ value });
@@ -1531,7 +1526,8 @@ Second readable paragraph.`,
     fireEvent.keyDown(globalThis.window, { key: 'k', metaKey: true });
     const searchDialog = screen.getByRole('dialog', { name: 'Search Atlas' });
     await user.type(within(searchDialog).getByRole('combobox', { name: 'Search atlas' }), 'Map Plan');
-    expect(within(searchDialog).getByRole('option', { name: /Map Plan/ })).toBeInTheDocument();
+    await user.click(within(searchDialog).getByRole('option', { name: /Map Plan/ }));
+    expect(within(screen.getByRole('dialog')).getByRole('heading', { name: 'Map Plan' })).toBeInTheDocument();
   });
 
   it('returns directly from nested detail navigation to the durable ontology Map', async () => {

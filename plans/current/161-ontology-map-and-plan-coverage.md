@@ -106,3 +106,11 @@ non-Plan nodes. Plans remain in the shared snapshot and continue to resolve thro
 direct full-detail routes, and relationship lenses. Full detail now exposes a stable ontology Map
 action that skips its local Back stack, restores the Map lens, and focuses the current durable Item
 when one exists. The focused explorer suite covers all of these boundaries.
+
+
+### 2026-12-03 — Discoverability of unlinked Plans
+
+The global Board and search now use the full imported Plan catalog. A Plan can appear in both
+surfaces before it has a shaping or Goal link. The project filter still follows the declared
+hierarchy. The Explorer regression fixture covers an unlinked imported Plan and opens its detail
+from search.
