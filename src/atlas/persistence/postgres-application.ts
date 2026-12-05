@@ -7,6 +7,8 @@ import {
   createInProcessTaskRuntime,
   orderReplicatedEntityPublications,
   prepareReplicatedEntityPublication,
+  withServiceResourceQuota,
+  type ModelProvider,
 } from '@ontahi/core/runtime/server';
 import { createPostgresDataGraphStorage } from '@ontahi/postgres/data-graph';
 import { createPostgresTaskStorage } from '@ontahi/postgres/tasks';
@@ -32,6 +34,8 @@ import {
   pullRequestsFromAcceptedEvidence,
   type AtlasObservedPullRequest,
 } from '../github/pull-request-evidence';
+import { ATLAS_ITEM_TRANSLATION_RESOURCE, createAtlasItemTranslation } from '../translation/item-translation';
+import { createPostgresAtlasItemTranslationStorage } from '../translation/postgres-item-translation';
 import { parseAtlasSourceRecords } from '../markdown/build-snapshot';
 import {
   ATLAS_PARSED_RECORD_MATERIALIZER_ID,
@@ -2297,6 +2301,17 @@ export const createAtlasPostgresApplication = (input: {
 
   return {
     ...atlas,
+    itemTranslation: ({ provider, subjectId }: { provider: ModelProvider; subjectId: string }) => {
+      const variant = createAtlasItemTranslation(provider, createPostgresAtlasItemTranslationStorage(pool));
+      return {
+        read: variant.read,
+        refresh: (key: Parameters<typeof variant.refresh>[0]) =>
+          withServiceResourceQuota(
+            { storage, subjectId, resourceId: ATLAS_ITEM_TRANSLATION_RESOURCE },
+            () => variant.refresh(key),
+          ),
+      };
+    },
     getPageProjectionSnapshot: pageProjectionSnapshotCache.read,
     getWorkspacePageProjection: readWorkspacePageProjection,
     getWorkspacePageProjectionSnapshot: async (workspaceId: string) =>

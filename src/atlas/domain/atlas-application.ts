@@ -7,6 +7,7 @@ import {
   createInProcessTaskRuntime,
   createApplicationRuntimeProtocol,
   ontahi,
+  ResourceQuota,
   type TaskConfig,
   type TaskRunListItem,
   type TaskStorage,
@@ -40,6 +41,7 @@ import {
   atlasWorkspaceReadPolicies,
   type AtlasRuntimeAuthority,
 } from '../workspace/workspace-read-policies';
+import { AtlasItemTranslation } from '../translation/item-translation-entity';
 import { proposePlanLink } from './plan-link-proposal';
 
 import {
@@ -129,6 +131,8 @@ export const atlasEntities = [
   AtlasSourceChangeSet,
   AtlasSourceChangeSetApplication,
   AtlasItem,
+  AtlasItemTranslation,
+  ResourceQuota,
   AtlasPlan,
   AtlasShapingBinding,
   AtlasSupportBinding,

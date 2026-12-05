@@ -27,7 +27,7 @@
     "dev:cleanup:invitation-recipient": "node --env-file-if-exists=.env.local --import tsx scripts/atlas-dev-invitation-fixture.ts cleanup-recipient",
     "start": "next start",
     "test": "vitest run",
-    "test:postgres": "ATLAS_POSTGRES_TEST_ENABLED=1 vitest run src/atlas/persistence/postgres-application.integration.test.ts",
+    "test:postgres": "ATLAS_POSTGRES_TEST_ENABLED=1 vitest run src/atlas/persistence/postgres-application.integration.test.ts src/atlas/translation/item-translation.integration.test.ts",
     "test:postgres:neon": "node scripts/test-postgres-neon.mjs",
     "typecheck": "tsc --noEmit",
     "check:text-format": "node scripts/check-text-format.mjs",

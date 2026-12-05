@@ -1,6 +1,8 @@
 import type { PostgresDataGraphMappingOverrides } from '@ontahi/postgres/data-graph';
 
 export const atlasPostgresMappingOverrides = {
+  AtlasItemTranslation: { table: 'atlas_item_translations' },
+  ResourceQuota: { table: 'resource_quotas' },
   AtlasUser: { table: 'atlas_auth_users' },
   AtlasAuthAccount: { table: 'atlas_auth_accounts' },
   AtlasWorkspace: { table: 'atlas_workspaces' },
