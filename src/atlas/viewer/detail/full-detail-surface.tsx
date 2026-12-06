@@ -72,6 +72,8 @@ import { type MarkdownRenderContext } from '../markdown/markdown-references';
 import { renderMarkdownBody } from '../markdown/render-markdown';
 import { SemanticSignalList } from '../markdown/semantic-signal-list';
 import { SourceMetadataValue, normalizeMetadataKey } from './source-metadata';
+import { ItemContentLanguage } from './item-content-language';
+import { usePublishedItemTranslations } from './use-published-item-translations';
 
 export const FullDetailSurface = ({
   activeTab,
@@ -93,6 +95,8 @@ export const FullDetailSurface = ({
   onOpenFull,
   semanticSignals,
   contentStatus,
+  projectionRevision,
+  workspaceSlug,
 }: {
   activeTab: FullMarkdownModalTab;
   edges: PlanWorkstreamEdge[];
@@ -113,6 +117,8 @@ export const FullDetailSurface = ({
   onOpenFull: (nodeId: string) => void;
   semanticSignals: SemanticSignal[];
   contentStatus: NodeContentState['status'];
+  projectionRevision: string;
+  workspaceSlug?: string;
 }) => {
   const [permalinkCopied, setPermalinkCopied] = useState(false);
   const [sourceFileCopied, setSourceFileCopied] = useState(false);
@@ -140,10 +146,20 @@ export const FullDetailSurface = ({
       remaining: visible.filter(item => !primaryKeys.has(item.key)),
     };
   }, [parsedDocument.metadata]);
+  const originalLocale = parsedDocument.metadata.find(
+    item => normalizeMetadataKey(item.key) === 'lang',
+  )?.value;
   const sourceHref = sourceFileHref(node);
   const sourceFilePath = node.sourcePath ?? node.sourceFilePath ?? node.path;
   const overviewRendersMarkdown =
     getItemKindPresentation(node.kind).detail?.renderMarkdown !== false;
+  const { selected: translation, setLocale, translations } = usePublishedItemTranslations(
+    overviewRendersMarkdown && node.id.startsWith('atlas:') && contentStatus === 'loaded'
+      ? node.id
+      : undefined,
+    workspaceSlug,
+    projectionRevision,
+  );
   const overviewUsesDedicatedSurface =
     activeTab === 'overview' &&
     getItemKindPresentation(node.kind).detail?.overview === 'interaction-details';
@@ -251,13 +267,12 @@ export const FullDetailSurface = ({
         .filter((child): child is PlanWorkstreamNode => Boolean(child)),
     [nodesById, outgoing],
   );
-  const overviewBody = useMemo(
-    () =>
-      childNodes.length > 0
-        ? omitMarkdownSection(parsedDocument.body, 'Child Items')
-        : parsedDocument.body,
-    [childNodes.length, parsedDocument.body],
-  );
+  const overviewBody = useMemo(() => {
+    const body = translation
+      ? parseMarkdownDocument({ ...node, markdown: translation.markdown }).body
+      : parsedDocument.body;
+    return childNodes.length > 0 ? omitMarkdownSection(body, 'Child Items') : body;
+  }, [childNodes.length, node, parsedDocument.body, translation]);
   const markdownSections = useMemo(() => extractMarkdownSections(overviewBody), [overviewBody]);
   const markdownSectionGroups = useMemo(
     () => getMarkdownSectionGroups(markdownSections, node),
@@ -511,6 +526,15 @@ export const FullDetailSurface = ({
           </div>
         </header>
 
+        {activeTab === 'overview' ? (
+          <ItemContentLanguage
+            originalLocale={typeof originalLocale === 'string' ? originalLocale : undefined}
+            selected={translation}
+            translations={translations}
+            onLocaleChange={setLocale}
+          />
+        ) : null}
+
         <div className='relative min-h-0 flex-1'>
           <div
             ref={contentScrollRef}
@@ -545,9 +569,13 @@ export const FullDetailSurface = ({
                 )}
               >
                 <ItemKindOverview context={markdownContext} />
-                {overviewRendersMarkdown
-                  ? renderMarkdownBody(overviewBody, markdownContext)
-                  : null}
+                {overviewRendersMarkdown ? (
+                  translation ? (
+                    <div className='grid min-w-0 gap-5' lang={translation.locale}>
+                      {renderMarkdownBody(overviewBody, markdownContext)}
+                    </div>
+                  ) : renderMarkdownBody(overviewBody, markdownContext)
+                ) : null}
               </article>
               {contentStatus === 'loaded' && overviewRendersMarkdown ? (
                 <MarkdownSectionIndex groups={markdownSectionGroups}>

@@ -113,6 +113,21 @@ describe('Atlas node content route', () => {
     expect(getAtlasServerApplicationMock).not.toHaveBeenCalled();
   });
 
+  it('returns published translations for the authorized Workspace without caching', async () => {
+    getAtlasRequestAccessMock.mockResolvedValue({ canRead: true, viewer: { id: 'user-1' } });
+    const translations = [{ locale: 'es', markdown: 'Traducción publicada.', stale: true }];
+    const getProjectionNodeTranslations = vi.fn().mockResolvedValue(translations);
+    getAtlasServerApplicationMock.mockResolvedValue({ getProjectionNodeTranslations });
+
+    const response = await GET(new Request(
+      'http://atlas.test/api/node-content?nodeId=atlas%3Aone&translations=published&workspace=workspace-one',
+    ));
+
+    expect(getProjectionNodeTranslations).toHaveBeenCalledWith('atlas:one', 'workspace-1');
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    await expect(response.json()).resolves.toEqual({ translations });
+  });
+
   it('rejects anonymous access to a private Atlas', async () => {
     getAtlasRequestAccessMock.mockResolvedValue({
       authAvailable: true,

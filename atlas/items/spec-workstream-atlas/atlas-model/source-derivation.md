@@ -97,3 +97,12 @@ non-Markdown case demonstrates which properties are truly independent of the med
 A Projection Revision is therefore a specialized derived Source Revision, not merely a cache row.
 Execution attempts and Task runs explain how derivation ran; they are not substitutes for accepted
 revision lineage.
+
+An Atlas Item translation is a published variant keyed by Item and locale. It records the
+Markdown content hash it translated. A later source edit leaves the previous translation readable
+and marks it stale. Publication checks the current source under a database lock before replacing
+the stored variant.
+
+Item Overview lets readers switch between the original and any published translations. It
+keeps a stale translation available and displays its freshness against the Markdown visible
+in the Workspace. Reading or switching locales does not trigger a new translation.

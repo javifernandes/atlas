@@ -329,3 +329,17 @@ neither a Workspace import nor a projection revision.
 
 Remaining work includes a second application topology in BookOps and broader affected-output
 derivation. The accepted replica and the published projection still persist full snapshots.
+
+### Persisted Item translation proof
+
+The Atlas consumer proof for `ontahi://plans/176-derived-variants-and-resource-governance` stores
+the last translation as an Entity keyed by Item and locale. Its source revision is the imported
+Markdown content hash. Publication locks the source record and verifies its Item binding in the
+same PostgreSQL transaction that writes the translation. A refreshed application can read the
+last publication and its freshness from the active storage. The test exercises two edits and
+allows the newest translation to publish before it releases a delayed reply for the older edit.
+
+With the published Ontahí alpha.29 packages, Item Overview can read published locales and
+switch back to the original. Freshness follows the Markdown in the visible Workspace
+projection. The local watcher smoke re-read and parsed one edited Item while preserving the
+published translation and surfacing its stale state.
