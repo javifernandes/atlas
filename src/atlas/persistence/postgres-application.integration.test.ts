@@ -220,6 +220,7 @@ Durable Atlas projection.
         '028-workspace-import-pull-request-metadata.sql',
         '029-ontahi-alpha28-task-storage.sql',
         '030-atlas-item-translations.sql',
+        '031-ontahi-alpha29-task-discovery.sql',
       ],
       skipped: [],
     });
