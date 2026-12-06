@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { runAtlasMigrations } from "../persistence/migrations";
 import { createAtlasPostgresApplication } from "../persistence/postgres-application";
 import { normalizeAtlasSourceRecord } from "../sources/normalized-source";
+import { DEFAULT_ATLAS_WORKSPACE_ID } from "../workspace/workspace-access";
 import { ATLAS_ITEM_TRANSLATION_RESOURCE } from "./item-translation";
 
 const describePostgres = process.env.ATLAS_POSTGRES_TEST_ENABLED === "1" ? describe : describe.skip;
@@ -71,6 +72,7 @@ describePostgres("Atlas Item translation persistence", () => {
               normalizeAtlasSourceRecord({
                 path: "atlas/items/translation-proof.md",
                 source: "atlas",
+                sourceRepository: "javifernandes/atlas",
                 content: [
                   "---",
                   "id: atlas.translation-proof",
@@ -121,6 +123,47 @@ describePostgres("Atlas Item translation persistence", () => {
         published: { value: { markdown: expect.any(String) } },
       });
 
+      await expect(initial.getProjectionNodeTranslations(key.id)).resolves.toEqual([
+        { locale: "en", markdown: first.published?.value.markdown, stale: false },
+      ]);
+
+      const snapshot = await initial.getProjectionSnapshot();
+      const originalNode = snapshot?.nodes.find(node => node.id === key.id);
+      expect(originalNode?.markdown).toBeTruthy();
+      await pool.query(
+        `
+        WITH imported AS (
+          INSERT INTO atlas_workspace_source_imports (workspace_id, trigger, status, started_at)
+          VALUES ($1, 'manual', 'completed', now())
+          RETURNING id
+        )
+        INSERT INTO atlas_workspace_projection_revisions
+          (workspace_id, import_id, source_revision_set_hash, snapshot_json, started_at, created_at)
+        SELECT $1, id, 'translation-proof', $2, now(), now() FROM imported
+        `,
+        [
+          DEFAULT_ATLAS_WORKSPACE_ID,
+          JSON.stringify({
+            nodes: [{ ...originalNode, markdown: `${originalNode?.markdown}\nEdición local.` }],
+          }),
+        ],
+      );
+      await expect(
+        initial.getProjectionNodeTranslations(key.id, DEFAULT_ATLAS_WORKSPACE_ID),
+      ).resolves.toEqual([
+        { locale: "en", markdown: first.published?.value.markdown, stale: true },
+      ]);
+      await pool.query(
+        "UPDATE atlas_workspace_projection_revisions SET snapshot_json = $2 WHERE workspace_id = $1",
+        [
+          DEFAULT_ATLAS_WORKSPACE_ID,
+          JSON.stringify({ nodes: [{ ...originalNode, sourceRepository: "another/atlas" }] }),
+        ],
+      );
+      await expect(
+        initial.getProjectionNodeTranslations(key.id, DEFAULT_ATLAS_WORKSPACE_ID),
+      ).resolves.toEqual([]);
+
       await pool.end();
       pool = newPool();
       const restarted = createApplication();
@@ -130,6 +173,9 @@ describePostgres("Atlas Item translation persistence", () => {
       revision = 1;
       await restarted.reconcile({ trigger: "manual" });
       expect(await translation.read(key)).toEqual({ ...first, freshness: "stale" });
+      await expect(restarted.getProjectionNodeTranslations(key.id)).resolves.toEqual([
+        { locale: "en", markdown: first.published?.value.markdown, stale: true },
+      ]);
       const pending = translation.refresh(key);
       let newer: Awaited<ReturnType<typeof translation.read>>;
       try {

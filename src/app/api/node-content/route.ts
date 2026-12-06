@@ -33,6 +33,16 @@ export const GET = async (request: Request) => {
   }
 
   const atlas = await getAtlasServerApplication();
+  if (searchParams.get('translations') === 'published') {
+    const translations =
+      'getProjectionNodeTranslations' in atlas
+        ? await atlas.getProjectionNodeTranslations(nodeId, workspace?.id)
+        : [];
+    return translations === null
+      ? Response.json({ error: 'node_not_found' }, { status: 404 })
+      : Response.json({ translations }, { headers: { 'Cache-Control': 'private, no-store' } });
+  }
+
   const markdown =
     'getProjectionNodeContent' in atlas
       ? await atlas.getProjectionNodeContent(nodeId, workspace?.id)

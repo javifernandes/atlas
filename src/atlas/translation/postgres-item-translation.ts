@@ -102,3 +102,27 @@ export const createPostgresAtlasItemTranslationStorage = (
     }
   },
 });
+
+export const listPublishedAtlasItemTranslations = async (
+  pool: Pick<Pool, "query">,
+  itemId: string,
+  source: { path: string; repository: string | null; revision: string },
+) => {
+  // A semantic Item ID can occur in multiple Workspaces. Only share variants
+  // for the same source file. Freshness follows the Workspace's visible original.
+  const result = await pool.query<{ locale: string; markdown: string; stale: boolean }>(
+    `
+    SELECT translation.locale, translation.markdown,
+      translation.source_revision <> $3 AS stale
+    FROM atlas_item_translations AS translation
+    JOIN atlas_items AS item ON item.id = translation.item_id
+    JOIN atlas_source_records AS record ON record.id = item.source_record_id
+    JOIN atlas_source_revisions AS revision ON revision.id = record.source_revision_id
+    WHERE item.id = $1 AND record.source_path = $2
+      AND lower(revision.repository) IS NOT DISTINCT FROM lower($4::text)
+    ORDER BY translation.locale
+    `,
+    [itemId, source.path, source.revision, source.repository],
+  );
+  return result.rows;
+};

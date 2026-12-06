@@ -208,11 +208,11 @@ export const PlanWorkstreamExplorer = ({
   const [autoFocusEnabled, setAutoFocusEnabled] = useState(true);
   const [selectedBoardProjectId, setSelectedBoardProjectId] = useState('');
   const [showBoardHistory, setShowBoardHistory] = useState(false);
-  const [nodeContentById, setNodeContentById] = useState<Map<string, NodeContentState>>(
+  const [nodeContentByKey, setNodeContentByKey] = useState<Map<string, NodeContentState>>(
     () => new Map(),
   );
   const boardNodeRefs = useRef(new Map<string, HTMLElement>());
-  const requestedNodeContentIdsRef = useRef(new Set<string>());
+  const requestedNodeContentKeysRef = useRef(new Set<string>());
   const hasAppliedInitialRouteRef = useRef(false);
   const edgeHoverHideTimeoutRef = useRef<ReturnType<typeof globalThis.setTimeout> | null>(null);
   const sproutAnimationTimeoutRef = useRef<ReturnType<typeof globalThis.setTimeout> | null>(null);
@@ -346,10 +346,12 @@ export const PlanWorkstreamExplorer = ({
   const renderedEdges = useMemo(() => getRenderedEdges(visibleEdges), [visibleEdges]);
   const selectedNode = selectedNodeId ? (nodesById.get(selectedNodeId) ?? null) : null;
   const fullNode = fullNodeId ? nodesById.get(fullNodeId) : null;
+  const fullNodeContentKey = JSON.stringify([workspaceSlug, snapshot.generatedAt, fullNodeId]);
+  const fullNodeHasInlineMarkdown = fullNode?.markdown !== undefined;
   const fullNodeContent = fullNode
     ? fullNode.markdown !== undefined
       ? ({ status: 'loaded', markdown: fullNode.markdown } as const)
-      : (nodeContentById.get(fullNode.id) ?? { status: 'loading' as const })
+      : (nodeContentByKey.get(fullNodeContentKey) ?? { status: 'loading' as const })
     : null;
   const fullNodeWithContent =
     fullNode && fullNodeContent?.status === 'loaded'
@@ -463,19 +465,20 @@ export const PlanWorkstreamExplorer = ({
   useEffect(() => {
     if (
       !fullNodeId ||
-      nodesById.get(fullNodeId)?.markdown !== undefined ||
-      requestedNodeContentIdsRef.current.has(fullNodeId)
+      fullNodeHasInlineMarkdown ||
+      requestedNodeContentKeysRef.current.has(fullNodeContentKey)
     ) {
       return;
     }
 
-    requestedNodeContentIdsRef.current.add(fullNodeId);
+    const requestedKeys = requestedNodeContentKeysRef.current;
+    requestedKeys.add(fullNodeContentKey);
     const controller = new AbortController();
-    setNodeContentById(current => {
-      const next = new Map(current);
-      next.set(fullNodeId, { status: 'loading' });
-      return next;
-    });
+    let completed = false;
+    const setContent = (content: NodeContentState) => {
+      setNodeContentByKey(current => new Map(current).set(fullNodeContentKey, content));
+    };
+    setContent({ status: 'loading' });
 
     const contentSearchParams = new URLSearchParams({ nodeId: fullNodeId });
     if (workspaceSlug) contentSearchParams.set('workspace', workspaceSlug);
@@ -492,28 +495,24 @@ export const PlanWorkstreamExplorer = ({
         const { markdown } = (await response.json()) as { markdown: string };
         return { status: 'loaded', markdown };
       })
-      .then(content => {
-        setNodeContentById(current => {
-          const next = new Map(current);
-          next.set(fullNodeId, content);
-          return next;
-        });
-      })
-      .catch(error => {
-        if (error instanceof DOMException && error.name === 'AbortError') {
-          requestedNodeContentIdsRef.current.delete(fullNodeId);
-          return;
-        }
+      .then(
+        content => {
+          if (controller.signal.aborted) return;
+          completed = true;
+          setContent(content);
+        },
+        () => {
+          if (controller.signal.aborted) return;
+          completed = true;
+          setContent({ status: 'error' });
+        },
+      );
 
-        setNodeContentById(current => {
-          const next = new Map(current);
-          next.set(fullNodeId, { status: 'error' });
-          return next;
-        });
-      });
-
-    return () => controller.abort();
-  }, [fullNodeId, nodesById, workspaceSlug]);
+    return () => {
+      controller.abort();
+      if (!completed) requestedKeys.delete(fullNodeContentKey);
+    };
+  }, [fullNodeId, fullNodeHasInlineMarkdown, fullNodeContentKey, workspaceSlug]);
 
   const mapViewport = useMapViewport(graph, atlasView === 'map');
   const { canvasRef, deferFocusNode, focusNode, resetViewport, viewport, zoomBy } = mapViewport;
@@ -1123,6 +1122,8 @@ export const PlanWorkstreamExplorer = ({
 
       {fullNodeWithContent && fullNodeContent ? (
         <FullDetailSurface
+          projectionRevision={snapshot.generatedAt}
+          workspaceSlug={workspaceSlug}
           activeTab={fullNodeActiveTab}
           edges={fullNodeEdges}
           evidence={snapshot.evidence ?? []}

@@ -338,3 +338,8 @@ Markdown content hash. Publication locks the source record and verifies its Item
 same PostgreSQL transaction that writes the translation. A refreshed application can read the
 last publication and its freshness from the active storage. The test exercises two edits and
 allows the newest translation to publish before it releases a delayed reply for the older edit.
+
+With the published Ontahí alpha.29 packages, Item Overview can read published locales and
+switch back to the original. Freshness follows the Markdown in the visible Workspace
+projection. The local watcher smoke re-read and parsed one edited Item while preserving the
+published translation and surfacing its stale state.

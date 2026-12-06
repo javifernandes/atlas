@@ -406,6 +406,96 @@ const selection: Selection = Selection.references(Book, refs);
     fetchMock.mockRestore();
   });
 
+  it('switches between published translations and the original Item', async () => {
+    globalThis.history.replaceState({}, '', '/w/atlas?full=atlas%3Atranslation-proof');
+    const user = userEvent.setup();
+    const node = createNode('atlas:translation-proof', {
+      markdown: '---\nlang: en\n---\nOriginal Item content.',
+      semanticId: 'translation-proof',
+      shortTitle: 'Translation proof',
+    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({
+      translations: [
+        { locale: 'es', markdown: 'Contenido publicado.', stale: true },
+        { locale: 'fr', markdown: 'Contenu publié.', stale: false },
+      ],
+    }));
+
+    try {
+      renderExplorer({ value: { ...snapshot, nodes: [node] }, workspaceSlug: 'atlas' });
+      const detail = screen.getByRole('dialog', { name: 'Translation proof detail' });
+      const language = await within(detail).findByRole('group', { name: 'Content language' });
+      const original = within(language).getByRole('button', { name: 'Original', pressed: true });
+      expect(original).toHaveTextContent('EN');
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/node-content?nodeId=atlas%3Atranslation-proof&translations=published&workspace=atlas',
+        expect.objectContaining({ cache: 'no-store' }),
+      );
+
+      await user.click(within(language).getByRole('button', { name: 'Spanish' }));
+      expect(within(language).getByRole('button', { name: 'Spanish', pressed: true })).toHaveTextContent('ES');
+      expect(within(detail).getByText('Contenido publicado.').closest('[lang]')).toHaveAttribute('lang', 'es');
+      expect(within(detail).getByRole('status')).toHaveTextContent('This translation is out of date.');
+      expect(within(detail).queryByText('Original Item content.')).not.toBeInTheDocument();
+
+      await user.click(within(language).getByRole('button', { name: 'French' }));
+      expect(within(detail).getByText('Contenu publié.')).toBeInTheDocument();
+      expect(within(detail).queryByText(/translation is out of date/)).not.toBeInTheDocument();
+
+      await user.click(original);
+      expect(within(detail).getByText('Original Item content.')).toBeInTheDocument();
+      expect(within(detail).queryByText('Contenu publié.')).not.toBeInTheDocument();
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it('reloads the original and translation freshness when the Workspace projection changes', async () => {
+    globalThis.history.replaceState({}, '', '/w/atlas?full=atlas%3Atranslation-proof');
+    const user = userEvent.setup();
+    const node = {
+      ...createNode('atlas:translation-proof', {
+        markdown: '',
+        semanticId: 'translation-proof',
+        shortTitle: 'Translation proof',
+      }),
+      markdown: undefined,
+    };
+    let refreshed = false;
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async input =>
+      String(input).includes('translations=published')
+        ? Response.json({
+            translations: [{ locale: 'es', markdown: 'Contenido publicado.', stale: refreshed }],
+          })
+        : Response.json({ markdown: refreshed ? 'Edited original.' : 'First original.' }),
+    );
+    const renderProjection = (generatedAt: string) => (
+      <ThemeProvider forcedTheme='dark'>
+        <PlanWorkstreamExplorer
+          snapshot={{ ...snapshot, generatedAt, nodes: [node] }}
+          workspaceSlug='atlas'
+        />
+      </ThemeProvider>
+    );
+
+    try {
+      const { rerender } = render(renderProjection(snapshot.generatedAt));
+      await user.click(await screen.findByRole('button', { name: 'Spanish' }));
+      expect(screen.queryByText(/translation is out of date/)).not.toBeInTheDocument();
+
+      refreshed = true;
+      rerender(renderProjection('2026-07-16T00:00:00.000Z'));
+      expect(await screen.findByText(/translation is out of date/)).toBeInTheDocument();
+      expect(screen.getByText('Contenido publicado.')).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Original' }));
+      expect(screen.getByText('Edited original.')).toBeInTheDocument();
+      expect(screen.queryByText('First original.')).not.toBeInTheDocument();
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
   it('shows package identity and source links in full detail', () => {
     globalThis.history.replaceState({}, '', '/internal/plans?full=classroom-package');
     const packageNode = {

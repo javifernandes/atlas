@@ -35,7 +35,10 @@ import {
   type AtlasObservedPullRequest,
 } from '../github/pull-request-evidence';
 import { ATLAS_ITEM_TRANSLATION_RESOURCE, createAtlasItemTranslation } from '../translation/item-translation';
-import { createPostgresAtlasItemTranslationStorage } from '../translation/postgres-item-translation';
+import {
+  createPostgresAtlasItemTranslationStorage,
+  listPublishedAtlasItemTranslations,
+} from '../translation/postgres-item-translation';
 import { parseAtlasSourceRecords } from '../markdown/build-snapshot';
 import {
   ATLAS_PARSED_RECORD_MATERIALIZER_ID,
@@ -492,8 +495,12 @@ export const createAtlasPostgresApplication = (input: {
     return result.rows[0] ?? null;
   };
 
-  const getProjectionNodeContent = async (nodeId: string, workspaceId?: string) => {
-    const result = await pool.query<{ markdown: string | null }>(
+  const getProjectionNode = async (nodeId: string, workspaceId?: string) => {
+    const result = await pool.query<{
+      markdown: string | null;
+      sourcePath: string | null;
+      sourceRepository: string | null;
+    }>(
       workspaceId
         ? `
         WITH latest AS (
@@ -511,7 +518,9 @@ export const createAtlasPostgresApplication = (input: {
           FROM latest,
             LATERAL jsonb_array_elements(COALESCE(snapshot -> 'documents', '[]'::jsonb)) AS document
         )
-        SELECT node ->> 'markdown' AS markdown
+        SELECT node ->> 'markdown' AS markdown,
+          node ->> 'sourcePath' AS "sourcePath",
+          node ->> 'sourceRepository' AS "sourceRepository"
         FROM candidates
         WHERE node ->> 'id' = $1
         LIMIT 1
@@ -531,7 +540,9 @@ export const createAtlasPostgresApplication = (input: {
           FROM latest,
             LATERAL jsonb_array_elements(COALESCE(snapshot -> 'documents', '[]'::jsonb)) AS document
         )
-        SELECT node ->> 'markdown' AS markdown
+        SELECT node ->> 'markdown' AS markdown,
+          node ->> 'sourcePath' AS "sourcePath",
+          node ->> 'sourceRepository' AS "sourceRepository"
         FROM candidates
         WHERE node ->> 'id' = $1
         LIMIT 1
@@ -539,7 +550,26 @@ export const createAtlasPostgresApplication = (input: {
       workspaceId ? [nodeId, workspaceId] : [nodeId],
     );
 
-    return result.rows.length > 0 ? (result.rows[0]?.markdown ?? '') : null;
+    return result.rows[0] ?? null;
+  };
+
+  const getProjectionNodeContent = async (nodeId: string, workspaceId?: string) => {
+    const node = await getProjectionNode(nodeId, workspaceId);
+    return node ? (node.markdown ?? '') : null;
+  };
+
+  const getProjectionNodeTranslations = async (nodeId: string, workspaceId?: string) => {
+    const node = await getProjectionNode(nodeId, workspaceId);
+    if (!node) return null;
+    if (!node.sourcePath || node.markdown === null || (workspaceId && !node.sourceRepository)) {
+      return [];
+    }
+
+    return listPublishedAtlasItemTranslations(pool, nodeId, {
+      path: node.sourcePath,
+      repository: node.sourceRepository,
+      revision: createHash('sha256').update(node.markdown).digest('hex'),
+    });
   };
 
   const recordMergedPullRequestActivity = (
@@ -2317,6 +2347,7 @@ export const createAtlasPostgresApplication = (input: {
     getWorkspacePageProjectionSnapshot: async (workspaceId: string) =>
       (await readWorkspacePageProjection(workspaceId))?.snapshot ?? null,
     getProjectionNodeContent,
+    getProjectionNodeTranslations,
     getProjectionSnapshot: projectionSnapshotCache.read,
     previewMergeCatchUp: (previewInput: { since: string }) =>
       withAtlasPostgresQueryContext(

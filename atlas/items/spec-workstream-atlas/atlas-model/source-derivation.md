@@ -102,3 +102,7 @@ An Atlas Item translation is a published variant keyed by Item and locale. It re
 Markdown content hash it translated. A later source edit leaves the previous translation readable
 and marks it stale. Publication checks the current source under a database lock before replacing
 the stored variant.
+
+Item Overview lets readers switch between the original and any published translations. It
+keeps a stale translation available and displays its freshness against the Markdown visible
+in the Workspace. Reading or switching locales does not trigger a new translation.
