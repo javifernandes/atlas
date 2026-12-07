@@ -20,6 +20,24 @@ describe('InteractionEvidence', () => {
     render(<InteractionEvidence itemId={itemId} />);
 
     const initialPreview = screen.getByTitle('Checking invitation Storybook preview');
+    expect(initialPreview).toHaveClass('invisible');
+    fireEvent.load(initialPreview);
+    expect(initialPreview).toHaveClass('invisible');
+    fireEvent(
+      window,
+      new MessageEvent('message', {
+        origin: 'https://storybook.example.test',
+        source: (initialPreview as HTMLIFrameElement).contentWindow,
+        data: JSON.stringify({
+          key: 'storybook-channel',
+          event: {
+            type: 'storyRendered',
+            args: ['interactions-respond-to-workspace-invitation--checking-invitation'],
+          },
+        }),
+      }),
+    );
+    expect(initialPreview).not.toHaveClass('invisible');
     expect(initialPreview).toHaveAttribute(
       'src',
       expect.stringContaining(
@@ -29,7 +47,26 @@ describe('InteractionEvidence', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Identity mismatch/i }));
 
-    expect(screen.getByTitle('Identity mismatch Storybook preview')).toHaveAttribute(
+    const nextPreview = screen.getByTitle('Identity mismatch Storybook preview');
+    expect(nextPreview).toHaveClass('invisible');
+    fireEvent.load(nextPreview);
+    expect(nextPreview).toHaveClass('invisible');
+    fireEvent(
+      window,
+      new MessageEvent('message', {
+        origin: 'https://storybook.example.test',
+        source: (nextPreview as HTMLIFrameElement).contentWindow,
+        data: JSON.stringify({
+          key: 'storybook-channel',
+          event: {
+            type: 'storyRendered',
+            args: ['interactions-respond-to-workspace-invitation--identity-mismatch'],
+          },
+        }),
+      }),
+    );
+    expect(nextPreview).not.toHaveClass('invisible');
+    expect(nextPreview).toHaveAttribute(
       'src',
       expect.stringContaining('--identity-mismatch&viewMode=story'),
     );

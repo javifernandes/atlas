@@ -1,7 +1,7 @@
 'use client';
 
 import { ExternalLink } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   getStorybookDeepLink,
@@ -9,6 +9,49 @@ import {
   getStorybookPreviewUrl,
 } from '@/atlas/evidence/storybook-evidence';
 import { cn } from '@/lib/classes';
+
+const StorybookPreview = ({ src, title }: { src: string; title: string }) => {
+  const iframe = useRef<HTMLIFrameElement>(null);
+  const [rendered, setRendered] = useState(false);
+
+  useEffect(() => {
+    const preview = new URL(src, window.location.href);
+    const onMessage = (message: MessageEvent) => {
+      if (message.origin !== preview.origin || message.source !== iframe.current?.contentWindow) {
+        return;
+      }
+
+      try {
+        const payload = typeof message.data === 'string' ? JSON.parse(message.data) : message.data;
+        if (payload?.key === 'storybook-channel' && payload.event?.type === 'storyRendered'
+          && payload.event.args?.[0] === preview.searchParams.get('id')) {
+          setRendered(true);
+        }
+      } catch {
+        // Other messages from the preview need not contain JSON.
+      }
+    };
+
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [src]);
+
+  return (
+    <div className='relative min-h-0 flex-1 overflow-hidden rounded-xl border border-border/55 bg-[#0a0a0a]'>
+      <iframe
+        className={cn('h-full min-h-[30rem] w-full [color-scheme:dark]', !rendered && 'invisible')}
+        ref={iframe}
+        src={src}
+        title={title}
+      />
+      {!rendered && (
+        <p role='status' className='absolute inset-0 grid place-items-center text-sm text-muted-foreground'>
+          Loading Storybook preview…
+        </p>
+      )}
+    </div>
+  );
+};
 
 export const InteractionEvidence = ({ itemId }: { itemId: string }) => {
   const evidence = useMemo(() => getStorybookEvidenceForItem(itemId), [itemId]);
@@ -77,14 +120,11 @@ export const InteractionEvidence = ({ itemId }: { itemId: string }) => {
           ) : null}
         </header>
         {previewUrl ? (
-          <div className='min-h-0 flex-1 overflow-hidden rounded-xl border border-border/55 bg-background'>
-            <iframe
-              className='h-full min-h-[30rem] w-full'
-              key={selected.storyId}
-              src={previewUrl}
-              title={`${selected.title} Storybook preview`}
-            />
-          </div>
+          <StorybookPreview
+            key={previewUrl}
+            src={previewUrl}
+            title={`${selected.title} Storybook preview`}
+          />
         ) : (
           <div className='flex min-h-0 flex-1 items-center justify-center rounded-xl border border-dashed border-border/55 bg-muted/10 px-8 text-center'>
             <div className='max-w-md'>
