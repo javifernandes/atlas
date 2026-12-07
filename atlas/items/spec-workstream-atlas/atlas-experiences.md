@@ -38,3 +38,4 @@ communicate both viewport scale and current position without becoming another pa
 5. [`History And Evolution`](./atlas-experiences/history-and-evolution.md)
 6. [`Assisted Editing`](./assisted-editing.md)
 7. [`Atlas Shaping`](./atlas-experiences/atlas-shaping.md)
+8. [`Living Knowledge Artifact`](./atlas-experiences/living-knowledge-artifact.md) (shaping)
