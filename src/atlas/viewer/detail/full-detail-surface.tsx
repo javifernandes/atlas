@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Link2,
   Network,
+  Maximize2,
 } from 'lucide-react';
 import {
   Fragment,
@@ -448,7 +449,7 @@ export const FullDetailSurface = ({
             )}
           </div>
 
-          <div className='mt-1 grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3'>
+          <div className='mt-1 grid min-w-0 items-center gap-x-3 gap-y-1 md:grid-cols-[minmax(0,1fr)_auto]'>
             <div className='flex min-w-0 items-center gap-2'>
               <button
                 type='button'
@@ -472,8 +473,8 @@ export const FullDetailSurface = ({
               >
                 <Network className='size-4' />
               </button>
-              <h2 className='min-w-0 text-2xl font-semibold leading-tight tracking-tight'>
-                <PlanTitle node={node} titleClassName='truncate' />
+              <h2 className='min-w-0 overflow-hidden text-2xl font-semibold leading-tight tracking-tight' title={node.shortTitle}>
+                <PlanTitle className='flex max-w-full' node={node} titleClassName='truncate' />
               </h2>
               <button
                 type='button'
@@ -491,7 +492,7 @@ export const FullDetailSurface = ({
                 {permalinkCopied ? <Check className='size-3.5' /> : <Link2 className='size-3.5' />}
               </button>
             </div>
-            <nav aria-label='Detail sections' className='flex shrink-0 gap-1'>
+            <nav aria-label='Detail sections' className='flex min-w-0 gap-1 overflow-x-auto'>
               {fullMarkdownModalTabs.map(tab => (
                 <a
                   key={tab}
@@ -522,7 +523,6 @@ export const FullDetailSurface = ({
                 </a>
               ))}
             </nav>
-            <span aria-hidden='true' />
           </div>
         </header>
 
@@ -569,6 +569,24 @@ export const FullDetailSurface = ({
                 )}
               >
                 <ItemKindOverview context={markdownContext} />
+                {node.semanticId === 'spec-workstream-atlas.atlas-experiences.micelio-presentation' ? (
+                  <div className='relative'>
+                    <iframe
+                      className='block aspect-video w-full rounded-lg border bg-[#11171e]'
+                      src='/micelio/index.html'
+                      title='Presentación Micelio'
+                      allowFullScreen
+                    />
+                    <a
+                      aria-label='Abrir presentación en pantalla completa'
+                      className='absolute right-2 top-2 grid size-8 place-items-center rounded-md border border-white/20 bg-[#11171e] text-slate-300 hover:bg-slate-700 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300'
+                      href='/micelio/index.html'
+                      title='Abrir presentación en pantalla completa'
+                    >
+                      <Maximize2 aria-hidden='true' className='size-4' />
+                    </a>
+                  </div>
+                ) : null}
                 {overviewRendersMarkdown ? (
                   translation ? (
                     <div className='grid min-w-0 gap-5' lang={translation.locale}>

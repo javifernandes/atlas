@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Micelio · Ontahí y Atlas</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.2.1/dist/reveal.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.2.1/plugin/highlight/monokai.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;650;700&family=Outfit:wght@300&display=swap">
+    <style>
+      body.reveal-viewport { background: #11171e; }
+      .reveal { color: #e7edf2; font: 32px/1.35 "DM Sans", system-ui, sans-serif; }
+      .reveal .slides { text-align: left; }
+      .reveal .slides > section:not(.center) { padding-top: 24px; }
+      h1, h2 { line-height: 1.06; margin: 0 0 32px; letter-spacing: -.04em; }
+      h1 { font-size: 64px; }
+      h2 { font-size: 48px; }
+      p { margin: 0 0 25px; }
+      .micelio-cover {
+        display: grid;
+        grid-template-columns: 42% 58%;
+        align-items: center;
+      }
+      .micelio-cover h1 {
+        color: #f3e8d6;
+        font: 300 102px/.95 Outfit, "DM Sans", system-ui, sans-serif;
+        letter-spacing: .12em;
+        margin: 0 0 26px;
+      }
+      .micelio-cover p {
+        color: #c7c4bd;
+        font-size: 27px;
+        max-width: 360px;
+        margin: 0;
+      }
+      .micelio-cover img {
+        display: block;
+        width: 100%;
+        max-height: 480px;
+        object-fit: contain;
+        mask-image: radial-gradient(ellipse 74% 75% at center, #000 48%, transparent 76%);
+      }
+      .deck-header {
+        position: absolute;
+        z-index: 35;
+        top: 10px;
+        left: 3.5%;
+        right: 132px;
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 2px 10px;
+        color: #a9bdc9;
+        font: 500 clamp(10px, 1.35vw, 16px)/1.35 "DM Sans", system-ui, sans-serif;
+      }
+      .deck-header strong { color: #82a9b8; font-weight: 650; }
+      .flow { display: flex; align-items: center; gap: 22px; margin: 58px 0 26px; }
+      .node { border: 1px solid #82a9b8; padding: 18px 24px; }
+      .arrow { color: #82a9b8; }
+      .rules { color: #d3b57e; font-size: 28px; }
+      .reveal pre { background: #19232c; border: 1px solid #445361; border-radius: 14px; padding: 20px 26px; font-size: 25px; }
+      .reveal pre code.hljs { background: transparent; padding: 0; }
+      code { font-family: ui-monospace, monospace; }
+      a { color: #cdb8ed; text-underline-offset: .19em; }
+      a:focus-visible { outline: 2px solid #d3b57e; outline-offset: 5px; }
+      .concept-reference { display: inline-block; font-size: 20px; margin-bottom: 16px; }
+      .reveal a.demo-launch {
+        display: inline-block;
+        padding: 12px 20px;
+        border: 1px solid #82a9b8;
+        border-radius: 8px;
+        color: #e7edf2;
+        font-size: 24px;
+      }
+      .reveal a.demo-launch:hover { background: #19232c; }
+      .reveal table { width: 100%; border-collapse: collapse; margin: 25px 0; font-size: 27px; }
+      .reveal th, .reveal td { border-bottom: 1px solid #445361; padding: 12px 14px; text-align: left; }
+      .diagram {
+        --model: #82a9b8;
+        --composition: #b5a1d1;
+        --resources: #d3b57e;
+        --evolution: #83b69a;
+        --connection: #647786;
+        --secondary: #a9bdc9;
+        text-align: center;
+      }
+      .diagram-box {
+        --accent: var(--model);
+        border: 2px solid var(--accent);
+        border-radius: 14px;
+        background: color-mix(in srgb, var(--accent) 9%, #11171e);
+        padding: 12px 16px;
+      }
+      .diagram-box strong { display: block; color: var(--accent); font-size: 30px; }
+      .diagram-box small { display: block; color: var(--secondary); font-size: 21px; }
+      .diagram-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+      .diagram-row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .diagram-box.atlas { --accent: var(--composition); }
+      .diagram-box.research { --accent: var(--resources); }
+      .roadmap { gap: 18px; }
+      .roadmap .diagram-box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        min-height: 270px;
+        box-sizing: border-box;
+        padding: 24px 20px;
+      }
+      .roadmap .diagram-box strong { font-size: 34px; }
+      .roadmap-mark {
+        width: 76px;
+        height: 76px;
+        margin-bottom: 4px;
+        background: var(--accent);
+        mask: var(--mark) center / contain no-repeat;
+      }
+      .roadmap-mark.ontahi-mark { --mark: url("ontahi-symbol.svg"); }
+      .roadmap-mark.atlas-mark { --mark: url("/brand/atlas-mark-dark-transparent.png"); }
+      .roadmap-mark.thinking-mark {
+        position: relative;
+        background: none;
+        mask: none;
+      }
+      .thinking-mark span {
+        position: absolute;
+        inset: 10px 6px 21px 9px;
+        border: 2px solid var(--accent);
+        border-radius: 50%;
+      }
+      .thinking-mark span::before {
+        content: '···';
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        color: var(--accent);
+        font: 700 25px/1 "DM Sans", system-ui, sans-serif;
+        letter-spacing: .05em;
+      }
+      .thinking-mark::before, .thinking-mark::after {
+        content: '';
+        position: absolute;
+        box-sizing: border-box;
+        border: 2px solid var(--accent);
+        border-radius: 50%;
+      }
+      .thinking-mark::before { width: 11px; height: 11px; left: 14px; bottom: 13px; }
+      .thinking-mark::after { width: 7px; height: 7px; left: 7px; bottom: 5px; }
+      .diagram-stack { display: grid; justify-items: center; }
+      .diagram-stack > .diagram-box:first-child, .diagram-stack > .diagram-row { width: 88%; }
+      .diagram-stack > .diagram-box > .diagram-row { margin-top: 12px; }
+      .runtime-layer {
+        display: grid;
+        width: 100%;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        gap: 24px;
+      }
+      .runtime-core { grid-column: 2; }
+      .runtime-concerns { position: relative; text-align: left; }
+      .runtime-concerns::before {
+        content: '';
+        position: absolute;
+        width: 24px;
+        top: 50%;
+        right: 100%;
+        border-top: 2px dashed var(--connection);
+      }
+      .runtime-concerns strong, .runtime-concerns small { font-size: 19px; }
+      .diagram-row.runtime-adapters {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        font-size: 24px;
+      }
+      .runtime-adapters .diagram-box { display: grid; place-content: center; padding-inline: 8px; }
+      .diagram-stem { height: 24px; border-left: 2px solid var(--connection); }
+      .diagram-branch { width: 66%; height: 18px; border: 2px solid var(--connection); border-bottom: 0; }
+      .diagram-map {
+        display: grid;
+        grid-template-columns: 1fr 215px 1fr;
+        grid-template-rows: auto auto auto;
+        align-items: center;
+        gap: 12px 22px;
+        position: relative;
+        isolation: isolate;
+      }
+      .diagram-map::before, .diagram-map::after { content: ''; position: absolute; z-index: -1; }
+      .diagram-map::before { height: 76%; left: 50%; top: 12%; border-left: 2px dashed var(--connection); }
+      .diagram-map::after { width: 80%; top: 50%; left: 10%; border-top: 2px dashed var(--connection); }
+      .diagram-map .north, .diagram-map .south { grid-column: 1 / -1; justify-self: center; min-width: 430px; }
+      .diagram-map .west { --accent: var(--resources); }
+      .diagram-map .east { --accent: var(--composition); }
+      .diagram-map .south { --accent: var(--evolution); }
+      .diagram-map .hub { border-radius: 50%; aspect-ratio: 1; display: grid; place-content: center; }
+      .diagram-triptych {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 38px minmax(0, 1fr) 38px minmax(0, 1fr);
+        align-items: stretch;
+        gap: 12px;
+        margin: 28px 0;
+      }
+      .diagram-triptych .arrow { align-self: center; }
+      .chapter-cover {
+        --chapter-accent: #82a9b8;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 30px;
+        border-top: 2px solid var(--chapter-accent);
+        padding-top: 36px;
+      }
+      .chapter-cover.atlas { --chapter-accent: #b5a1d1; }
+      .chapter-cover.research { --chapter-accent: #d3b57e; }
+      .chapter-cover h2 { font-size: 88px; margin-bottom: 12px; }
+      .chapter-cover p { color: var(--chapter-accent); margin: 0; }
+      .chapter-cover img { width: 148px; height: 148px; object-fit: contain; }
+      .atlas-bridge {
+        border-left: 4px solid #b5a1d1;
+        padding-left: 32px;
+      }
+      .atlas-bridge p { color: #cdb8ed; max-width: 870px; }
+      .reveal .work-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+        margin-top: 26px;
+      }
+      .reveal .work-grid .diagram-box { text-align: left; }
+      .reveal .work-grid .diagram-box strong { font-size: 25px; }
+      .reveal .work-grid .diagram-box small { font-size: 22px; }
+      .reveal .controls, .reveal .progress { color: #82a9b8; }
+      .atlas-return {
+        position: absolute;
+        z-index: 40;
+        top: 12px;
+        right: 12px;
+        border: 1px solid #82a9b8;
+        border-radius: 4px;
+        padding: 8px 12px;
+        background: #11171e;
+        color: #e7edf2;
+        font: 14px system-ui, sans-serif;
+        cursor: pointer;
+      }
+      .atlas-return[hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <main class="reveal">
+      <header class="deck-header"><strong>Ontahí × Atlas / Uqbar</strong><span aria-hidden="true">/</span><span id="deck-location">Apertura</span></header>
+      <button class="atlas-return" type="button" hidden>Volver a Atlas</button>
+      <div class="slides">
+        <section id="inicio" class="center">
+          <div class="micelio-cover">
+            <div>
+              <h1>micelio</h1>
+              <p>Del modelo de dominio al sistema en ejecución</p>
+            </div>
+            <img src="red-micelial.png" alt="">
+          </div>
+          <aside class="notes">Presentar la charla como un recorrido por Ontahí y Atlas para Uqbar.</aside>
+        </section>
+        <section data-markdown="recorrido.md" data-separator-notes="^Note:"></section>
+        <section id="parte-ontahi" class="center" data-location="I · Ontahí">
+          <div class="chapter-cover">
+            <div><h2>Ontahí</h2><p lang="en">Executable Ontologies</p></div>
+            <img src="ontahi-symbol.svg" alt="">
+          </div>
+        </section>
+        <section id="motivacion" data-location="I · Ontahí / Entender">
+          <h2>¿Dónde queda el significado del sistema?</h2>
+          <div class="diagram diagram-row three">
+            <div class="diagram-box"><strong>Fragmentación</strong><small>Las reglas se reparten entre código, datos y endpoints.</small></div>
+            <div class="diagram-box"><strong>Acoplamiento</strong><small>Las decisiones de infraestructura se mezclan con las del dominio.</small></div>
+            <div class="diagram-box"><strong>Introspección</strong><small>Las herramientas tienen que reconstruir lo que el sistema sabe.</small></div>
+          </div>
+          <p style="margin-top: 32px">¿Qué cambia si el modelo semántico es una estructura computacional de primera clase?</p>
+          <aside class="notes">Minutos 2–4. Tomar una regla del dominio y preguntar dónde la buscaríamos en una aplicación con interfaz, API y base de datos. Pasar al diagrama para mostrar qué puede quedar explícito en el modelo.</aside>
+        </section>
+        <section data-markdown="ontahi.md" data-separator-notes="^Note:"></section>
+        <section data-markdown="build-todo.md" data-separator-notes="^Note:"></section>
+        <section data-markdown="interprete-todo.md" data-separator-notes="^Note:"></section>
+        <section data-markdown="modelo-todo.md" data-separator-notes="^Note:"></section>
+        <section data-markdown="build-capabilities.md" data-separator-notes="^Note:"></section>
+        <section data-markdown="infraestructura.md" data-separator-notes="^Note:"></section>
+        <section id="parte-atlas" class="center" data-location="II · Atlas">
+          <div class="chapter-cover atlas">
+            <div><h2>Atlas</h2><p>Conocimiento y trabajo sobre el sistema</p></div>
+            <img src="/brand/atlas-mark-dark-transparent.png" alt="">
+          </div>
+        </section>
+        <section data-markdown="atlas.md" data-separator-notes="^Note:"></section>
+        <section id="parte-investigacion" class="center" data-location="III · Investigación">
+          <div class="chapter-cover research">
+            <div><h2>Investigación</h2><p>Líneas de trabajo y preguntas abiertas</p></div>
+          </div>
+        </section>
+        <section data-markdown="investigacion.md" data-separator-notes="^Note:"></section>
+      </div>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.2.1/dist/reveal.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.2.1/plugin/markdown/markdown.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.2.1/plugin/notes/notes.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.2.1/plugin/highlight/highlight.js"></script>
+    <script>
+      const returnButton = document.querySelector('.atlas-return');
+      const embedded = window.parent !== window;
+      const syncReturnButton = () => {
+        returnButton.hidden = embedded && !document.fullscreenElement;
+      };
+      returnButton.addEventListener('click', async () => {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        if (!embedded) {
+          window.location.assign('/?full=atlas:spec-workstream-atlas.atlas-experiences.micelio-presentation');
+        }
+      });
+      document.addEventListener('fullscreenchange', syncReturnButton);
+      syncReturnButton();
+      const deckLocation = document.querySelector('#deck-location');
+      function updateDeckLocation({ currentSlide }) {
+        deckLocation.textContent = currentSlide.dataset.location ?? 'Apertura';
+      }
+      Reveal.on('ready', updateDeckLocation);
+      Reveal.on('slidechanged', updateDeckLocation);
+      Reveal.initialize({
+        hash: true,
+        center: false,
+        width: 1120,
+        height: 630,
+        margin: 0.14,
+        transition: 'none',
+        plugins: [window.RevealMarkdown, window.RevealNotes, window.RevealHighlight].filter(Boolean),
+      });
+    </script>
+  </body>
+</html>
