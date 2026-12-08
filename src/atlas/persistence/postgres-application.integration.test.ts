@@ -813,11 +813,15 @@ Durable Atlas projection.
     }
   }, postgresTestTimeout);
 
-  it('reconciles EvidenceBinding after a Plan rename with unchanged accepted GitHub evidence', async () => {
+  it('reconciles EvidenceBinding after a Plan rename and matches a clean rebuild after incremental GitHub observation', async () => {
     const dependencySchema = `atlas_dependency_${randomUUID().replaceAll('-', '')}`;
     const dependencyPool = new Pool({ connectionString, options: `-c search_path=${dependencySchema}` });
+    const rebuildSchema = `atlas_rebuild_${randomUUID().replaceAll('-', '')}`;
+    const rebuildPool = new Pool({ connectionString, options: `-c search_path=${rebuildSchema}` });
     const frontier = '2026-09-02T01:00:00.000Z';
-    const fetcher: typeof fetch = async () => Response.json([{
+    const advancedFrontier = '2026-09-02T02:00:00.000Z';
+    let includeNewPullRequest = false;
+    const original = {
       number: observedPullRequest.number,
       title: observedPullRequest.title,
       body: 'Atlas-Implements: 116',
@@ -825,7 +829,18 @@ Durable Atlas projection.
       merged_at: observedPullRequest.mergedAt,
       updated_at: frontier,
       merge_commit_sha: observedPullRequest.mergeCommitSha,
-    }]);
+    };
+    const added = {
+      ...original,
+      number: original.number + 1,
+      title: 'New evidence for storage',
+      html_url: `https://github.com/${observedPullRequest.repositoryFullName}/pull/${original.number + 1}`,
+      merge_commit_sha: 'new-evidence',
+      merged_at: advancedFrontier,
+      updated_at: advancedFrontier,
+    };
+    const fetcher: typeof fetch = async () =>
+      Response.json(includeNewPullRequest ? [added, original] : [original]);
     let renamed = false;
     let step = 0;
     const bindings = () => dependencyPool.query<{ id: string; plan_id: string }>(
@@ -835,11 +850,9 @@ Durable Atlas projection.
       'SELECT *, xmin::text AS row_version FROM pull_requests',
     );
 
-    try {
-      await adminPool.query(`CREATE SCHEMA ${dependencySchema}`);
-      await runAtlasMigrations({ pool: dependencyPool });
-      const dependencyAtlas = createAtlasPostgresApplication({
-        pool: dependencyPool,
+    const createApplication = (database: Pool) =>
+      createAtlasPostgresApplication({
+        pool: database,
         loadProjection: async (_request, _baseline, _observer, activeStorage) => {
           const evidence = await loadAtlasPullRequestEvidenceObservation({
             activeStorage,
@@ -848,7 +861,8 @@ Durable Atlas projection.
             sources: [{ sourceId: 'atlas', repositoryFullName: observedPullRequest.repositoryFullName }],
           });
           expect(evidence.failures).toEqual([]);
-          expect(evidence.acceptedCollections[0]?.snapshot.frontier).toBe(frontier);
+          expect(evidence.acceptedCollections[0]?.snapshot.frontier)
+            .toBe(includeNewPullRequest ? advancedFrontier : frontier);
           return {
             acceptedPullRequestEvidence: evidence.acceptedCollections,
             evidenceFailures: evidence.failures,
@@ -866,6 +880,10 @@ Durable Atlas projection.
         },
       });
 
+    try {
+      await adminPool.query(`CREATE SCHEMA ${dependencySchema}; CREATE SCHEMA ${rebuildSchema}`);
+      await runAtlasMigrations({ pool: dependencyPool });
+      const dependencyAtlas = createApplication(dependencyPool);
       await dependencyAtlas.reconcile({ trigger: 'bootstrap' });
       await expect(dependencyPool.query(
         "SELECT snapshot ->> 'frontier' AS frontier FROM ontahi_replicated_collections WHERE collection_id = $1",
@@ -905,9 +923,42 @@ Durable Atlas projection.
       await dependencyAtlas.reconcile({ trigger: 'manual' });
       expect(lifecycle).toEqual([]);
       expect((await bindings()).rows).toEqual([newBinding]);
+
+      includeNewPullRequest = true;
+      await dependencyAtlas.reconcile({ trigger: 'manual' });
+      await expect(dependencyPool.query(
+        `SELECT diagnostics_json::jsonb -> 'pullRequestEvidenceMaterialization' AS evidence
+         FROM projection_revisions ORDER BY started_at DESC LIMIT 1`,
+      )).resolves.toMatchObject({
+        rows: [{ evidence: { mode: 'incremental', derivedPullRequestCount: 1 } }],
+      });
+      expect((await bindings()).rows).toHaveLength(2);
+      expect((await publishedPullRequest()).rows).toContainEqual(originalPullRequests[0]);
+
+      // A separate schema prevents the reference rebuild from inheriting accepted inputs,
+      // published rows, or materialization checkpoints from the incremental path.
+      await runAtlasMigrations({ pool: rebuildPool });
+      await createApplication(rebuildPool).reconcile({ trigger: 'rebuild' });
+      for (const table of [
+        'atlas_source_records', 'atlas_items', 'atlas_plans', 'atlas_plan_relation_bindings',
+        'atlas_shaping_bindings', 'atlas_support_bindings', 'atlas_type_bindings',
+        'pull_requests', 'evidence_bindings',
+      ]) {
+        const sql = `SELECT * FROM ${table} ORDER BY id`;
+        expect((await dependencyPool.query(sql)).rows, table)
+          .toEqual((await rebuildPool.query(sql)).rows);
+      }
+      const snapshotSql = `
+        SELECT snapshot_json::jsonb - 'generatedAt' AS snapshot
+        FROM projection_revisions ORDER BY started_at DESC LIMIT 1
+      `;
+      const incrementalSnapshot = (await dependencyPool.query(snapshotSql)).rows;
+      expect(incrementalSnapshot).toHaveLength(1);
+      expect(incrementalSnapshot).toEqual((await rebuildPool.query(snapshotSql)).rows);
     } finally {
       await dependencyPool.end();
-      await adminPool.query(`DROP SCHEMA IF EXISTS ${dependencySchema} CASCADE`);
+      await rebuildPool.end();
+      await adminPool.query(`DROP SCHEMA IF EXISTS ${dependencySchema}, ${rebuildSchema} CASCADE`);
     }
   }, postgresTestTimeout);
 
