@@ -15,22 +15,26 @@ import { getOperationItemModel } from '@/atlas/model/item-kind';
 import { parseEntityModel } from '@/atlas/markdown/entity-model';
 import { parseOperationModel } from '@/atlas/markdown/operation-model';
 import type {
-  PlanWorkstreamNode,
   PlanWorkstreamSnapshot,
 } from '@/atlas/model/snapshot';
 import { ExecutionStreamView } from '@/atlas/viewer/execution-stream-view';
 import { atlasDetailSurfaceChangedEvent } from '@/atlas/viewer/detail-surface-events';
 import { recordRecentAtlasNode } from '@/atlas/viewer/recent-nodes';
 import { cn } from '@/lib/classes';
+import { useExplorerReferences } from './explorer/use-explorer-references';
+import { useNodeContent } from './explorer/use-node-content';
 import {
-  extractSemanticSignals,
-  type SemanticSignal,
-} from './markdown/semantic-signals';
-import { type NodeContentState } from './detail/detail-content-state';
+  defaultFullMarkdownModalTab,
+  getAtlasRouteHref,
+  getAtlasRouteUrl,
+  readAtlasRouteState,
+  readAtlasView,
+  writeAtlasRouteState,
+  type AtlasView,
+} from './explorer/explorer-route';
 import { allStatuses } from './detail/detail-evolution';
 import type { RelationDirection } from './detail/detail-relations';
 import {
-  fullMarkdownModalTabs,
   type FullMarkdownModalTab,
 } from './detail/detail-tabs';
 import { FullDetailSurface } from './detail/full-detail-surface';
@@ -70,10 +74,6 @@ type PlanWorkstreamExplorerProps = {
   workspaceSlug?: string;
 };
 
-const defaultFullMarkdownModalTab: FullMarkdownModalTab = 'overview';
-
-const isFullMarkdownModalTab = (value: string | null): value is FullMarkdownModalTab =>
-  fullMarkdownModalTabs.some(tab => tab === value);
 
 type EdgeHoverHint = {
   clientX: number;
@@ -81,95 +81,6 @@ type EdgeHoverHint = {
   edgeId: string;
 };
 
-type AtlasView = 'board' | 'map' | 'sessions';
-
-type AtlasRouteState = {
-  fullNodeId: string | null;
-  fullNodeTab: FullMarkdownModalTab;
-  selectedNodeId: string | null;
-};
-
-const emptyRouteState: AtlasRouteState = {
-  fullNodeId: null,
-  fullNodeTab: defaultFullMarkdownModalTab,
-  selectedNodeId: null,
-};
-
-const readAtlasRouteState = (): AtlasRouteState => {
-  if (typeof globalThis.window === 'undefined') {
-    return emptyRouteState;
-  }
-
-  const searchParams = new URL(globalThis.location.href).searchParams;
-  const fullNodeId = searchParams.get('full');
-  const requestedFullNodeTab = searchParams.get('section');
-
-  return {
-    fullNodeId,
-    fullNodeTab:
-      fullNodeId && isFullMarkdownModalTab(requestedFullNodeTab)
-        ? requestedFullNodeTab
-        : defaultFullMarkdownModalTab,
-    selectedNodeId: searchParams.get('node'),
-  };
-};
-
-const readAtlasView = (): AtlasView => {
-  if (typeof globalThis.window === 'undefined') return 'map';
-
-  const requestedView = new URL(globalThis.location.href).searchParams.get('view');
-  return requestedView === 'board' || requestedView === 'sessions' ? requestedView : 'map';
-};
-
-const getAtlasRouteUrl = (state: AtlasRouteState) => {
-  const nextUrl = new URL(
-    typeof globalThis.window === 'undefined' ? 'http://atlas.local/' : globalThis.location.href,
-  );
-
-  if (state.selectedNodeId) {
-    nextUrl.searchParams.set('node', state.selectedNodeId);
-  } else {
-    nextUrl.searchParams.delete('node');
-  }
-
-  if (state.fullNodeId) {
-    nextUrl.searchParams.set('full', state.fullNodeId);
-  } else {
-    nextUrl.searchParams.delete('full');
-  }
-
-  if (state.fullNodeId && state.fullNodeTab !== defaultFullMarkdownModalTab) {
-    nextUrl.searchParams.set('section', state.fullNodeTab);
-  } else {
-    nextUrl.searchParams.delete('section');
-  }
-
-  return nextUrl;
-};
-
-const getAtlasRouteHref = (state: AtlasRouteState) => {
-  const nextUrl = getAtlasRouteUrl(state);
-
-  return `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`;
-};
-
-const writeAtlasRouteState = (state: AtlasRouteState, mode: 'push' | 'replace' = 'push') => {
-  if (typeof globalThis.window === 'undefined') {
-    return;
-  }
-
-  const nextUrl = getAtlasRouteUrl(state);
-
-  const currentPath = `${globalThis.location.pathname}${globalThis.location.search}${globalThis.location.hash}`;
-  const nextPath = `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`;
-
-  if (currentPath === nextPath) {
-    return;
-  }
-
-  const historyMethod = mode === 'replace' ? 'replaceState' : 'pushState';
-  globalThis.history[historyMethod]({ atlas: true }, '', nextUrl);
-};
 
 const getEdgeHintPosition = (hint: EdgeHoverHint) => {
   if (typeof globalThis.window === 'undefined') {
@@ -208,27 +119,12 @@ export const PlanWorkstreamExplorer = ({
   const [autoFocusEnabled, setAutoFocusEnabled] = useState(true);
   const [selectedBoardProjectId, setSelectedBoardProjectId] = useState('');
   const [showBoardHistory, setShowBoardHistory] = useState(false);
-  const [nodeContentByKey, setNodeContentByKey] = useState<Map<string, NodeContentState>>(
-    () => new Map(),
-  );
   const boardNodeRefs = useRef(new Map<string, HTMLElement>());
-  const requestedNodeContentKeysRef = useRef(new Set<string>());
   const hasAppliedInitialRouteRef = useRef(false);
   const edgeHoverHideTimeoutRef = useRef<ReturnType<typeof globalThis.setTimeout> | null>(null);
   const sproutAnimationTimeoutRef = useRef<ReturnType<typeof globalThis.setTimeout> | null>(null);
-  const referenceNodes = useMemo(() => {
-    const nodesByReferenceId = new Map<string, PlanWorkstreamNode>();
-
-    for (const node of [...(snapshot.documents ?? []), ...snapshot.nodes]) {
-      nodesByReferenceId.set(node.id, node);
-    }
-
-    return [...nodesByReferenceId.values()];
-  }, [snapshot.documents, snapshot.nodes]);
-  const nodesById = useMemo(
-    () => new Map(referenceNodes.map(node => [node.id, node])),
-    [referenceNodes],
-  );
+  const { referenceNodes, nodesById, nodesByPath, nodesBySemanticId, semanticSignalsByTargetId } =
+    useExplorerReferences(snapshot);
   const mapNodes = useMemo(
     () => snapshot.nodes.filter(node => node.kind !== 'plan'),
     [snapshot.nodes],
@@ -239,43 +135,6 @@ export const PlanWorkstreamExplorer = ({
       snapshot.edges.filter(edge => canvasNodeIds.has(edge.from) && canvasNodeIds.has(edge.to)),
     [canvasNodeIds, snapshot.edges],
   );
-  const nodesByPath = useMemo(() => {
-    const nodes = new Map<string, PlanWorkstreamNode>();
-
-    for (const node of referenceNodes) {
-      if (node.path) {
-        nodes.set(node.path, node);
-      }
-
-      if (node.sourceFilePath) {
-        nodes.set(node.sourceFilePath, node);
-      }
-
-    }
-
-    return nodes;
-  }, [referenceNodes]);
-  const nodesBySemanticId = useMemo(
-    () =>
-      new Map(
-        referenceNodes
-          .filter(node => node.semanticId)
-          .map(node => [node.semanticId as string, node] as const),
-      ),
-    [referenceNodes],
-  );
-  const semanticSignalsByTargetId = useMemo(() => {
-    const signalsByTargetId = new Map<string, SemanticSignal[]>();
-
-    for (const sourceNode of referenceNodes) {
-      for (const signal of extractSemanticSignals(sourceNode)) {
-        const existingSignals = signalsByTargetId.get(signal.targetSemanticId) ?? [];
-        signalsByTargetId.set(signal.targetSemanticId, [...existingSignals, signal]);
-      }
-    }
-
-    return signalsByTargetId;
-  }, [referenceNodes]);
   const hierarchyIndex = useMemo(
     () => getHierarchyIndex(mapNodes, mapEdges),
     [mapEdges, mapNodes],
@@ -346,12 +205,13 @@ export const PlanWorkstreamExplorer = ({
   const renderedEdges = useMemo(() => getRenderedEdges(visibleEdges), [visibleEdges]);
   const selectedNode = selectedNodeId ? (nodesById.get(selectedNodeId) ?? null) : null;
   const fullNode = fullNodeId ? nodesById.get(fullNodeId) : null;
-  const fullNodeContentKey = JSON.stringify([workspaceSlug, snapshot.generatedAt, fullNodeId]);
-  const fullNodeHasInlineMarkdown = fullNode?.markdown !== undefined;
+  const fetchedNodeContent = useNodeContent(
+    fullNodeId, fullNode?.markdown !== undefined, workspaceSlug, snapshot.generatedAt,
+  );
   const fullNodeContent = fullNode
     ? fullNode.markdown !== undefined
       ? ({ status: 'loaded', markdown: fullNode.markdown } as const)
-      : (nodeContentByKey.get(fullNodeContentKey) ?? { status: 'loading' as const })
+      : (fetchedNodeContent ?? { status: 'loading' as const })
     : null;
   const fullNodeWithContent =
     fullNode && fullNodeContent?.status === 'loaded'
@@ -462,57 +322,6 @@ export const PlanWorkstreamExplorer = ({
   const incoming = selectedNode ? snapshot.edges.filter(edge => edge.to === selectedNode.id) : [];
   const fullNodeEdges = snapshot.edges;
 
-  useEffect(() => {
-    if (
-      !fullNodeId ||
-      fullNodeHasInlineMarkdown ||
-      requestedNodeContentKeysRef.current.has(fullNodeContentKey)
-    ) {
-      return;
-    }
-
-    const requestedKeys = requestedNodeContentKeysRef.current;
-    requestedKeys.add(fullNodeContentKey);
-    const controller = new AbortController();
-    let completed = false;
-    const setContent = (content: NodeContentState) => {
-      setNodeContentByKey(current => new Map(current).set(fullNodeContentKey, content));
-    };
-    setContent({ status: 'loading' });
-
-    const contentSearchParams = new URLSearchParams({ nodeId: fullNodeId });
-    if (workspaceSlug) contentSearchParams.set('workspace', workspaceSlug);
-
-    void fetch(`/api/node-content?${contentSearchParams.toString()}`, {
-      signal: controller.signal,
-    })
-      .then(async (response): Promise<NodeContentState> => {
-        if (response.status === 401) return { status: 'session-expired' };
-        if (!response.ok) {
-          throw new Error(`Atlas node content request failed with ${response.status}.`);
-        }
-
-        const { markdown } = (await response.json()) as { markdown: string };
-        return { status: 'loaded', markdown };
-      })
-      .then(
-        content => {
-          if (controller.signal.aborted) return;
-          completed = true;
-          setContent(content);
-        },
-        () => {
-          if (controller.signal.aborted) return;
-          completed = true;
-          setContent({ status: 'error' });
-        },
-      );
-
-    return () => {
-      controller.abort();
-      if (!completed) requestedKeys.delete(fullNodeContentKey);
-    };
-  }, [fullNodeId, fullNodeHasInlineMarkdown, fullNodeContentKey, workspaceSlug]);
 
   const mapViewport = useMapViewport(graph, atlasView === 'map');
   const { canvasRef, deferFocusNode, focusNode, resetViewport, viewport, zoomBy } = mapViewport;
