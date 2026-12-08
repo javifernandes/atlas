@@ -48,7 +48,10 @@ import {
 import { createAtlasPostgresApplication } from './postgres-application';
 import { atlasPostgresMappingOverrides } from './postgres-mapping';
 import type { AtlasPostgresQueryObservation } from './postgres-observability';
-import type { AtlasProjectionSourceBaseline } from '../server/load-atlas-projection';
+import {
+  composeIncrementalSourceProjection,
+  type AtlasProjectionSourceBaseline,
+} from '../server/load-atlas-projection';
 
 const externalConnectionString =
   process.env.ATLAS_POSTGRES_TEST_URL ??
@@ -813,11 +816,15 @@ Durable Atlas projection.
     }
   }, postgresTestTimeout);
 
-  it('reconciles EvidenceBinding after a Plan rename with unchanged accepted GitHub evidence', async () => {
+  it('reconciles EvidenceBinding after a Plan rename and matches a clean rebuild after incremental GitHub observation', async () => {
     const dependencySchema = `atlas_dependency_${randomUUID().replaceAll('-', '')}`;
     const dependencyPool = new Pool({ connectionString, options: `-c search_path=${dependencySchema}` });
+    const rebuildSchema = `atlas_rebuild_${randomUUID().replaceAll('-', '')}`;
+    const rebuildPool = new Pool({ connectionString, options: `-c search_path=${rebuildSchema}` });
     const frontier = '2026-09-02T01:00:00.000Z';
-    const fetcher: typeof fetch = async () => Response.json([{
+    const advancedFrontier = '2026-09-02T02:00:00.000Z';
+    let includeNewPullRequest = false;
+    const original = {
       number: observedPullRequest.number,
       title: observedPullRequest.title,
       body: 'Atlas-Implements: 116',
@@ -825,7 +832,18 @@ Durable Atlas projection.
       merged_at: observedPullRequest.mergedAt,
       updated_at: frontier,
       merge_commit_sha: observedPullRequest.mergeCommitSha,
-    }]);
+    };
+    const added = {
+      ...original,
+      number: original.number + 1,
+      title: 'New evidence for storage',
+      html_url: `https://github.com/${observedPullRequest.repositoryFullName}/pull/${original.number + 1}`,
+      merge_commit_sha: 'new-evidence',
+      merged_at: advancedFrontier,
+      updated_at: advancedFrontier,
+    };
+    const fetcher: typeof fetch = async () =>
+      Response.json(includeNewPullRequest ? [added, original] : [original]);
     let renamed = false;
     let step = 0;
     const bindings = () => dependencyPool.query<{ id: string; plan_id: string }>(
@@ -835,11 +853,9 @@ Durable Atlas projection.
       'SELECT *, xmin::text AS row_version FROM pull_requests',
     );
 
-    try {
-      await adminPool.query(`CREATE SCHEMA ${dependencySchema}`);
-      await runAtlasMigrations({ pool: dependencyPool });
-      const dependencyAtlas = createAtlasPostgresApplication({
-        pool: dependencyPool,
+    const createApplication = (database: Pool) =>
+      createAtlasPostgresApplication({
+        pool: database,
         loadProjection: async (_request, _baseline, _observer, activeStorage) => {
           const evidence = await loadAtlasPullRequestEvidenceObservation({
             activeStorage,
@@ -848,7 +864,8 @@ Durable Atlas projection.
             sources: [{ sourceId: 'atlas', repositoryFullName: observedPullRequest.repositoryFullName }],
           });
           expect(evidence.failures).toEqual([]);
-          expect(evidence.acceptedCollections[0]?.snapshot.frontier).toBe(frontier);
+          expect(evidence.acceptedCollections[0]?.snapshot.frontier)
+            .toBe(includeNewPullRequest ? advancedFrontier : frontier);
           return {
             acceptedPullRequestEvidence: evidence.acceptedCollections,
             evidenceFailures: evidence.failures,
@@ -866,6 +883,10 @@ Durable Atlas projection.
         },
       });
 
+    try {
+      await adminPool.query(`CREATE SCHEMA ${dependencySchema}; CREATE SCHEMA ${rebuildSchema}`);
+      await runAtlasMigrations({ pool: dependencyPool });
+      const dependencyAtlas = createApplication(dependencyPool);
       await dependencyAtlas.reconcile({ trigger: 'bootstrap' });
       await expect(dependencyPool.query(
         "SELECT snapshot ->> 'frontier' AS frontier FROM ontahi_replicated_collections WHERE collection_id = $1",
@@ -905,9 +926,164 @@ Durable Atlas projection.
       await dependencyAtlas.reconcile({ trigger: 'manual' });
       expect(lifecycle).toEqual([]);
       expect((await bindings()).rows).toEqual([newBinding]);
+
+      includeNewPullRequest = true;
+      await dependencyAtlas.reconcile({ trigger: 'manual' });
+      await expect(dependencyPool.query(
+        `SELECT diagnostics_json::jsonb -> 'pullRequestEvidenceMaterialization' AS evidence
+         FROM projection_revisions ORDER BY started_at DESC LIMIT 1`,
+      )).resolves.toMatchObject({
+        rows: [{ evidence: { mode: 'incremental', derivedPullRequestCount: 1 } }],
+      });
+      expect((await bindings()).rows).toHaveLength(2);
+      expect((await publishedPullRequest()).rows).toContainEqual(originalPullRequests[0]);
+
+      // A separate schema prevents the reference rebuild from inheriting accepted inputs,
+      // published rows, or materialization checkpoints from the incremental path.
+      await runAtlasMigrations({ pool: rebuildPool });
+      await createApplication(rebuildPool).reconcile({ trigger: 'rebuild' });
+      for (const table of [
+        'atlas_source_records', 'atlas_items', 'atlas_plans', 'atlas_plan_relation_bindings',
+        'atlas_shaping_bindings', 'atlas_support_bindings', 'atlas_type_bindings',
+        'pull_requests', 'evidence_bindings',
+      ]) {
+        const sql = `SELECT * FROM ${table} ORDER BY id`;
+        expect((await dependencyPool.query(sql)).rows, table)
+          .toEqual((await rebuildPool.query(sql)).rows);
+      }
+      const snapshotSql = `
+        SELECT snapshot_json::jsonb - 'generatedAt' AS snapshot
+        FROM projection_revisions ORDER BY started_at DESC LIMIT 1
+      `;
+      const incrementalSnapshot = (await dependencyPool.query(snapshotSql)).rows;
+      expect(incrementalSnapshot).toHaveLength(1);
+      expect(incrementalSnapshot).toEqual((await rebuildPool.query(snapshotSql)).rows);
     } finally {
       await dependencyPool.end();
-      await adminPool.query(`DROP SCHEMA IF EXISTS ${dependencySchema} CASCADE`);
+      await rebuildPool.end();
+      await adminPool.query(`DROP SCHEMA IF EXISTS ${dependencySchema}, ${rebuildSchema} CASCADE`);
+    }
+  }, postgresTestTimeout);
+
+  it('rejects a delayed Plan reconciliation after a newer revision publishes its evidence', async () => {
+    const raceSchema = `atlas_plan_race_${randomUUID().replaceAll('-', '')}`;
+    const database = new Pool({ connectionString, options: `-c search_path=${raceSchema}` });
+    const pullRequest: AtlasObservedPullRequest = {
+      ...observedPullRequest,
+      directives: [{ kind: 'implements', target: '116' }],
+    };
+    const baselineCaptured = Promise.withResolvers<AtlasProjectionSourceBaseline>();
+    const releaseOlder = Promise.withResolvers<void>();
+    const bindingRows = async () => (await database.query(
+      'SELECT *, xmin::text AS row_version FROM evidence_bindings ORDER BY id',
+    )).rows;
+    const projectionRows = async () => (await database.query(
+      'SELECT id, snapshot_json FROM projection_revisions ORDER BY started_at',
+    )).rows;
+
+    try {
+      await adminPool.query(`CREATE SCHEMA ${raceSchema}`);
+      await runAtlasMigrations({ pool: database });
+      const publisher = createAtlasPostgresApplication({
+        pool: database,
+        loadProjection: async ({ webhook }, baseline) => {
+          const evidence = {
+            evidenceFailures: [],
+            evidenceSourceIds: ['atlas'],
+            observedPullRequests: [pullRequest],
+          };
+          if (!webhook || !('after' in webhook)) {
+            return { ...evidence, observedAt: sourceRevisions[0]!.observedAt, records, sourceRevisions };
+          }
+          if (!baseline?.projectionRevisionId) throw new Error('Expected the persisted Plan baseline');
+
+          const pause = webhook.after === 'older';
+          // The delayed input has a later observation timestamp. Only the baseline guard can reject it.
+          const observedAt = pause ? '2026-09-02T04:00:00.000Z' : '2026-09-02T03:00:00.000Z';
+          const candidate = composeIncrementalSourceProjection({
+            baseline,
+            changedRecords: [
+              { ...sourceFiles[0]!, path: `plans/current/116-${webhook.after}.md` },
+              ...sourceFiles.slice(1),
+            ].map(normalizeAtlasSourceRecord),
+            changedSourceRevisions: [{
+              ...sourceRevisions[0]!,
+              id: `atlas:markdown:${webhook.after}`,
+              revision: webhook.after,
+              observedAt,
+            }],
+            observedAt,
+            providerDeliveryId: webhook.deliveryId,
+          });
+          if (pause) {
+            baselineCaptured.resolve(baseline);
+            await releaseOlder.promise;
+          }
+          return {
+            ...candidate,
+            ...evidence,
+            observedAt,
+            incrementalBaselineProjectionRevisionId: baseline.projectionRevisionId,
+          };
+        },
+      });
+      await publisher.reconcile({ trigger: 'bootstrap' });
+      const initialProjections = await projectionRows();
+      expect(initialProjections).toHaveLength(1);
+      const push = (after: string): AtlasRepositoryPushInput => ({
+        before: sourceRevisions[0]!.revision,
+        after,
+        deliveryId: `plan-race-${after}`,
+        installationId: '1234',
+        repositoryFullName: pullRequest.repositoryFullName,
+        ref: 'refs/heads/main',
+      });
+      const lifecycleEvents: unknown[] = [];
+      publisher.application.events.subscribe(EvidenceBindingChanged, ({ occurrence }) => {
+        lifecycleEvents.push(occurrence.payload);
+      });
+
+      const invokePush = (revision: string) =>
+        publisher.application.invokeOperation(
+          publisher.application.graph.entities.ProjectionRevision.domain.refreshAfterPush,
+          push(revision),
+        );
+      const pending = invokePush('older');
+      try {
+        const captured = await Promise.race([baselineCaptured.promise, pending]);
+        expect(captured).toMatchObject({ projectionRevisionId: initialProjections[0]?.id });
+        const winner = await invokePush('newer');
+        const bindings = await bindingRows();
+        const projections = await projectionRows();
+        expect(bindings).toEqual([
+          expect.objectContaining({ plan_id: 'plan:atlas://plans/116-newer' }),
+        ]);
+        expect(projections).toHaveLength(2);
+        expect(winner).toMatchObject({
+          ok: true,
+          value: { projectionRevisionId: projections.at(-1)?.id },
+        });
+        expect(JSON.parse(projections.at(-1)!.snapshot_json).evidence).toEqual([
+          expect.objectContaining({ targetNodeId: 'plan:atlas://plans/116-newer' }),
+        ]);
+
+        const winnerEvents = [...lifecycleEvents];
+        releaseOlder.resolve();
+        await expect(pending).resolves.toMatchObject({
+          ok: false,
+          executed: true,
+          failure: { reason: 'internal_error' },
+        });
+        expect(await bindingRows()).toEqual(bindings);
+        expect(await projectionRows()).toEqual(projections);
+        expect(lifecycleEvents).toEqual(winnerEvents);
+      } finally {
+        releaseOlder.resolve();
+        await Promise.allSettled([pending]);
+      }
+    } finally {
+      await database.end();
+      await adminPool.query(`DROP SCHEMA IF EXISTS ${raceSchema} CASCADE`);
     }
   }, postgresTestTimeout);
 
@@ -1506,106 +1682,145 @@ Atlas-Session: not-a-session`,
     });
   }, postgresTestTimeout);
 
-  it('coalesces complementary merge signals in either delivery order', async () => {
-    const configuration = readAtlasAuthConfiguration({
-      ATLAS_AUTH_GITHUB_CLIENT_ID: 'github-client',
-      ATLAS_AUTH_GITHUB_CLIENT_SECRET: 'github-secret',
-      BETTER_AUTH_SECRET: 'a-high-entropy-secret-with-at-least-32-characters',
-      BETTER_AUTH_URL: 'http://localhost:3000',
-      DATABASE_URL: connectionString,
-    });
-    const auth = createAtlasAuth(configuration, pool);
-    const context = await auth.$context;
-    const owner = await context.internalAdapter.createOAuthUser(
-      {
-        email: 'coalesced-owner@example.com',
-        emailVerified: true,
-        image: null,
-        name: 'Coalesced Owner',
-      },
-      {
-        accountId: 'coalesced-github-user',
-        issuer: 'local:oauth:github',
-        providerId: 'github',
-      },
-    );
-    const originalRevision = sourceRevisions[0]!.revision;
-    const originalRevisionId = sourceRevisions[0]!.id;
-
-    try {
-      for (const [index, order] of [
-        ['push', 'pull-request'],
-        ['pull-request', 'push'],
-      ].entries()) {
-        const revision = `coalesced-merge-${index + 1}`;
-        const number = 201 + index;
-        sourceRevisions[0]!.id = `atlas:markdown:${revision}`;
-        sourceRevisions[0]!.revision = revision;
-        const push: AtlasRepositoryPushInput = {
-          after: revision,
-          before: `before-${revision}`,
-          deliveryId: `coalesced-push-${index}`,
-          installationId: '1234',
-          ref: 'refs/heads/main',
-          repositoryFullName: 'javifernandes/atlas',
-        };
-        const pullRequest: AtlasMergedPullRequestInput = {
-          authorProviderAccountId: 'coalesced-github-user',
-          authorLogin: 'coalesced-owner',
-          body: 'Atlas-Implements: atlas://plans/116-persistence',
-          deliveryId: `coalesced-pr-${index}`,
-          installationId: '1234',
-          mergeCommitSha: revision,
-          mergedAt: `2026-11-${String(index + 1).padStart(2, '0')}T12:00:00.000Z`,
-          number,
-          repositoryFullName: 'javifernandes/atlas',
-          title: `Coalesced merge ${index + 1}`,
-          url: `https://github.com/javifernandes/atlas/pull/${number}`,
-        };
-        const invokePush = () => atlas.application.invokeOperation(
-          atlas.application.graph.entities.ProjectionRevision.domain.refreshAfterPush,
-          push,
-        );
-        const invokePullRequest = () => atlas.application.invokeOperation(
-          atlas.application.graph.entities.PullRequest.domain.refreshAfterMerge,
-          pullRequest,
-        );
-        const callsBeforeMerge = loadProjectionCalls;
+  it('converges push and merge in either order and ignores duplicate deliveries', async () => {
+    const mergeRevision = 'complementary-merge';
+    const push: AtlasRepositoryPushInput = {
+      after: mergeRevision,
+      before: sourceRevisions[0]!.revision,
+      deliveryId: 'complementary-push',
+      installationId: '1234',
+      ref: 'refs/heads/main',
+      repositoryFullName: observedPullRequest.repositoryFullName,
+    };
+    const merge: AtlasMergedPullRequestInput = {
+      authorProviderAccountId: 'complementary-author',
+      authorLogin: 'complementary-owner',
+      body: 'Atlas-Implements: atlas://plans/116-persistence',
+      deliveryId: 'complementary-merge',
+      installationId: push.installationId,
+      mergeCommitSha: mergeRevision,
+      mergedAt: '2026-09-02T01:00:00.000Z',
+      number: 201,
+      repositoryFullName: push.repositoryFullName,
+      title: 'Merge while the GitHub list is behind',
+      url: 'https://github.com/javifernandes/atlas/pull/201',
+    };
+    const runOrder = async (order: readonly ('push' | 'merge')[]) => {
+      const schema = `atlas_webhook_order_${randomUUID().replaceAll('-', '')}`;
+      const database = new Pool({ connectionString, options: `-c search_path=${schema}` });
+      const lifecycle: unknown[] = [];
+      const fetcher = vi.fn<typeof fetch>(async () => Response.json([]));
+      let sequence = 0;
+      try {
+        await adminPool.query(`CREATE SCHEMA ${schema}`);
+        await runAtlasMigrations({ pool: database });
+        const configuration = readAtlasAuthConfiguration({
+          ATLAS_AUTH_GITHUB_CLIENT_ID: 'github-client',
+          ATLAS_AUTH_GITHUB_CLIENT_SECRET: 'github-secret',
+          BETTER_AUTH_SECRET: 'a-high-entropy-secret-with-at-least-32-characters',
+          BETTER_AUTH_URL: 'http://localhost:3000',
+          DATABASE_URL: connectionString,
+        });
+        const { internalAdapter } = await createAtlasAuth(configuration, database).$context;
+        const owner = await internalAdapter.createOAuthUser({
+          email: 'complementary-owner@example.com',
+          emailVerified: true,
+          image: null,
+          name: 'Complementary Owner',
+        }, {
+          accountId: merge.authorProviderAccountId!,
+          issuer: 'local:oauth:github',
+          providerId: 'github',
+        });
+        const application = createAtlasPostgresApplication({
+          pool: database,
+          loadProjection: async ({ webhook }, _baseline, _observer, activeStorage) => {
+            // GitHub's list still does not show the merged PR, even after both deliveries.
+            const evidence = await loadAtlasPullRequestEvidenceObservation({
+              activeStorage,
+              fetcher,
+              mergedPullRequest: webhook && 'number' in webhook ? webhook : undefined,
+              repoRoot: process.cwd(),
+              sources: [{ sourceId: 'atlas', repositoryFullName: push.repositoryFullName }],
+            });
+            const observedAt = new Date(Date.UTC(2026, 8, 2, 2, sequence++)).toISOString();
+            return {
+              acceptedPullRequestEvidence: evidence.acceptedCollections,
+              evidenceFailures: evidence.failures,
+              evidenceSourceIds: evidence.successfulSources.map(source => source.sourceId),
+              mergeEvidenceHandled: evidence.mergeEvidenceHandled,
+              observedAt,
+              observedPullRequests: evidence.pullRequests,
+              records,
+              sourceRevisions: webhook
+                ? [{ ...sourceRevisions[0]!, id: `atlas:markdown:${mergeRevision}`, revision: mergeRevision }]
+                : sourceRevisions,
+            };
+          },
+        });
+        await application.reconcile({ trigger: 'bootstrap' });
+        application.application.events.subscribe(EvidenceBindingChanged, ({ occurrence }) => {
+          lifecycle.push(occurrence.payload);
+        });
+        const invoke = (signal: 'push' | 'merge') => signal === 'push'
+          ? application.application.invokeOperation(
+              application.application.graph.entities.ProjectionRevision.domain.refreshAfterPush, push,
+            )
+          : application.application.invokeOperation(
+              application.application.graph.entities.PullRequest.domain.refreshAfterMerge, merge,
+            );
 
         for (const signal of order) {
-          await expect(
-            signal === 'push' ? invokePush() : invokePullRequest(),
-          ).resolves.toMatchObject({ ok: true, value: { duplicate: false } });
+          await expect(invoke(signal)).resolves.toMatchObject({ ok: true, value: { duplicate: false } });
         }
+        const readRows = async (table: 'pull_requests' | 'evidence_bindings' | 'projection_revisions') =>
+          (await database.query(`SELECT * FROM ${table} ORDER BY id`)).rows;
+        const pullRequests = await readRows('pull_requests');
+        const bindings = await readRows('evidence_bindings');
+        const published = await readRows('projection_revisions');
+        expect(pullRequests).toEqual([expect.objectContaining({ number: merge.number })]);
+        expect(bindings).toEqual([
+          expect.objectContaining({ plan_id: 'plan:atlas://plans/116-persistence' }),
+        ]);
+        expect(lifecycle).toEqual([{ action: 'created', bindingId: bindings[0]?.id }]);
+        expect(fetcher).toHaveBeenCalledTimes(3);
 
-        expect(loadProjectionCalls).toBe(callsBeforeMerge + 1);
-        await expect(
-          pool.query(
-            'SELECT count(*)::int AS count FROM evidence_bindings WHERE pull_request_id = $1',
-            [`github:javifernandes/atlas#${number}`],
-          ),
-        ).resolves.toMatchObject({ rows: [{ count: 1 }] });
+        for (const signal of order) {
+          await expect(invoke(signal)).resolves.toMatchObject({ ok: true, value: { duplicate: true } });
+        }
+        expect(fetcher).toHaveBeenCalledTimes(3);
+        expect(await readRows('pull_requests')).toEqual(pullRequests);
+        expect(await readRows('evidence_bindings')).toEqual(bindings);
+        expect(await readRows('projection_revisions')).toEqual(published);
+        expect(lifecycle).toHaveLength(1);
+        await expect(database.query(
+          'SELECT id, processed_at IS NOT NULL AS processed FROM webhook_deliveries ORDER BY id',
+        )).resolves.toMatchObject({
+          rows: [{ id: merge.deliveryId, processed: true }, { id: push.deliveryId, processed: true }],
+        });
+        await expect(application.getExecutionStreams(owner.user.id)).resolves.toEqual([
+          expect.objectContaining({
+            activities: [expect.objectContaining({
+              pullRequest: expect.objectContaining({ number: merge.number }),
+            })],
+          }),
+        ]);
+        const result = await database.query(
+          `SELECT snapshot_json::jsonb - 'generatedAt' AS snapshot
+           FROM projection_revisions ORDER BY started_at DESC LIMIT 1`,
+        );
+        return { bindings, pullRequests, snapshot: result.rows[0]?.snapshot, lifecycle };
+      } finally {
+        await database.end();
+        await adminPool.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
       }
-
-      await expect(
-        pool.query(
-          `SELECT count(*)::int AS count
-           FROM webhook_deliveries
-           WHERE id LIKE 'coalesced-%'`,
-        ),
-      ).resolves.toMatchObject({ rows: [{ count: 4 }] });
-      await expect(atlas.getExecutionStreams(owner.user.id)).resolves.toEqual([
-        expect.objectContaining({
-          activities: expect.arrayContaining([
-            expect.objectContaining({ pullRequest: expect.objectContaining({ number: 201 }) }),
-            expect.objectContaining({ pullRequest: expect.objectContaining({ number: 202 }) }),
-          ]),
-        }),
-      ]);
-    } finally {
-      sourceRevisions[0]!.id = originalRevisionId;
-      sourceRevisions[0]!.revision = originalRevision;
-    }
+    };
+    const pushFirst = await runOrder(['push', 'merge']);
+    const mergeFirst = await runOrder(['merge', 'push']);
+    expect(pushFirst.snapshot.evidence).toEqual([
+      expect.objectContaining({ targetNodeId: 'plan:atlas://plans/116-persistence' }),
+    ]);
+    expect(mergeFirst).toEqual(pushFirst);
   }, postgresTestTimeout);
 
   it('fans a matching GitHub delivery into an idempotent Workspace import', async () => {

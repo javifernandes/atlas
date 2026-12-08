@@ -1,5 +1,6 @@
 import type { ReplicatedCollectionStorageCapability } from '@ontahi/core';
 
+import type { AtlasMergedPullRequestInput } from '../domain/atlas-application';
 import { loadAtlasPullRequestEvidenceObservation } from '../github/load-pull-request-evidence';
 import { loadAtlasReleaseEvidenceObservation } from '../github/release-evidence';
 import {
@@ -25,12 +26,14 @@ export type AtlasProjectionInput = Omit<
   | 'acceptedPullRequestEvidence'
   | 'incrementalBaselineProjectionRevisionId'
   | 'observedReleases'
+  | 'mergeEvidenceHandled'
   | 'releaseFailures'
   | 'sourceChangeSet'
 > & {
   acceptedPullRequestEvidence?: LoadedAtlasProjectionInput['acceptedPullRequestEvidence'];
   incrementalBaselineProjectionRevisionId?: string | null;
   observedReleases?: LoadedAtlasProjectionInput['observedReleases'];
+  mergeEvidenceHandled?: boolean;
   releaseFailures?: LoadedAtlasProjectionInput['releaseFailures'];
   sourceChangeSet?: AtlasSourceChangeSet | null;
 };
@@ -136,6 +139,7 @@ export const loadAtlasProjectionInput = async (input: {
   expectedBaseRevision?: string;
   fetcher?: typeof fetch;
   preferRemoteAtlas?: boolean;
+  mergedPullRequest?: AtlasMergedPullRequestInput;
   providerDeliveryId?: string | null;
   activeStorage?: ReplicatedCollectionStorageCapability;
   reconciliationObserver?: AtlasReconciliationStageObserver;
@@ -189,6 +193,7 @@ export const loadAtlasProjectionInput = async (input: {
       'load-pull-request-evidence',
       () =>
         loadAtlasPullRequestEvidenceObservation({
+          mergedPullRequest: input.mergedPullRequest,
           fetcher: input.fetcher,
           activeStorage: input.activeStorage,
           repoRoot: input.repoRoot,
@@ -237,6 +242,7 @@ export const loadAtlasProjectionInput = async (input: {
   return {
     acceptedPullRequestEvidence: evidenceObservation.acceptedCollections,
     evidenceFailures: evidenceObservation.failures,
+    mergeEvidenceHandled: evidenceObservation.mergeEvidenceHandled,
     evidenceSourceIds: evidenceObservation.successfulSources.map(source => source.sourceId),
     incrementalBaselineProjectionRevisionId: useIncrementalSourceObservation
       ? input.baseline!.projectionRevisionId

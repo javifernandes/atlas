@@ -4,6 +4,7 @@ import {
 } from '@ontahi/core';
 import { createReplicatedEntitySourceRunner } from '@ontahi/core/runtime/server';
 
+import type { AtlasMergedPullRequestInput } from '../domain/atlas-application';
 import { PullRequest } from '../domain/entities/evidence-entities';
 import type { AtlasReconciliationStageObserver } from '../persistence/reconciliation-observability';
 import {
@@ -15,6 +16,7 @@ import {
 
 export const loadAtlasPullRequestEvidenceObservation = async (input: {
   fetcher?: typeof fetch;
+  mergedPullRequest?: AtlasMergedPullRequestInput;
   activeStorage?: ReplicatedCollectionStorageCapability;
   replicaStore?: AtlasPullRequestEvidenceReplicaStore;
   reconciliationObserver?: AtlasReconciliationStageObserver;
@@ -32,6 +34,7 @@ export const loadAtlasPullRequestEvidenceObservation = async (input: {
     const runner = createReplicatedEntitySourceRunner(PullRequest, {
       source,
       fetcher: input.fetcher,
+      mergedPullRequest: input.mergedPullRequest,
       requireComplete: Boolean(input.activeStorage || input.replicaStore),
       onFetch: metrics => {
         githubFetchMs = metrics.durationMs;
@@ -109,6 +112,9 @@ export const loadAtlasPullRequestEvidenceObservation = async (input: {
     changedPullRequestCount,
     failures,
     fetchedPullRequestCount,
+    mergeEvidenceHandled: successfulSources.some(
+      source => source.repositoryFullName.toLowerCase() === input.mergedPullRequest?.repositoryFullName.toLowerCase(),
+    ),
     githubFetchMs: results.reduce(
       (total, result) => total + (result.status === 'fulfilled' ? result.value.githubFetchMs : 0), 0,
     ),

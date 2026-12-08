@@ -10,6 +10,7 @@ import type { ReplicatedEntityCollectionSource } from '@ontahi/core/runtime/serv
 
 import { getAtlasGitHubRequestHeaders } from './installation-client';
 import { githubRepositoryCacheTag, parseGitHubRepositoryName } from './repository';
+import type { AtlasMergedPullRequestInput } from '../domain/atlas-application';
 import { loadAtlasSourceDefinitions } from '../sources/markdown-source';
 
 export type AtlasAcceptedPullRequestEvidence = {
@@ -410,6 +411,7 @@ type GitHubPullRequestSourceContext = {
   source: AtlasGitHubEvidenceSource;
   fetcher?: typeof fetch;
   requireComplete: boolean;
+  mergedPullRequest?: AtlasMergedPullRequestInput;
   onFetch?: (metrics: {
     durationMs: number;
     mode: 'bootstrap' | 'incremental' | 'validation' | 'repair';
@@ -472,6 +474,39 @@ export const githubPullRequests = ({
             if ((!frontier || change.updatedAt >= frontier) &&
               (!previous || change.updatedAt > previous.updatedAt)) {
               byId.set(change.id, change);
+            }
+          }
+          const merged = context.mergedPullRequest;
+          if (merged?.repositoryFullName.toLowerCase() === source.repositoryFullName.toLowerCase()) {
+            const id = `github:${source.repositoryFullName.toLowerCase()}#${merged.number}`;
+            const updatedAt = normalizeTimestamp(merged.mergedAt);
+            const observed = byId.get(id);
+            const directives = parseAtlasPullRequestDirectives(merged.body);
+            // Keep a signed positive observation while the list catches up. A provider observation
+            // at or after the merge takes precedence, including an explicit removal.
+            if (updatedAt && (!frontier || updatedAt >= frontier) &&
+              (!observed || observed.updatedAt < updatedAt) && directives.length > 0) {
+              byId.set(id, {
+                id,
+                updatedAt,
+                pullRequest: {
+                  id,
+                  sourceId: source.sourceId,
+                  repositoryFullName: source.repositoryFullName,
+                  number: merged.number,
+                  title: merged.title,
+                  url: merged.url,
+                  body: merged.body,
+                  directives,
+                  authorAvatarUrl: merged.authorAvatarUrl ?? null,
+                  authorLogin: merged.authorLogin,
+                  authorProviderAccountId: merged.authorProviderAccountId,
+                  mergeCommitSha: merged.mergeCommitSha,
+                  mergedAt: merged.mergedAt,
+                  mergedByLogin: null,
+                  mergedByAvatarUrl: null,
+                },
+              });
             }
           }
           return {
