@@ -282,6 +282,8 @@ export const fetchAtlasPullRequestEvidenceChanges = async (input: {
   const acceptedFrontier = normalizeTimestamp(input.frontier);
   let frontier = acceptedFrontier;
   let fetchedPullRequestCount = 0;
+  let fetchedPageCount = 0;
+  let crossedAcceptedFrontier = false;
   let complete = false;
 
   const hydrateMergeActor = async (pullRequest: AtlasObservedPullRequest) => {
@@ -351,6 +353,7 @@ export const fetchAtlasPullRequestEvidenceChanges = async (input: {
       );
     }
 
+    fetchedPageCount += 1;
     fetchedPullRequestCount += body.length;
     const pageChanges = body.flatMap(pullRequest => {
       if (!pullRequest || typeof pullRequest !== 'object' || Array.isArray(pullRequest)) {
@@ -383,7 +386,7 @@ export const fetchAtlasPullRequestEvidenceChanges = async (input: {
       if (!frontier || change.updatedAt > frontier) frontier = change.updatedAt;
     }
 
-    const crossedAcceptedFrontier = Boolean(
+    crossedAcceptedFrontier = Boolean(
       acceptedFrontier && pageChanges.some(change => change.updatedAt < acceptedFrontier),
     );
     if (body.length < pageSize || crossedAcceptedFrontier) {
@@ -392,7 +395,7 @@ export const fetchAtlasPullRequestEvidenceChanges = async (input: {
     }
   }
 
-  return { changes, complete, fetchedPullRequestCount, frontier };
+  return { changes, complete, crossedAcceptedFrontier, fetchedPageCount, fetchedPullRequestCount, frontier };
 };
 
 export const pullRequestsFromAcceptedEvidence = (
@@ -407,7 +410,12 @@ type GitHubPullRequestSourceContext = {
   source: AtlasGitHubEvidenceSource;
   fetcher?: typeof fetch;
   requireComplete: boolean;
-  onFetch?: (durationMs: number) => void;
+  onFetch?: (metrics: {
+    durationMs: number;
+    mode: 'bootstrap' | 'incremental' | 'validation' | 'repair';
+    fetchedPageCount: number;
+    crossedAcceptedFrontier: boolean;
+  }) => void;
 };
 
 export const githubPullRequests = ({
@@ -449,7 +457,12 @@ export const githubPullRequests = ({
             frontier,
             source,
           });
-          context.onFetch?.(performance.now() - fetchStartedAt);
+          context.onFetch?.({
+            durationMs: performance.now() - fetchStartedAt,
+            mode,
+            fetchedPageCount: observation.fetchedPageCount,
+            crossedAcceptedFrontier: observation.crossedAcceptedFrontier,
+          });
           if (!observation.complete && (context.requireComplete || mode === 'validation' || mode === 'repair')) {
             throw new Error(`GitHub evidence page limit reached for ${source.repositoryFullName}.`);
           }

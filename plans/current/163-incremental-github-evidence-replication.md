@@ -184,3 +184,12 @@ after PR #374 appeared in Evolution. The first reused 776 Evidence Bindings and 
 none. The second reused the same projection revision, skipped publication, and wrote no Evidence
 Bindings. This confirms the publication-side no-op. Boundary-page fetch counts and timing remain
 a separate production verification item.
+
+### Page telemetry checkpoint
+
+The production reconciliation on 2026-12-08 returned 75 PR records across three repositories
+and reused all 305 accepted records. It reported 978 ms of aggregate replica acceptance and
+updated three unchanged snapshots. Each repository observation now reports its mode, the
+number of list pages and PR records returned, whether it crossed the accepted frontier, and its
+acceptance timing. Repeat the production measurement after adopting Ontahí's unchanged
+acceptance behavior.

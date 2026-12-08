@@ -192,6 +192,7 @@ export const loadAtlasProjectionInput = async (input: {
           fetcher: input.fetcher,
           activeStorage: input.activeStorage,
           repoRoot: input.repoRoot,
+          reconciliationObserver: input.reconciliationObserver,
         }),
       value => ({
         changedPullRequestCount: value.changedPullRequestCount,

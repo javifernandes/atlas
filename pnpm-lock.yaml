@@ -15,20 +15,20 @@ importers:
         specifier: ^1.2.0
         version: 1.2.0
       '@ontahi/core':
-        specifier: 1.0.0-alpha.29
-        version: 1.0.0-alpha.29(@types/node@20.19.43)(typescript@5.9.3)
+        specifier: 1.0.0-alpha.32
+        version: 1.0.0-alpha.32(@types/node@20.19.43)(typescript@5.9.3)
       '@ontahi/devtools':
-        specifier: 1.0.0-alpha.29
-        version: 1.0.0-alpha.29(@tanstack/react-query@5.102.8(react@18.3.1))(@types/node@20.19.43)(@types/react@18.3.31)(react@18.3.1)(typescript@5.9.3)
+        specifier: 1.0.0-alpha.32
+        version: 1.0.0-alpha.32(@tanstack/react-query@5.102.8(react@18.3.1))(@types/node@20.19.43)(@types/react@18.3.31)(react@18.3.1)(typescript@5.9.3)
       '@ontahi/postgres':
-        specifier: 1.0.0-alpha.29
-        version: 1.0.0-alpha.29(@types/node@20.19.43)(typescript@5.9.3)
+        specifier: 1.0.0-alpha.32
+        version: 1.0.0-alpha.32(@types/node@20.19.43)(typescript@5.9.3)
       '@ontahi/react':
-        specifier: 1.0.0-alpha.29
-        version: 1.0.0-alpha.29(@tanstack/react-query@5.102.8(react@18.3.1))(@types/node@20.19.43)(@types/react@18.3.31)(react@18.3.1)(typescript@5.9.3)
+        specifier: 1.0.0-alpha.32
+        version: 1.0.0-alpha.32(@tanstack/react-query@5.102.8(react@18.3.1))(@types/node@20.19.43)(@types/react@18.3.31)(react@18.3.1)(typescript@5.9.3)
       '@ontahi/runtime-nextjs':
-        specifier: 1.0.0-alpha.29
-        version: 1.0.0-alpha.29(@types/node@20.19.43)(@types/react-dom@18.3.7(@types/react@18.3.31))(@types/react@18.3.31)(next@14.2.35(@babel/core@7.29.13)(@opentelemetry/api@1.9.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(typescript@5.9.3)
+        specifier: 1.0.0-alpha.32
+        version: 1.0.0-alpha.32(@types/node@20.19.43)(@types/react-dom@18.3.7(@types/react@18.3.31))(@types/react@18.3.31)(next@14.2.35(@babel/core@7.29.13)(@opentelemetry/api@1.9.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(typescript@5.9.3)
       '@opentelemetry/api':
         specifier: 1.9.0
         version: 1.9.0
@@ -1015,12 +1015,12 @@ packages:
     resolution: {integrity: sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg==}
     engines: {node: '>= 8'}
 
-  '@ontahi/core@1.0.0-alpha.29':
-    resolution: {integrity: sha512-g2zDvgIEWtgWEtb8ZGooVePBzrG4CfjkhLGCR/SMJ1uxSEdGn4F3xXSdwe/Rj1BVmNExGhw9VgVHovlsa1rVKQ==}
+  '@ontahi/core@1.0.0-alpha.32':
+    resolution: {integrity: sha512-uB+TqfiIjfn1SsHxIugOVQhsK/kbOoiQBBHj2X0X4GIjCjhOeIrUhpsj4RCJpcIizt9nlihzXRAqp1UDHEDmCQ==}
     engines: {node: '>=20.19.0'}
 
-  '@ontahi/devtools@1.0.0-alpha.29':
-    resolution: {integrity: sha512-dIy/gusc15Sdi6bDa7vXxEp6WZvMDSLTAXNXMwJcqDwY6sjNBiZ21L1MVzbRztddYOmfS8Ns6iYsrozKQBU2Ew==}
+  '@ontahi/devtools@1.0.0-alpha.32':
+    resolution: {integrity: sha512-ntttjasE4PTjHFUSevqo1QOuF4+y/0G83z44S2/Kbr1F84IMOXN3T/nyzSY0EqHjc5qVpZ9f369ll6vPw+h2Sg==}
     engines: {node: '>=20.19.0'}
     peerDependencies:
       '@types/react': ^18.3.0 || ^19.0.0
@@ -1029,20 +1029,20 @@ packages:
       '@types/react':
         optional: true
 
-  '@ontahi/language-codemirror@1.0.0-alpha.29':
-    resolution: {integrity: sha512-dQOrFzNPaF3PPvjsLpG3MkzQZ/gN/j6J0ISO1+8CXYSoBDaOBirOerPGiM4OGyiLbMia9mrENM0hGQB37Ld33g==}
+  '@ontahi/language-codemirror@1.0.0-alpha.32':
+    resolution: {integrity: sha512-xyy36og4ocr1cTmsfRj67ibpQ9OYWS7J+w3NVh2Yx3GGJRkaIFKgcezB5G3LFjvQRVVqBiV4JGJoiQygXAo2Ew==}
     engines: {node: '>=20.19.0'}
 
-  '@ontahi/language@1.0.0-alpha.29':
-    resolution: {integrity: sha512-W2zKfwALvlCExA+x0fFA6ael+nFQ7iEh/uSk7E/8u+OKyrqyZtQllcSbm+P/fHWN9qwr33TXRBJr4u4rE27eLw==}
+  '@ontahi/language@1.0.0-alpha.32':
+    resolution: {integrity: sha512-x43qxnS2uI3FA3Z4dDbEs/pnPDVl5qhIbraaCZxdihcbr84SGAzb+viW2IrjbjmJ2yOcutajkasl7c8ZQ+zWAQ==}
     engines: {node: '>=20.19.0'}
 
-  '@ontahi/postgres@1.0.0-alpha.29':
-    resolution: {integrity: sha512-D7B3Yo4tgtIPaB358GGXc8DvAwny22ULTSMMz4VEKSgNlbUFWEiqROkUoisZde6c132cqcIJEXKXoiD55e7E6w==}
+  '@ontahi/postgres@1.0.0-alpha.32':
+    resolution: {integrity: sha512-EaA2hYdi5Q+M53ohiE0ARkh2z/MzQKTsX26ewpeI/pCMW/tdVgrAbjHjvrZPF6xrIgwV3QxavYOZPSOPJUPDZA==}
     engines: {node: '>=20.19.0'}
 
-  '@ontahi/react@1.0.0-alpha.29':
-    resolution: {integrity: sha512-SvXtXtjY2sLu8RmhRc2ahf7psXEGWqHFKvNhs9R+rn7DGLegNx8S0t2V7efkeylrxXnHbkWsDLufdD7wFib8fA==}
+  '@ontahi/react@1.0.0-alpha.32':
+    resolution: {integrity: sha512-HN3Ur6+4dYHvNoC7ZIaOw6c2Zj7DDUVtgyrnbyflXzoku3a8WpLPn3tMmCH6Y/F7ghpPdJ0MW+COOsnYt8xonw==}
     engines: {node: '>=20.19.0'}
     peerDependencies:
       '@tanstack/react-query': ^5.101.4
@@ -1052,12 +1052,12 @@ packages:
       '@types/react':
         optional: true
 
-  '@ontahi/runtime-http@1.0.0-alpha.29':
-    resolution: {integrity: sha512-Hj2eBaNXbed6Ak0t2SVBqby0yHFSUf+wIiU9SMiXMxGwsYT2JfmqQu8EI53EKtYwCgyVMlMi4GwJIath+hFrHw==}
+  '@ontahi/runtime-http@1.0.0-alpha.32':
+    resolution: {integrity: sha512-46pI0Okb9MGuVpnQZnHEdvk8qcBilD53TxLJxhU647nLTxOG9HfrexqhRDIP4/wkPWSlyGTsAy7VomXiJMgvkw==}
     engines: {node: '>=20.19.0'}
 
-  '@ontahi/runtime-nextjs@1.0.0-alpha.29':
-    resolution: {integrity: sha512-mDMwyK9/kv/SMM/421eVTjwgCXHyqY3H9SDIG6vQTsLFPpS6eVCghhx/il6JctfANOm8/Zw7b0dRekqicRglzQ==}
+  '@ontahi/runtime-nextjs@1.0.0-alpha.32':
+    resolution: {integrity: sha512-FRkmCU6h+pAmnzfmzVn6bWQJvqDvGamiVPFaRVBGMRt7zem4qne0YfYKROTuATiIBBRPncXV6JfPPPQRyhneLw==}
     engines: {node: '>=20.19.0'}
     peerDependencies:
       '@types/react': ^18.3.0 || ^19.0.0
@@ -1071,8 +1071,8 @@ packages:
       '@types/react-dom':
         optional: true
 
-  '@ontahi/sql@1.0.0-alpha.29':
-    resolution: {integrity: sha512-ZTboknHWAtUV9FHJXZ2WPvIISk2GBnKdgkR48HllPGRfGSpoAbrBiw8CiAEeHOiUnVrAHyMvbk1CWzIrJXhQag==}
+  '@ontahi/sql@1.0.0-alpha.32':
+    resolution: {integrity: sha512-YCaRA3AvkCgUQ2fVG4+Xj5ZJ+d40CU70lIYPHXHg1StB7r8QZXyt09fouHkFEfLsRiss54UWRc/NQzwvI+gV3Q==}
     engines: {node: '>=20.19.0'}
 
   '@opentelemetry/api@1.9.0':
@@ -5064,7 +5064,7 @@ snapshots:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.1
 
-  '@ontahi/core@1.0.0-alpha.29(@types/node@20.19.43)(typescript@5.9.3)':
+  '@ontahi/core@1.0.0-alpha.32(@types/node@20.19.43)(typescript@5.9.3)':
     dependencies:
       effect: 3.21.0
       typia: 12.2.1(@types/node@20.19.43)(typescript@5.9.3)
@@ -5073,15 +5073,15 @@ snapshots:
       - '@types/node'
       - typescript
 
-  '@ontahi/devtools@1.0.0-alpha.29(@tanstack/react-query@5.102.8(react@18.3.1))(@types/node@20.19.43)(@types/react@18.3.31)(react@18.3.1)(typescript@5.9.3)':
+  '@ontahi/devtools@1.0.0-alpha.32(@tanstack/react-query@5.102.8(react@18.3.1))(@types/node@20.19.43)(@types/react@18.3.31)(react@18.3.1)(typescript@5.9.3)':
     dependencies:
       '@codemirror/commands': 6.11.1
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.43.15
-      '@ontahi/core': 1.0.0-alpha.29(@types/node@20.19.43)(typescript@5.9.3)
-      '@ontahi/language': 1.0.0-alpha.29(@types/node@20.19.43)(typescript@5.9.3)
-      '@ontahi/language-codemirror': 1.0.0-alpha.29(@types/node@20.19.43)(typescript@5.9.3)
-      '@ontahi/react': 1.0.0-alpha.29(@tanstack/react-query@5.102.8(react@18.3.1))(@types/node@20.19.43)(@types/react@18.3.31)(react@18.3.1)(typescript@5.9.3)
+      '@ontahi/core': 1.0.0-alpha.32(@types/node@20.19.43)(typescript@5.9.3)
+      '@ontahi/language': 1.0.0-alpha.32(@types/node@20.19.43)(typescript@5.9.3)
+      '@ontahi/language-codemirror': 1.0.0-alpha.32(@types/node@20.19.43)(typescript@5.9.3)
+      '@ontahi/react': 1.0.0-alpha.32(@tanstack/react-query@5.102.8(react@18.3.1))(@types/node@20.19.43)(@types/react@18.3.31)(react@18.3.1)(typescript@5.9.3)
       react: 18.3.1
       react-json-view-lite: 2.5.0(react@18.3.1)
     optionalDependencies:
@@ -5091,7 +5091,7 @@ snapshots:
       - '@types/node'
       - typescript
 
-  '@ontahi/language-codemirror@1.0.0-alpha.29(@types/node@20.19.43)(typescript@5.9.3)':
+  '@ontahi/language-codemirror@1.0.0-alpha.32(@types/node@20.19.43)(typescript@5.9.3)':
     dependencies:
       '@codemirror/autocomplete': 6.20.4
       '@codemirror/commands': 6.11.1
@@ -5100,24 +5100,24 @@ snapshots:
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.43.15
       '@lezer/highlight': 1.2.5
-      '@ontahi/language': 1.0.0-alpha.29(@types/node@20.19.43)(typescript@5.9.3)
+      '@ontahi/language': 1.0.0-alpha.32(@types/node@20.19.43)(typescript@5.9.3)
     transitivePeerDependencies:
       - '@types/node'
       - typescript
 
-  '@ontahi/language@1.0.0-alpha.29(@types/node@20.19.43)(typescript@5.9.3)':
+  '@ontahi/language@1.0.0-alpha.32(@types/node@20.19.43)(typescript@5.9.3)':
     dependencies:
       '@lezer/common': 1.5.5
       '@lezer/lr': 1.4.12
-      '@ontahi/core': 1.0.0-alpha.29(@types/node@20.19.43)(typescript@5.9.3)
+      '@ontahi/core': 1.0.0-alpha.32(@types/node@20.19.43)(typescript@5.9.3)
     transitivePeerDependencies:
       - '@types/node'
       - typescript
 
-  '@ontahi/postgres@1.0.0-alpha.29(@types/node@20.19.43)(typescript@5.9.3)':
+  '@ontahi/postgres@1.0.0-alpha.32(@types/node@20.19.43)(typescript@5.9.3)':
     dependencies:
-      '@ontahi/core': 1.0.0-alpha.29(@types/node@20.19.43)(typescript@5.9.3)
-      '@ontahi/sql': 1.0.0-alpha.29(@types/node@20.19.43)(typescript@5.9.3)
+      '@ontahi/core': 1.0.0-alpha.32(@types/node@20.19.43)(typescript@5.9.3)
+      '@ontahi/sql': 1.0.0-alpha.32(@types/node@20.19.43)(typescript@5.9.3)
       '@types/pg': 8.15.5
       effect: 3.21.0
       pg: 8.16.3
@@ -5126,9 +5126,9 @@ snapshots:
       - pg-native
       - typescript
 
-  '@ontahi/react@1.0.0-alpha.29(@tanstack/react-query@5.102.8(react@18.3.1))(@types/node@20.19.43)(@types/react@18.3.31)(react@18.3.1)(typescript@5.9.3)':
+  '@ontahi/react@1.0.0-alpha.32(@tanstack/react-query@5.102.8(react@18.3.1))(@types/node@20.19.43)(@types/react@18.3.31)(react@18.3.1)(typescript@5.9.3)':
     dependencies:
-      '@ontahi/core': 1.0.0-alpha.29(@types/node@20.19.43)(typescript@5.9.3)
+      '@ontahi/core': 1.0.0-alpha.32(@types/node@20.19.43)(typescript@5.9.3)
       '@tanstack/react-query': 5.102.8(react@18.3.1)
       react: 18.3.1
     optionalDependencies:
@@ -5137,17 +5137,17 @@ snapshots:
       - '@types/node'
       - typescript
 
-  '@ontahi/runtime-http@1.0.0-alpha.29(@types/node@20.19.43)(typescript@5.9.3)':
+  '@ontahi/runtime-http@1.0.0-alpha.32(@types/node@20.19.43)(typescript@5.9.3)':
     dependencies:
-      '@ontahi/core': 1.0.0-alpha.29(@types/node@20.19.43)(typescript@5.9.3)
+      '@ontahi/core': 1.0.0-alpha.32(@types/node@20.19.43)(typescript@5.9.3)
     transitivePeerDependencies:
       - '@types/node'
       - typescript
 
-  '@ontahi/runtime-nextjs@1.0.0-alpha.29(@types/node@20.19.43)(@types/react-dom@18.3.7(@types/react@18.3.31))(@types/react@18.3.31)(next@14.2.35(@babel/core@7.29.13)(@opentelemetry/api@1.9.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(typescript@5.9.3)':
+  '@ontahi/runtime-nextjs@1.0.0-alpha.32(@types/node@20.19.43)(@types/react-dom@18.3.7(@types/react@18.3.31))(@types/react@18.3.31)(next@14.2.35(@babel/core@7.29.13)(@opentelemetry/api@1.9.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(typescript@5.9.3)':
     dependencies:
-      '@ontahi/core': 1.0.0-alpha.29(@types/node@20.19.43)(typescript@5.9.3)
-      '@ontahi/runtime-http': 1.0.0-alpha.29(@types/node@20.19.43)(typescript@5.9.3)
+      '@ontahi/core': 1.0.0-alpha.32(@types/node@20.19.43)(typescript@5.9.3)
+      '@ontahi/runtime-http': 1.0.0-alpha.32(@types/node@20.19.43)(typescript@5.9.3)
       effect: 3.21.0
       next: 14.2.35(@babel/core@7.29.13)(@opentelemetry/api@1.9.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       next-safe-action: 8.7.3(next@14.2.35(@babel/core@7.29.13)(@opentelemetry/api@1.9.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -5162,9 +5162,9 @@ snapshots:
       - '@types/node'
       - typescript
 
-  '@ontahi/sql@1.0.0-alpha.29(@types/node@20.19.43)(typescript@5.9.3)':
+  '@ontahi/sql@1.0.0-alpha.32(@types/node@20.19.43)(typescript@5.9.3)':
     dependencies:
-      '@ontahi/core': 1.0.0-alpha.29(@types/node@20.19.43)(typescript@5.9.3)
+      '@ontahi/core': 1.0.0-alpha.32(@types/node@20.19.43)(typescript@5.9.3)
       effect: 3.21.0
     transitivePeerDependencies:
       - '@types/node'

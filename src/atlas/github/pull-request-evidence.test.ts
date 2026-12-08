@@ -7,6 +7,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createInMemoryReplicatedCollectionStorage } from '@ontahi/core';
 
+import { createAtlasReconciliationStageObserver } from '../persistence/reconciliation-observability';
+
 import { loadAtlasPullRequestEvidenceObservation } from './load-pull-request-evidence';
 
 import {
@@ -159,13 +161,78 @@ Completes the work.`),
     });
 
     expect(fetcherMock).toHaveBeenCalledTimes(1);
-    expect(result.frontier).toBe('2026-09-02T10:00:00.000Z');
+    expect(result).toMatchObject({
+      frontier: '2026-09-02T10:00:00.000Z',
+      fetchedPageCount: 1,
+      fetchedPullRequestCount: 25,
+      crossedAcceptedFrontier: true,
+    });
     expect(result.changes[0]).toMatchObject({
       id: 'github:acme/product#100',
       pullRequest: null,
       updatedAt: '2026-09-02T10:00:00.000Z',
     });
     expect(result.changes[1]?.pullRequest?.number).toBe(99);
+  });
+
+  it('reports page counts by repository, including an empty terminal page', async () => {
+    delete process.env.ATLAS_GITHUB_APP_ID;
+    delete process.env.ATLAS_GITHUB_APP_PRIVATE_KEY_BASE64;
+    const frontier = '2026-09-02T10:00:00.000Z';
+    const sources = [
+      { sourceId: 'atlas', repositoryFullName: 'acme/atlas' },
+      { sourceId: 'product', repositoryFullName: 'acme/product' },
+    ];
+    const replicaStore: AtlasPullRequestEvidenceReplicaStore =
+      createInMemoryReplicatedCollectionStorage(Object.fromEntries(
+        sources.map(source => [
+          githubEvidenceCollectionId(source.repositoryFullName),
+          { frontier, records: [] },
+        ]),
+      ));
+    const page = Array.from({ length: 25 }, (_, index) => ({
+      number: index + 1,
+      updated_at: frontier,
+    }));
+    const fetcher = vi.fn<typeof fetch>(async url => {
+      const request = new URL(String(url));
+      return Response.json(
+        request.pathname === '/repos/acme/atlas/pulls' && request.searchParams.get('page') === '1'
+          ? page
+          : [],
+      );
+    });
+    const collectionIds = sources.map(source => githubEvidenceCollectionId(source.repositoryFullName));
+    const acceptedBefore = await Promise.all(collectionIds.map(id => replicaStore.load(id)));
+    const observe = vi.fn();
+    const result = await loadAtlasPullRequestEvidenceObservation({
+      fetcher,
+      replicaStore,
+      repoRoot: process.cwd(),
+      sources,
+      reconciliationObserver: createAtlasReconciliationStageObserver({
+        enabled: true, trigger: 'manual', observe,
+      }),
+    });
+
+    expect(result.failures).toEqual([]);
+    expect(await Promise.all(collectionIds.map(id => replicaStore.load(id)))).toEqual(acceptedBefore);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(observe).toHaveBeenCalledTimes(2);
+    expect(observe).toHaveBeenCalledWith(expect.objectContaining({
+      stage: 'observe-github-repository',
+      observationMode: 'incremental',
+      githubRepository: 'acme/atlas',
+      fetchedPageCount: 2,
+      fetchedPullRequestCount: 25,
+      crossedAcceptedFrontier: false,
+    }));
+    expect(observe).toHaveBeenCalledWith(expect.objectContaining({
+      stage: 'observe-github-repository',
+      githubRepository: 'acme/product',
+      fetchedPageCount: 1,
+      fetchedPullRequestCount: 0,
+    }));
   });
 
   it('reuses the accepted replica and persists only the observed frontier window', async () => {
