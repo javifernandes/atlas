@@ -1,6 +1,6 @@
 <!-- .slide: id="recorrido" data-location="Mapa de la charla" -->
 
-## De una aplicación a su evolución
+## De un sistema a su evolución
 
 <div class="diagram diagram-row three roadmap">
   <div class="diagram-box"><span class="roadmap-mark ontahi-mark" aria-hidden="true"></span><strong>Ontahí</strong><small>Definir el dominio y llevarlo a un sistema en ejecución</small></div>
@@ -9,7 +9,7 @@
 </div>
 
 Note:
-Minutos 0–2, incluida la portada. El recorrido empieza preguntando dónde viven las reglas
-de un sistema. Todo permite verlo en código, desde las entidades hasta su uso en Node y React.
-Atlas lleva la pregunta a otro nivel: cómo conservamos el conocimiento sobre un sistema mientras
-lo desarrollamos. A partir de ambos casos, abrir las líneas de investigación y la discusión.
+Minutos 0–2, incluida la portada. Dos preguntas guían la charla: cómo describimos un sistema
+y cómo construimos y revisamos esa descripción en el tiempo. Ontahí aborda la primera.
+Atlas conecta las decisiones y el conocimiento del sistema con el trabajo que lo transforma.
+Todo permite ver la primera pregunta en código. A partir de ambos casos, abrir la investigación.
