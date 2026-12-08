@@ -58,10 +58,184 @@
       .deck-header strong { color: #82a9b8; font-weight: 650; }
       .flow { display: flex; align-items: center; gap: 22px; margin: 58px 0 26px; }
       .node { border: 1px solid #82a9b8; padding: 18px 24px; }
+      .relation-flow { justify-content: center; margin: 44px 0 26px; }
+      .relation-flow .node { border-radius: 14px; }
+      .relation-flow .arrow { text-align: center; }
+      .adapter-list { display: grid; gap: 10px; margin-top: 52px; }
+      .adapter-list > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+      .adapter-list strong {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 152px;
+        color: var(--secondary);
+        font-size: 20px;
+      }
+      .adapter-list svg {
+        width: 21px;
+        height: 21px;
+        fill: none;
+        stroke: var(--model);
+        stroke-width: 1.2;
+        stroke-linecap: round;
+      }
+      .adapter-list span {
+        padding: 3px 12px;
+        border: 1px solid var(--connection);
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--model) 10%, #11171e);
+        font-size: 19px;
+      }
+      .adapter-list.durable-runtimes { margin-top: 28px; }
+      .durable-runtimes strong { min-width: 190px; }
+      .durable-runtimes svg { stroke: var(--resources); }
+      .durable-runtimes span {
+        background: color-mix(in srgb, var(--resources) 10%, #11171e);
+      }
       .arrow { color: #82a9b8; }
       .rules { color: #d3b57e; font-size: 28px; }
       .reveal pre { background: #19232c; border: 1px solid #445361; border-radius: 14px; padding: 20px 26px; font-size: 25px; }
       .reveal pre code.hljs { background: transparent; padding: 0; }
+      .entity-examples {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+        margin: 0 0 28px;
+      }
+      .entity-examples > div { display: flex; flex-direction: column; }
+      .entity-examples h3 {
+        margin: 0 0 10px;
+        color: var(--model);
+        font-size: 24px;
+      }
+      .read-paths {
+        display: grid;
+        grid-template-columns: 46% minmax(0, 1fr);
+        margin-top: 48px;
+        font-size: 20px;
+      }
+      .read-browser, .read-remote {
+        display: grid;
+        grid-template-rows: 44px repeat(2, 120px);
+        align-items: center;
+        min-width: 0;
+      }
+      .read-browser {
+        grid-template-columns: minmax(0, 1fr) 36px 128px;
+        padding-left: 14px;
+        background: #151f28;
+      }
+      .read-remote { border-left: 1px dashed var(--connection); }
+      .read-zone {
+        grid-column: 1 / -1;
+        color: var(--secondary);
+        font: 16px/1.3 ui-monospace, monospace;
+      }
+      .read-remote > .read-zone { padding-left: 14px; }
+      .read-component {
+        display: grid;
+        gap: 3px;
+        min-width: 0;
+        padding: 12px 10px;
+        border: 1px solid var(--connection);
+        border-radius: 6px;
+        background: #19232c;
+        text-align: center;
+      }
+      .read-client { grid-row: 2 / 4; border-color: var(--model); text-align: left; }
+      .reveal .read-client pre {
+        width: 100%;
+        box-sizing: border-box;
+        margin: 0;
+        padding: 6px 0 0;
+        border: 0;
+        font-size: 15px;
+        line-height: 1.3;
+      }
+      .read-fork {
+        position: relative;
+        grid-row: 2 / 4;
+        grid-column: 2;
+        align-self: stretch;
+      }
+      .read-fork::before, .read-fork::after {
+        content: "";
+        position: absolute;
+        border: solid var(--model);
+      }
+      .read-fork::before { inset: 50% 50% auto 0; border-width: 1px 0 0; }
+      .read-fork::after { inset: 25% 0 25% 50%; border-width: 1px 0 1px 1px; }
+      .read-local-edge { position: relative; grid-column: 3; border-top: 1px solid var(--model); }
+      .read-adapter-edge span {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        padding: 7px 9px;
+        border: 1px solid var(--model);
+        border-radius: 6px;
+        background: #19232c;
+        color: var(--model);
+        text-align: center;
+        font-size: 15px;
+        line-height: 1.2;
+      }
+      .read-branch {
+        display: grid;
+        grid-template-columns: 115px minmax(0, 1fr) 115px minmax(0, 1fr);
+        align-items: center;
+      }
+      .read-component small, .read-transport { color: var(--secondary); font-size: 15px; }
+      .read-transport {
+        position: relative;
+        height: 0;
+        border-top: 1px solid var(--model);
+        text-align: center;
+      }
+      .read-transport span {
+        position: absolute;
+        bottom: 7px;
+        inset-inline: 4px;
+        line-height: 1.2;
+      }
+      .read-transport::after {
+        content: "";
+        position: absolute;
+        right: 2px;
+        top: -4px;
+        width: 6px;
+        height: 6px;
+        border: solid var(--model);
+        border-width: 1px 1px 0 0;
+        transform: rotate(45deg);
+      }
+      .read-database { display: flex; align-items: center; justify-content: center; gap: 8px; }
+      .read-database svg {
+        width: 20px;
+        height: 20px;
+        flex: none;
+        fill: none;
+        stroke: var(--model);
+        stroke-width: 1.2;
+      }
+      .reveal .entity-examples pre {
+        box-sizing: border-box;
+        flex: 1;
+        width: 100%;
+        margin: 0;
+        padding: 18px;
+        font-size: 20px;
+      }
+      .reveal #operacion-completar-lista pre { font-size: 21px; line-height: 1.25; }
+      .reveal #suggest-next-item pre,
+      .reveal #suggest-next-item-construir-contexto pre,
+      .reveal #suggest-next-item-contexto pre {
+        margin: 12px 0;
+        padding: 12px 20px;
+        font-size: 20px;
+        line-height: 1.25;
+      }
+      .reveal #suggest-next-item-contexto p { margin: 12px 0 0; }
       code { font-family: ui-monospace, monospace; }
       a { color: #cdb8ed; text-underline-offset: .19em; }
       a:focus-visible { outline: 2px solid #d3b57e; outline-offset: 5px; }
@@ -76,14 +250,21 @@
       }
       .reveal a.demo-launch:hover { background: #19232c; }
       .reveal table { width: 100%; border-collapse: collapse; margin: 25px 0; font-size: 27px; }
+      .reveal #variantes-contexto-todo table { font-size: 22px; line-height: 1.35; }
+      .reveal #variantes-contexto-todo :is(th, td) { vertical-align: top; }
+      .reveal #variantes-contexto-todo th:nth-child(1) { width: 15%; }
+      .reveal #variantes-contexto-todo th:nth-child(2) { width: 24%; }
+      .reveal #variantes-contexto-todo th:nth-child(3) { width: 24%; }
       .reveal th, .reveal td { border-bottom: 1px solid #445361; padding: 12px 14px; text-align: left; }
-      .diagram {
+      .reveal {
         --model: #82a9b8;
         --composition: #b5a1d1;
         --resources: #d3b57e;
         --evolution: #83b69a;
         --connection: #647786;
         --secondary: #a9bdc9;
+      }
+      .diagram {
         text-align: center;
       }
       .diagram-box {
@@ -99,7 +280,13 @@
       .diagram-row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .diagram-box.atlas { --accent: var(--composition); }
       .diagram-box.research { --accent: var(--resources); }
-      .roadmap { gap: 18px; }
+      .roadmap {
+        position: absolute;
+        inset-inline: 0;
+        top: 315px;
+        transform: translateY(-50%);
+        gap: 18px;
+      }
       .roadmap .diagram-box {
         display: flex;
         flex-direction: column;
@@ -271,20 +458,21 @@
           </div>
         </section>
         <section id="motivacion" data-location="I · Ontahí / Entender">
-          <h2>¿Dónde queda el significado del sistema?</h2>
+          <h2>Cómo describimos un sistema</h2>
+          <p>Cuando una regla de negocio cambia, ¿dónde está definida y qué hay que tocar?</p>
           <div class="diagram diagram-row three">
-            <div class="diagram-box"><strong>Fragmentación</strong><small>Las reglas se reparten entre código, datos y endpoints.</small></div>
-            <div class="diagram-box"><strong>Acoplamiento</strong><small>Las decisiones de infraestructura se mezclan con las del dominio.</small></div>
-            <div class="diagram-box"><strong>Introspección</strong><small>Las herramientas tienen que reconstruir lo que el sistema sabe.</small></div>
+            <div class="diagram-box"><strong>Fragmentación</strong><small>Una regla queda repartida entre código de negocio, migraciones, componentes de UI, endpoints, tipos y DTOs.</small></div>
+            <div class="diagram-box"><strong>Acoplamiento</strong><small>Las decisiones del dominio quedan atadas al almacenamiento o al transporte.</small></div>
+            <div class="diagram-box"><strong>Rigidez</strong><small>Cambiar una regla o probar una variante obliga a coordinar cambios en varias capas.</small></div>
           </div>
-          <p style="margin-top: 32px">¿Qué cambia si el modelo semántico es una estructura computacional de primera clase?</p>
-          <aside class="notes">Minutos 2–4. Tomar una regla del dominio y preguntar dónde la buscaríamos en una aplicación con interfaz, API y base de datos. Pasar al diagrama para mostrar qué puede quedar explícito en el modelo.</aside>
+          <p style="margin-top: 32px"><strong>Hipótesis de Ontahí.</strong> Un modelo explícito que el sistema pueda inspeccionar y ejecutar facilita localizar las reglas, componerlas con distintas infraestructuras y cambiar su comportamiento.</p>
+          <aside class="notes">Minutos 2–4. El foco es cómo representamos las reglas y cómo esa representación afecta el cambio. Tomar una regla de Todo y preguntar dónde vive y qué tocaríamos para cambiarla. El diagrama siguiente muestra la propuesta de Ontahí. Las demos permiten examinar hasta dónde se cumple la hipótesis.</aside>
         </section>
         <section data-markdown="ontahi.md" data-separator-notes="^Note:"></section>
         <section data-markdown="build-todo.md" data-separator-notes="^Note:"></section>
         <section data-markdown="interprete-todo.md" data-separator-notes="^Note:"></section>
         <section data-markdown="modelo-todo.md" data-separator-notes="^Note:"></section>
-        <section data-markdown="build-capabilities.md" data-separator-notes="^Note:"></section>
+        <section data-markdown="lista-desde-chat.md" data-separator-notes="^Note:"></section>
         <section data-markdown="infraestructura.md" data-separator-notes="^Note:"></section>
         <section id="parte-atlas" class="center" data-location="II · Atlas">
           <div class="chapter-cover atlas">

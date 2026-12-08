@@ -33,22 +33,92 @@ Mostrar cómo Ontahí construye Atlas y Atlas registra el desarrollo de ambos.
 
 <!-- .slide: id="atlas-invitaciones" data-location="II · Atlas / Evolución" -->
 
-## Una invitación, de la definición a Settings
+## ¿Qué pasa al abrir una invitación?
+
+El owner ofrece acceso. Este es el recorrido del destinatario.
 
 <div class="diagram diagram-triptych">
-  <div class="diagram-box atlas"><strong>Modelo</strong><small>Interacción, estados y operaciones</small></div>
+  <div class="diagram-box"><strong>Abrir el enlace</strong><small>Atlas resuelve la invitación y comprueba si sigue vigente.</small></div>
   <span class="arrow" aria-hidden="true">→</span>
-  <div class="diagram-box atlas"><strong>Evidence</strong><small>Estados de interfaz en Storybook</small></div>
+  <div class="diagram-box atlas"><strong>Probar identidad</strong><small>Si la cuenta coincide, Claim vincula al destinatario.</small></div>
   <span class="arrow" aria-hidden="true">→</span>
-  <div class="diagram-box"><strong>Settings</strong><small>Invitar desde el producto</small></div>
+  <div class="diagram-box atlas"><strong>Responder</strong><small>Accept activa el acceso. Decline cierra la invitación.</small></div>
 </div>
 
-<a class="demo-launch" href="/?full=atlas:spec-workstream-atlas.access-identity.workspace.respond-to-invitation" target="_blank" rel="noopener noreferrer">Abrir interacción en Atlas ↗</a>
+<p>Si la cuenta no coincide, Atlas ofrece cambiar de cuenta.</p>
+
+<a class="demo-launch" href="/?full=atlas:spec-workstream-atlas.access-identity.workspace.respond-to-invitation" target="_blank" rel="noopener noreferrer">Abrir el diagrama de interacción en Atlas ↗</a>
 
 Note:
-Mostrar actividad, estados de la entidad, una operación y una story vinculada. Pasar a
-Settings para mostrar la creación de una invitación. Ensayar el alcance de la respuesta
-en vivo y volver a la pestaña de las slides.
+En el ítem de Atlas, mostrar el diagrama Activity. Seguir un recorrido desde Open
+invitation URL, pasando por resolución de contexto y prueba de identidad, hasta Claim
+y la decisión de aceptar o rechazar. Señalar las salidas cuando la invitación no está
+disponible o la identidad no coincide.
+
+---
+
+<!-- .slide: id="atlas-invitaciones-operaciones" data-location="II · Atlas / Evolución" -->
+
+## Qué cambia con cada operación
+
+| Operación | Estado resultante | Efecto |
+| --- | --- | --- |
+| <a href="/?full=atlas:spec-workstream-atlas.access-identity.workspace.invitation.invite" target="_blank" rel="noopener noreferrer">Invite</a> | Pending | Registra el destinatario y el rol ofrecido. |
+| <a href="/?full=atlas:spec-workstream-atlas.access-identity.workspace.invitation.claim" target="_blank" rel="noopener noreferrer">Claim</a> | Claimed | Vincula la invitación a quien prueba su identidad. |
+| <a href="/?full=atlas:spec-workstream-atlas.access-identity.workspace.invitation.accept" target="_blank" rel="noopener noreferrer">Accept</a> | Accepted | Activa la membresía con el rol ofrecido en la misma transacción. |
+| <a href="/?full=atlas:spec-workstream-atlas.access-identity.workspace.invitation.decline" target="_blank" rel="noopener noreferrer">Decline</a> | Declined | Cierra la invitación sin crear una membresía. |
+
+<a class="demo-launch" href="/?full=atlas:spec-workstream-atlas.access-identity.workspace.invitation" target="_blank" rel="noopener noreferrer">Abrir Workspace Invitation y sus estados ↗</a>
+
+Note:
+Abrir Workspace Invitation y leer Pending y Claimed en el diagrama de estados.
+Desde el diagrama Activity, seguir el vínculo a Accept. Mostrar la precondición
+de identidad y el efecto sobre Membership. El acceso llega al aceptar, después de
+que Claim haya vinculado al destinatario.
+
+---
+
+<!-- .slide: id="atlas-invitaciones-evidence" data-location="II · Atlas / Evolución" -->
+
+## Del diagrama a una pantalla comprobable
+
+<div class="diagram diagram-row three">
+  <div class="diagram-box atlas"><strong>Choose response</strong><small>La persona puede aceptar o rechazar.</small></div>
+  <div class="diagram-box atlas"><strong>Identity mismatch</strong><small>La cuenta actual no puede reclamar la invitación.</small></div>
+  <div class="diagram-box atlas"><strong>Accepted</strong><small>La interfaz confirma el acceso al workspace.</small></div>
+</div>
+
+<p><a class="demo-launch" href="/?full=atlas:spec-workstream-atlas.access-identity.workspace.respond-to-invitation" target="_blank" rel="noopener noreferrer">Ver Evidence en la interacción de Atlas ↗</a></p>
+
+Note:
+En Overview de Respond to Invitation, cambiar de Graph a Evidence. Elegir Choose response
+y ubicar su actividad en el diagrama. Cambiar a Identity mismatch para mostrar
+la salida alternativa y a Accepted para ver el resultado. Las stories reproducen
+estados de la interfaz con datos controlados. Usar Open in Storybook para ampliar
+una story, y volver a las slides antes de abrir Settings.
+
+---
+
+<!-- .slide: id="atlas-invitaciones-settings" data-location="II · Atlas / Evolución" -->
+
+## Invitar desde Settings
+
+<div class="diagram diagram-triptych">
+  <div class="diagram-box"><strong>People</strong><small>Buscar un contribuidor en Contributors to review</small></div>
+  <span class="arrow" aria-hidden="true">→</span>
+  <div class="diagram-box"><strong>Viewer → Invite</strong><small>Ofrecer acceso de lectura</small></div>
+  <span class="arrow" aria-hidden="true">→</span>
+  <div class="diagram-box atlas"><strong>Pending invitation</strong><small>Atlas registra la oferta. La membresía se activa al aceptar.</small></div>
+</div>
+
+<a class="demo-launch" href="/w/atlas/settings?section=people" target="_blank" rel="noopener noreferrer">Abrir Settings → People ↗</a>
+
+Note:
+Abrir la pantalla real con una sesión de owner del workspace Atlas. Usar un
+contribuidor de prueba preparado para el ensayo. Elegir Viewer, pulsar Invite y
+seguir el cambio de la acción al estado Pending invitation. Compararlo con el
+estado Pending del modelo y mostrar que la persona aún figura como contribuidor
+por revisar. Volver a las slides para cerrar el bloque.
 
 ---
 
