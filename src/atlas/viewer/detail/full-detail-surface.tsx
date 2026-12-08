@@ -26,7 +26,6 @@ import type {
 } from '@/atlas/model/snapshot';
 import { getItemKindPresentation } from '@/atlas/viewer/item-kind-presentations';
 import {
-  getPlanDisplayId,
   PlanTitle,
 } from '@/atlas/viewer/plan-title';
 import { cn } from '@/lib/classes';
@@ -73,6 +72,7 @@ import { type MarkdownRenderContext } from '../markdown/markdown-references';
 import { renderMarkdownBody } from '../markdown/render-markdown';
 import { SemanticSignalList } from '../markdown/semantic-signal-list';
 import { SourceMetadataValue, normalizeMetadataKey } from './source-metadata';
+import { getDetailEvidence, getDetailReleases } from './detail-evidence-model';
 import { ItemContentLanguage } from './item-content-language';
 import { usePublishedItemTranslations } from './use-published-item-translations';
 
@@ -188,50 +188,14 @@ export const FullDetailSurface = ({
         : getEvolutionEntries(node.id, edges, nodesById),
     [edges, node.id, node.kind, nodesById],
   );
-  const nodeReleases = useMemo(() => {
-    const targetNodeIds = new Set([node.id, ...evolutionEntries.map(entry => entry.node.id)]);
-
-    return releases.flatMap(release => {
-      const componentVersions = release.componentVersions.filter(componentVersion =>
-        componentVersion.bindings.some(binding => targetNodeIds.has(binding.targetNodeId)),
-      );
-
-      return componentVersions.length > 0 ? [{ ...release, componentVersions }] : [];
-    });
-  }, [evolutionEntries, node.id, releases]);
-  const nodeEvidenceProjection = useMemo(() => {
-    const planById = new Map(
-      evolutionEntries
-        .filter(entry => entry.node.kind === 'plan')
-        .map(entry => [entry.node.id, entry.node] as const),
-    );
-    const pullRequestKey = (binding: PlanWorkstreamEvidence) =>
-      `${binding.pullRequest.repositoryFullName.toLowerCase()}#${binding.pullRequest.number}`;
-    const evidenceByPullRequest = new Map<string, PlanWorkstreamEvidence>();
-    const viaPlanLabelByEvidenceId = new Map<string, string>();
-
-    for (const binding of evidence.filter(binding => binding.targetNodeId === node.id)) {
-      evidenceByPullRequest.set(pullRequestKey(binding), binding);
-    }
-
-    for (const binding of evidence) {
-      const plan = planById.get(binding.targetNodeId);
-      const key = pullRequestKey(binding);
-
-      if (!plan || evidenceByPullRequest.has(key)) continue;
-
-      evidenceByPullRequest.set(key, binding);
-      viaPlanLabelByEvidenceId.set(
-        binding.id,
-        getPlanDisplayId(plan) ?? plan.shortTitle,
-      );
-    }
-
-    return {
-      evidence: [...evidenceByPullRequest.values()],
-      viaPlanLabelByEvidenceId,
-    };
-  }, [evidence, evolutionEntries, node.id]);
+  const nodeReleases = useMemo(
+    () => getDetailReleases(node.id, evolutionEntries, releases),
+    [evolutionEntries, node.id, releases],
+  );
+  const nodeEvidenceProjection = useMemo(
+    () => getDetailEvidence(node.id, evolutionEntries, evidence),
+    [evidence, evolutionEntries, node.id],
+  );
   const nodeEvidence = nodeEvidenceProjection.evidence;
   const planPullRequests = node.kind === 'plan'
     ? nodeEvidence.filter(binding => binding.targetNodeId === node.id)
