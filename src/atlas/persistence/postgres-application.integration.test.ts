@@ -48,7 +48,10 @@ import {
 import { createAtlasPostgresApplication } from './postgres-application';
 import { atlasPostgresMappingOverrides } from './postgres-mapping';
 import type { AtlasPostgresQueryObservation } from './postgres-observability';
-import type { AtlasProjectionSourceBaseline } from '../server/load-atlas-projection';
+import {
+  composeIncrementalSourceProjection,
+  type AtlasProjectionSourceBaseline,
+} from '../server/load-atlas-projection';
 
 const externalConnectionString =
   process.env.ATLAS_POSTGRES_TEST_URL ??
@@ -959,6 +962,128 @@ Durable Atlas projection.
       await dependencyPool.end();
       await rebuildPool.end();
       await adminPool.query(`DROP SCHEMA IF EXISTS ${dependencySchema}, ${rebuildSchema} CASCADE`);
+    }
+  }, postgresTestTimeout);
+
+  it('rejects a delayed Plan reconciliation after a newer revision publishes its evidence', async () => {
+    const raceSchema = `atlas_plan_race_${randomUUID().replaceAll('-', '')}`;
+    const database = new Pool({ connectionString, options: `-c search_path=${raceSchema}` });
+    const pullRequest: AtlasObservedPullRequest = {
+      ...observedPullRequest,
+      directives: [{ kind: 'implements', target: '116' }],
+    };
+    const baselineCaptured = Promise.withResolvers<AtlasProjectionSourceBaseline>();
+    const releaseOlder = Promise.withResolvers<void>();
+    const bindingRows = async () => (await database.query(
+      'SELECT *, xmin::text AS row_version FROM evidence_bindings ORDER BY id',
+    )).rows;
+    const projectionRows = async () => (await database.query(
+      'SELECT id, snapshot_json FROM projection_revisions ORDER BY started_at',
+    )).rows;
+
+    try {
+      await adminPool.query(`CREATE SCHEMA ${raceSchema}`);
+      await runAtlasMigrations({ pool: database });
+      const publisher = createAtlasPostgresApplication({
+        pool: database,
+        loadProjection: async ({ webhook }, baseline) => {
+          const evidence = {
+            evidenceFailures: [],
+            evidenceSourceIds: ['atlas'],
+            observedPullRequests: [pullRequest],
+          };
+          if (!webhook || !('after' in webhook)) {
+            return { ...evidence, observedAt: sourceRevisions[0]!.observedAt, records, sourceRevisions };
+          }
+          if (!baseline?.projectionRevisionId) throw new Error('Expected the persisted Plan baseline');
+
+          const pause = webhook.after === 'older';
+          // The delayed input has a later observation timestamp. Only the baseline guard can reject it.
+          const observedAt = pause ? '2026-09-02T04:00:00.000Z' : '2026-09-02T03:00:00.000Z';
+          const candidate = composeIncrementalSourceProjection({
+            baseline,
+            changedRecords: [
+              { ...sourceFiles[0]!, path: `plans/current/116-${webhook.after}.md` },
+              ...sourceFiles.slice(1),
+            ].map(normalizeAtlasSourceRecord),
+            changedSourceRevisions: [{
+              ...sourceRevisions[0]!,
+              id: `atlas:markdown:${webhook.after}`,
+              revision: webhook.after,
+              observedAt,
+            }],
+            observedAt,
+            providerDeliveryId: webhook.deliveryId,
+          });
+          if (pause) {
+            baselineCaptured.resolve(baseline);
+            await releaseOlder.promise;
+          }
+          return {
+            ...candidate,
+            ...evidence,
+            observedAt,
+            incrementalBaselineProjectionRevisionId: baseline.projectionRevisionId,
+          };
+        },
+      });
+      await publisher.reconcile({ trigger: 'bootstrap' });
+      const initialProjections = await projectionRows();
+      expect(initialProjections).toHaveLength(1);
+      const push = (after: string): AtlasRepositoryPushInput => ({
+        before: sourceRevisions[0]!.revision,
+        after,
+        deliveryId: `plan-race-${after}`,
+        installationId: '1234',
+        repositoryFullName: pullRequest.repositoryFullName,
+        ref: 'refs/heads/main',
+      });
+      const lifecycleEvents: unknown[] = [];
+      publisher.application.events.subscribe(EvidenceBindingChanged, ({ occurrence }) => {
+        lifecycleEvents.push(occurrence.payload);
+      });
+
+      const invokePush = (revision: string) =>
+        publisher.application.invokeOperation(
+          publisher.application.graph.entities.ProjectionRevision.domain.refreshAfterPush,
+          push(revision),
+        );
+      const pending = invokePush('older');
+      try {
+        const captured = await Promise.race([baselineCaptured.promise, pending]);
+        expect(captured).toMatchObject({ projectionRevisionId: initialProjections[0]?.id });
+        const winner = await invokePush('newer');
+        const bindings = await bindingRows();
+        const projections = await projectionRows();
+        expect(bindings).toEqual([
+          expect.objectContaining({ plan_id: 'plan:atlas://plans/116-newer' }),
+        ]);
+        expect(projections).toHaveLength(2);
+        expect(winner).toMatchObject({
+          ok: true,
+          value: { projectionRevisionId: projections.at(-1)?.id },
+        });
+        expect(JSON.parse(projections.at(-1)!.snapshot_json).evidence).toEqual([
+          expect.objectContaining({ targetNodeId: 'plan:atlas://plans/116-newer' }),
+        ]);
+
+        const winnerEvents = [...lifecycleEvents];
+        releaseOlder.resolve();
+        await expect(pending).resolves.toMatchObject({
+          ok: false,
+          executed: true,
+          failure: { reason: 'internal_error' },
+        });
+        expect(await bindingRows()).toEqual(bindings);
+        expect(await projectionRows()).toEqual(projections);
+        expect(lifecycleEvents).toEqual(winnerEvents);
+      } finally {
+        releaseOlder.resolve();
+        await Promise.allSettled([pending]);
+      }
+    } finally {
+      await database.end();
+      await adminPool.query(`DROP SCHEMA IF EXISTS ${raceSchema} CASCADE`);
     }
   }, postgresTestTimeout);
 
