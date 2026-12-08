@@ -2,35 +2,44 @@
 
 ## Del texto a una operación
 
-<div class="diagram diagram-triptych">
-  <div class="diagram-box atlas"><strong>Pedido</strong><small>«Agregá “Confirmar el proyector” a Inbox»</small></div>
-  <span class="arrow" aria-hidden="true">→</span>
-  <div class="diagram-box"><strong>Intérprete</strong><small>Identifica la acción, la lista y el título</small></div>
-  <span class="arrow" aria-hidden="true">→</span>
-  <div class="diagram-box"><strong>TodoItem.addItem</strong><small>El ítem aparece en Inbox</small></div>
+<div class="interpretation">
+  <div class="interpretation-inputs">
+    <div class="diagram-box atlas"><strong>Texto libre</strong><small>«Agregá “Confirmar el proyector” a Inbox»</small></div>
+    <div class="diagram-box"><strong>Ontología expuesta al intérprete</strong><small><code>TodoItem.addItem</code> recibe un título y una referencia a <code>TodoList</code>.</small></div>
+  </div>
+  <span class="arrow fragment" data-fragment-index="0">→</span>
+  <div class="fragment" data-fragment-index="0"><strong>Invocación interpretada</strong><code class="interpretation-call">TodoItem.addItem({
+  title: "Confirmar el proyector",
+  list: { id: "list-inbox" }
+})</code></div>
 </div>
+<div class="interpretation-followup fragment" data-fragment-index="1"><p><strong>Ontahí ejecuta la operación.</strong> La tarea aparece en Inbox.</p></div>
 
 Note:
-Volver a Todo. En DevTools → Settings habilitar Asistente de Todo. Elegir ES en el chat.
-Enviar el pedido y mostrar el ítem en Inbox. Si queremos inspeccionar la invocación, abrir
-Activity. El intérprete traduce la intención a una operación ya declarada por Todo.
+El modelo recibe el subconjunto del modelo semántico expuesto al asistente. El código representa la invocación, sin el envoltorio del protocolo. Volver a Todo. En DevTools → Settings habilitar Asistente de Todo. Elegir ES en el chat. Enviar el pedido y mostrar el ítem en Inbox. Si queremos inspeccionar la invocación, abrir Activity.
 
 ---
 
 <!-- .slide: id="interprete-elegir-lista" data-location="I · Ontahí / Construir" -->
 
-## ¿En qué lista?
+## Cuando falta un argumento
 
-<div class="diagram diagram-triptych">
-  <div class="diagram-box atlas"><strong>Pedido</strong><small>«Agregá “Ensayar la demo”»</small></div>
-  <span class="arrow" aria-hidden="true">→</span>
-  <div class="diagram-box research"><strong>Falta la lista</strong><small>¿En qué lista?<br>Inbox · Later</small></div>
-  <span class="arrow" aria-hidden="true">→</span>
-  <div class="diagram-box"><strong>TodoItem.addItem</strong><small>Usa la lista elegida y el título del pedido</small></div>
+<div class="interpretation">
+  <div class="interpretation-inputs">
+    <div class="diagram-box atlas"><strong>Texto libre</strong><small>«Agregá arvejas»</small></div>
+    <div class="diagram-box"><strong>Ontología expuesta al intérprete</strong><small><code>list</code> es una referencia obligatoria a <code>TodoList</code>.</small></div>
+  </div>
+  <span class="arrow fragment" data-fragment-index="0">→</span>
+  <div class="fragment" data-fragment-index="0"><strong>Aplicación parcial</strong><code class="interpretation-call">TodoItem.addItem({
+  title: "Arvejas",
+  list: <span class="interpretation-value"><span class="interpretation-hole">???</span><span class="fragment" data-fragment-index="2">{ id: "list-later" }</span></span>
+})</code></div>
+</div>
+<div class="interpretation-followup">
+  <p class="fragment" data-fragment-index="1"><strong>Intérprete</strong> · ¿En qué lista? <span class="interpretation-hole">Inbox · Later</span></p>
+  <p class="fragment" data-fragment-index="2"><strong>Usuario</strong> · Later</p>
+  <p class="fragment" data-fragment-index="3"><strong>Runtime</strong> · Ejecuta la operación con la referencia resuelta.</p>
 </div>
 
 Note:
-Con Inbox y Later disponibles, enviar el pedido sin nombrar una lista y elegir Later cuando
-aparezcan las opciones. Verificar que el ítem aparece en Later. Los textos de estas slides son
-guion de ensayo. La redacción exacta de la pregunta depende del modelo. La elección completa
-el argumento de la operación y el runtime continúa la ejecución.
+La aplicación parcial es una forma de leer la interacción: el modelo interpreta el pedido, el usuario aporta el argumento que falta y el runtime ejecuta la invocación completa. El hueco es una notación visual. En la demo, enviar el pedido con Inbox y Later disponibles, elegir Later cuando aparezcan las opciones y verificar que el ítem se creó en esa lista.

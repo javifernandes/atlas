@@ -79,3 +79,7 @@ El color identifica el papel de cada elemento. Azul para modelo y computación, 
 composición e interacción, ocre para efectos y recursos y verde para evolución y feedback.
 Usar líneas continuas para estructura y discontinuas para vínculos lógicos o asincrónicos,
 con etiquetas cuando el sentido no se deduzca de la figura.
+
+La slide «Crear una lista desde el chat» enlaza a
+[[ontahi.examples.todo.create-list-from-chat|Creación inteligente de listas]] para pasar del flujo
+proyectado a su grafo. La revisión y los outcomes se pueden inspeccionar con las stories de Todo.

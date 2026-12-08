@@ -2,23 +2,32 @@
 
 ## Crear una lista desde el chat
 
-> Armame la lista programada para la charla de Uqbar, con dependencias y ventanas de disponibilidad.
+<div class="list-interaction" role="group" aria-label="Interacción entre usuario, runtime y modelo">
+  <div class="list-interaction-head" style="--lane: 1">Usuario</div>
+  <div class="list-interaction-head" style="--lane: 3">Runtime de Ontahí</div>
+  <div class="list-interaction-head" style="--lane: 5">Modelo</div>
+  <div class="list-interaction-line" style="--lane: 1" aria-hidden="true"></div>
+  <div class="list-interaction-line" style="--lane: 3" aria-hidden="true"></div>
+  <div class="list-interaction-line" style="--lane: 5" aria-hidden="true"></div>
+  <div class="list-message list-message-user" style="--from: 1; --to: 4; --row: 2"><span>«Creame una lista para preparar la charla de Ontahí»</span><i aria-hidden="true"></i></div>
+  <div class="list-message list-message-model fragment" data-fragment-index="0" style="--from: 3; --to: 6; --row: 3"><span>Pedido + operaciones disponibles</span><i aria-hidden="true"></i></div>
+  <div class="list-message list-message-model list-message-return fragment" data-fragment-index="0" style="--from: 3; --to: 6; --row: 4"><code class="list-proposal">TodoList.createWithItems({
+  name: "Preparar la charla",
+  titles: ["Confirmar el proyector", "Ensayar la demo"]
+})</code><i aria-hidden="true"></i></div>
+  <div class="list-message list-message-user list-message-return fragment" data-fragment-index="1" style="--from: 1; --to: 4; --row: 5"><span>Vista previa · Preparar la charla<small>Confirmar el proyector · Ensayar la demo</small></span><i aria-hidden="true"></i></div>
+  <div class="list-message list-message-user fragment" data-fragment-index="2" style="--from: 1; --to: 4; --row: 6"><span>Confirma la propuesta</span><i aria-hidden="true"></i></div>
+  <div class="list-interaction-commit fragment" data-fragment-index="2"><strong>Ejecuta la misma invocación guardada</strong><small>Una transacción · Sin volver a llamar al modelo</small></div>
+</div>
 
-**Propuesta · Preparar la charla de Uqbar**
-
-- Confirmar el proyector · disponible entre 18 y 20 horas después de confirmar
-- Ensayar la demo · depende del proyector
-- Pulir la portada · disponible ahora y por dos horas después de confirmar
-
-**Revisar → Confirmar → Crear la lista y sus tareas en una transacción**
-
-<a class="demo-launch" href="http://127.0.0.1:34673/?demo=micelio&amp;experiment=uqbar" target="_blank" rel="noopener">Abrir Todo</a>
+<div class="todo-demo-action list-interaction-actions">
+  <a class="todo-demo-link" href="http://127.0.0.1:34673/?demo=micelio&amp;experiment=uqbar" target="_blank" rel="noopener"><span class="todo-demo-play" aria-hidden="true"></span>Ver demo</a>
+  <a class="demo-launch" href="/?full=atlas:ontahi.examples.todo.create-list-from-chat" target="_blank" rel="noopener">Creación inteligente de listas <span aria-hidden="true">↗</span></a>
+</div>
 
 Note:
-Abrir Todo, desplegar Controles de la demo, activar Asistente de Todo y enviar el pedido. Mostrar que la lista todavía
-no aparece en el tablero mientras el chat espera confirmación. Al aprobar, verificar
-que aparezca con sus tres tareas. Si se rechaza, el tablero queda igual. La confirmación fija las ventanas relativas y guarda los vínculos de agenda con las
-tareas. En el experimento se selecciona la lista recién creada.
+La slide muestra una propuesta de dos tareas. En la demo de Uqbar, la propuesta tiene tres y activa la opción de agenda. El modelo devuelve el nombre de la operación y los argumentos. El runtime arma la vista previa a partir de esos argumentos y espera aprobación. Al confirmar, ejecuta la propuesta guardada sin consultar otra vez al modelo. La operación emite los comandos de creación dentro de una transacción y calcula la agenda en ese momento: proyector entre 18 y 20 horas después de confirmar, ensayo dependiente del proyector y portada disponible hasta dos horas después de confirmar.
+Abrir Todo y activar Asistente de Todo en Controles de la demo. Pedir «Armame la lista programada para la charla de Uqbar, con dependencias y ventanas de disponibilidad». Mostrar el tablero antes y después de confirmar. Si se rechaza, el tablero queda igual. Desde «Creación inteligente de listas», abrir el grafo en Atlas y seleccionar «Lista y tareas creadas», «Propuesta rechazada» y «Creación fallida» para mostrar cada story en el inspector. Para el experimento, seleccionar la lista recién creada.
 
 ---
 
@@ -54,7 +63,7 @@ o afirmar algo que los datos no sostienen.
   <div class="diagram-box research"><strong>Revisar la corrida</strong><small>La respuesta en el chat y la variante efectiva en Activity</small></div>
 </div>
 
-<a class="demo-launch" href="http://127.0.0.1:34673/?demo=micelio&amp;experiment=uqbar" target="_blank" rel="noopener">Abrir experimento en Todo</a>
+<div class="todo-demo-action"><a class="todo-demo-link" href="http://127.0.0.1:34673/?demo=micelio&amp;experiment=uqbar" target="_blank" rel="noopener"><span class="todo-demo-play" aria-hidden="true"></span>Ver demo</a></div>
 
 Note:
 En Controles de la demo de Todo, elegir la lista creada por el chat.

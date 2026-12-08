@@ -183,7 +183,7 @@ de este mismo hook queda por verificar en Todo. Comparar solo lecturas.
 
 ## Todo en ejecución
 
-<a class="demo-launch" href="http://localhost:3001/?demo=micelio" target="_blank" rel="noopener noreferrer">Abrir Todo ↗</a>
+<div class="todo-demo-action"><a class="todo-demo-link" href="http://localhost:3001/?demo=micelio" target="_blank" rel="noopener noreferrer"><span class="todo-demo-play" aria-hidden="true"></span>Ver demo</a></div>
 
 Note:
 Abrir Todo en modo manual. Crear una lista y agregar tareas para mostrar el CRUD incorporado.

@@ -1,6 +1,6 @@
 'use client';
 
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, LoaderCircle, PanelsTopLeft, RotateCcw } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -10,9 +10,27 @@ import {
 } from '@/atlas/evidence/storybook-evidence';
 import { cn } from '@/lib/classes';
 
-const StorybookPreview = ({ src, title }: { src: string; title: string }) => {
+export const StorybookPreview = ({
+  src,
+  title,
+  frameClassName,
+}: {
+  src: string;
+  title: string;
+  frameClassName?: string;
+}) => {
   const iframe = useRef<HTMLIFrameElement>(null);
-  const [rendered, setRendered] = useState(false);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [previewSrc, setPreviewSrc] = useState<string>();
+  const [frameLoaded, setFrameLoaded] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  const resetPreview = () => {
+    setStatus('loading');
+    setFrameLoaded(false);
+    setPreviewSrc(undefined);
+    setAttempt(value => value + 1);
+  };
 
   useEffect(() => {
     const preview = new URL(src, window.location.href);
@@ -23,9 +41,13 @@ const StorybookPreview = ({ src, title }: { src: string; title: string }) => {
 
       try {
         const payload = typeof message.data === 'string' ? JSON.parse(message.data) : message.data;
-        if (payload?.key === 'storybook-channel' && payload.event?.type === 'storyRendered'
-          && payload.event.args?.[0] === preview.searchParams.get('id')) {
-          setRendered(true);
+        if (payload?.key !== 'storybook-channel') return;
+        const event = payload.event;
+        if (event?.type === 'storyRendered' && event.args?.[0] === preview.searchParams.get('id')) {
+          setStatus('ready');
+        }
+        if (event?.type === 'storyMissing' || event?.type === 'storyThrewException') {
+          setStatus('error');
         }
       } catch {
         // Other messages from the preview need not contain JSON.
@@ -33,22 +55,74 @@ const StorybookPreview = ({ src, title }: { src: string; title: string }) => {
     };
 
     window.addEventListener('message', onMessage);
+    setPreviewSrc(src);
     return () => window.removeEventListener('message', onMessage);
-  }, [src]);
+  }, [attempt, src]);
+
+  useEffect(() => {
+    if (status !== 'loading') return;
+    // Some embedded previews load without forwarding Storybook's render event.
+    const timer = window.setTimeout(
+      () => setStatus(current =>
+        current === 'loading' ? (frameLoaded ? 'ready' : 'error') : current,
+      ),
+      frameLoaded ? 1_200 : 15_000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [attempt, frameLoaded, status]);
 
   return (
     <div className='relative min-h-0 flex-1 overflow-hidden rounded-xl border border-border/55 bg-[#0a0a0a]'>
       <iframe
-        className={cn('h-full min-h-[30rem] w-full [color-scheme:dark]', !rendered && 'invisible')}
+        className={cn(
+          'block w-full [color-scheme:dark]',
+          frameClassName ?? 'h-full min-h-[30rem]',
+          status !== 'ready' && 'invisible',
+        )}
+        key={attempt}
+        onLoad={() => previewSrc && setFrameLoaded(true)}
         ref={iframe}
-        src={src}
+        src={previewSrc}
         title={title}
       />
-      {!rendered && (
-        <p role='status' className='absolute inset-0 grid place-items-center text-sm text-muted-foreground'>
-          Loading Storybook preview…
-        </p>
-      )}
+      {status !== 'error' ? (
+        <button
+          aria-label='Reset Storybook preview'
+          className='absolute right-2 top-2 z-10 grid size-8 place-items-center rounded-md border border-white/20 bg-[#11171e]/95 text-white/75 shadow-sm hover:border-white/40 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+          onClick={resetPreview}
+          title='Reset Storybook preview'
+          type='button'
+        >
+          <RotateCcw aria-hidden='true' className='size-4' />
+        </button>
+      ) : null}
+      {status === 'loading' ? (
+        <div
+          role='status'
+          className='absolute inset-0 grid place-content-center justify-items-center gap-3 px-4 text-center'
+        >
+          <span className='relative grid size-12 place-items-center text-primary' aria-hidden='true'>
+            <LoaderCircle
+              className='absolute inset-0 size-full opacity-50 motion-safe:animate-spin'
+              strokeWidth={1.25}
+            />
+            <PanelsTopLeft className='size-5' strokeWidth={1.5} />
+          </span>
+          <span className='text-sm font-medium text-muted-foreground'>Loading Storybook preview…</span>
+        </div>
+      ) : null}
+      {status === 'error' ? (
+        <div className='absolute inset-0 grid place-content-center justify-items-center gap-3 px-4 text-center'>
+          <p role='status' className='text-sm text-muted-foreground'>Storybook preview could not be loaded.</p>
+          <button
+            className='rounded-md border border-border/60 px-3 py-1.5 text-sm text-foreground hover:border-primary/50'
+            onClick={resetPreview}
+            type='button'
+          >
+            Retry preview
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 };

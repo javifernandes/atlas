@@ -1,6 +1,6 @@
 <!-- .slide: id="suggest-next-item" data-location="I · Ontahí / Construir" -->
 
-## Sugerir la próxima tarea
+## Sugerir una tarea nueva
 
 ```typescript
 export const TodoList = entity({
@@ -51,7 +51,7 @@ más de 50 tareas.
 
 <!-- .slide: id="suggest-next-item-contexto" data-location="I · Ontahí / Construir" -->
 
-## Qué recibe el modelo para preparar la charla
+## Qué recibe el modelo para sugerir una tarea
 
 ```json
 {
@@ -86,7 +86,7 @@ pendientes y completas. La propuesta queda como borrador hasta que la persona la
   <div class="diagram-box research"><strong>Resource usage</strong><small>Proveedor, modelo y tokens reportados</small></div>
 </div>
 
-<a href="http://127.0.0.1:34712/" target="_blank" rel="noopener">Abrir Todo</a>
+<div class="todo-demo-action"><a class="todo-demo-link" href="http://127.0.0.1:34712/" target="_blank" rel="noopener"><span class="todo-demo-play" aria-hidden="true"></span>Ver demo</a></div>
 
 Note:
 Abrir la instancia del spike con DeepSeek. Pulsar Suggest
