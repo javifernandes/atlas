@@ -5,6 +5,7 @@ import {
 import { createReplicatedEntitySourceRunner } from '@ontahi/core/runtime/server';
 
 import { PullRequest } from '../domain/entities/evidence-entities';
+import type { AtlasReconciliationStageObserver } from '../persistence/reconciliation-observability';
 import {
   listAtlasGitHubEvidenceSources,
   pullRequestsFromAcceptedEvidence,
@@ -16,49 +17,73 @@ export const loadAtlasPullRequestEvidenceObservation = async (input: {
   fetcher?: typeof fetch;
   activeStorage?: ReplicatedCollectionStorageCapability;
   replicaStore?: AtlasPullRequestEvidenceReplicaStore;
+  reconciliationObserver?: AtlasReconciliationStageObserver;
   repoRoot: string;
   sources?: AtlasGitHubEvidenceSource[];
 }) => {
   const sources = input.sources ?? listAtlasGitHubEvidenceSources(input.repoRoot);
   const activeStorage = input.activeStorage ?? createInMemoryDataGraphStorage({ dataset: {} });
-  const results = await Promise.allSettled(
-    sources.map(async source => {
-      const startedAt = performance.now();
-      let githubFetchMs = 0;
-      const runner = createReplicatedEntitySourceRunner(PullRequest, {
-        source,
-        fetcher: input.fetcher,
-        requireComplete: Boolean(input.activeStorage || input.replicaStore),
-        onFetch: durationMs => { githubFetchMs += durationMs; },
-      }, { activeStorage, storage: input.replicaStore });
-      const result = await runner.run();
-      if (result.status !== 'accepted' || !result.snapshot || !result.metrics) {
-        throw new Error(result.diagnostics.map(({ message }) => message).join('; ') ||
-          'GitHub evidence replica acceptance failed.');
-      }
+  const observeSource = async (source: AtlasGitHubEvidenceSource) => {
+    const startedAt = performance.now();
+    let githubFetchMs = 0;
+    let fetchedPageCount = 0;
+    let observationMode: string | null = null;
+    let crossedAcceptedFrontier = false;
+    const runner = createReplicatedEntitySourceRunner(PullRequest, {
+      source,
+      fetcher: input.fetcher,
+      requireComplete: Boolean(input.activeStorage || input.replicaStore),
+      onFetch: metrics => {
+        githubFetchMs = metrics.durationMs;
+        fetchedPageCount = metrics.fetchedPageCount;
+        observationMode = metrics.mode;
+        crossedAcceptedFrontier = metrics.crossedAcceptedFrontier;
+      },
+    }, { activeStorage, storage: input.replicaStore });
+    const result = await runner.run();
+    if (result.status !== 'accepted' || !result.snapshot || !result.metrics) {
+      throw new Error(result.diagnostics.map(({ message }) => message).join('; ') ||
+        'GitHub evidence replica acceptance failed.');
+    }
 
-      return {
-        githubFetchMs,
-        replicaAcceptanceMs: performance.now() - startedAt - githubFetchMs,
-        changedPullRequestCount: result.metrics.changed,
-        fetchedPullRequestCount: result.metrics.fetched,
-        acceptedCollection: { sourceId: source.sourceId, snapshot: result.snapshot },
-        reusedPullRequestCount: result.metrics.reused,
-      };
-    }),
-  );
+    return {
+      githubFetchMs,
+      fetchedPageCount,
+      observationMode,
+      crossedAcceptedFrontier,
+      replicaAcceptanceMs: performance.now() - startedAt - githubFetchMs,
+      changedPullRequestCount: result.metrics.changed,
+      fetchedPullRequestCount: result.metrics.fetched,
+      acceptedCollection: { sourceId: source.sourceId, snapshot: result.snapshot },
+      reusedPullRequestCount: result.metrics.reused,
+    };
+  };
+  const results = await Promise.allSettled(sources.map(source => {
+    const run = () => observeSource(source);
+    return input.reconciliationObserver?.measure('observe-github-repository', run, value => ({
+      githubRepository: source.repositoryFullName,
+      observationMode: value.observationMode,
+      crossedAcceptedFrontier: value.crossedAcceptedFrontier,
+      fetchedPageCount: value.fetchedPageCount,
+      fetchedPullRequestCount: value.fetchedPullRequestCount,
+      changedPullRequestCount: value.changedPullRequestCount,
+      reusedPullRequestCount: value.reusedPullRequestCount,
+      githubFetchMs: value.githubFetchMs,
+      replicaAcceptanceMs: value.replicaAcceptanceMs,
+    })) ?? run();
+  }));
 
   const failures = results.flatMap((result, index) =>
-      result.status === 'rejected'
-        ? [
-            {
-              repositoryFullName: sources[index]?.repositoryFullName ?? 'unknown source',
-              sourceId: sources[index]?.sourceId ?? 'unknown',
-              message: result.reason instanceof Error ? result.reason.message : String(result.reason),
-            },
-          ]
-        : [],
-    );
+    result.status === 'rejected'
+      ? [
+          {
+            repositoryFullName: sources[index]?.repositoryFullName ?? 'unknown source',
+            sourceId: sources[index]?.sourceId ?? 'unknown',
+            message: result.reason instanceof Error ? result.reason.message : String(result.reason),
+          },
+        ]
+      : [],
+  );
   const successfulSources = results.flatMap((result, index) =>
     result.status === 'fulfilled' && sources[index] ? [sources[index]] : [],
   );
