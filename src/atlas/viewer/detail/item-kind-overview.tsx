@@ -10,7 +10,10 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { getStorybookEvidenceForItem } from '@/atlas/evidence/storybook-evidence';
+import {
+  getStorybookEvidenceForItem,
+  getStorybookPreviewUrl,
+} from '@/atlas/evidence/storybook-evidence';
 import {
   getEntityItemModel,
   getInteractionItemModel,
@@ -23,7 +26,7 @@ import {
   type OperationPseudocodeLine,
 } from '@/atlas/markdown/operation-model';
 import type { PlanWorkstreamNode } from '@/atlas/model/snapshot';
-import { InteractionEvidence } from '@/atlas/viewer/interaction-evidence';
+import { InteractionEvidence, StorybookPreview } from '@/atlas/viewer/interaction-evidence';
 import {
   buildInteractionLensProjection,
   type InteractionLensStep,
@@ -402,6 +405,14 @@ const ActivityNodeInspector = ({
   onClose?: () => void;
 }) => {
   const references = [...node.reads, ...node.presents];
+  const [selectedStoryId, setSelectedStoryId] = useState<string>();
+  const stories = getStorybookEvidenceForItem(context.sourceNode.semanticId ?? '')
+    .filter(story => story.activity === node.id)
+    .flatMap(story => {
+      const src = getStorybookPreviewUrl(story);
+      return src ? [{ ...story, src }] : [];
+    });
+  const story = stories.find(candidate => candidate.id === selectedStoryId) ?? stories[0];
 
   return (
     <section
@@ -427,6 +438,30 @@ const ActivityNodeInspector = ({
           {node.responsibility ? <span className='rounded-full border border-border/60 px-2.5 py-1'>Responsibility · {node.responsibility}</span> : null}
           {node.isEntry ? <span className='rounded-full border border-primary/30 bg-primary/[0.06] px-2.5 py-1 text-primary'>Entry</span> : null}
         </div>
+        {story ? (
+          <div className='mt-5 grid gap-2'>
+            {stories.length > 1 ? (
+              <label className='grid gap-1 text-xs text-muted-foreground'>
+                Storybook story
+                <select
+                  className='rounded-md border border-border/60 bg-background px-2 py-1.5 text-sm text-foreground'
+                  onChange={event => setSelectedStoryId(event.target.value)}
+                  value={story.id}
+                >
+                  {stories.map(candidate => (
+                    <option key={candidate.id} value={candidate.id}>{candidate.title}</option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            <StorybookPreview
+              key={story.id}
+              frameClassName='h-80'
+              src={story.src}
+              title={`${story.title} Storybook preview`}
+            />
+          </div>
+        ) : null}
         {node.reference ? (
           <div className='mt-5'>
             <div className='font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground'>Semantic target</div>
@@ -652,7 +687,7 @@ const InteractionOverview = ({ context }: { context: MarkdownRenderContext }) =>
           className='absolute inset-y-0 right-0 z-30 flex w-full max-w-[28rem] flex-col border-l border-border/65 bg-background/95 shadow-[-18px_0_44px_rgba(0,0,0,0.28)] backdrop-blur-xl'
         >
           <div className='min-h-0 flex-1 overflow-y-auto px-5 py-5'>
-            <ActivityNodeInspector appearance='panel' context={context} node={selectedActivityNode} onClose={() => setActivityInspectorOpen(false)} />
+            <ActivityNodeInspector key={selectedActivityNode.id} appearance='panel' context={context} node={selectedActivityNode} onClose={() => setActivityInspectorOpen(false)} />
           </div>
         </aside>
       ) : null}

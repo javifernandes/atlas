@@ -95,3 +95,9 @@ explicit URL is configured. Production derives previews and deep links only from
 the registered Item, Interaction, activity, state, and description, but renders neither an iframe
 nor a Storybook link. A bound Storybook realization must never become a runtime dependency of the
 Interaction it demonstrates.
+
+## Evidence en el grafo
+
+Al seleccionar un nodo del Activity Graph, su inspector abre la primera story vinculada a ese
+nodo. Si hay varias stories, el selector permite cambiar la que se muestra. El control de reinicio
+vuelve a cargar solo el preview y conserva el nodo seleccionado.

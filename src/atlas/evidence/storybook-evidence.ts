@@ -29,6 +29,42 @@ const evidence = (
 });
 
 export const atlasStorybookEvidence = [
+  {
+    id: 'todo-list-creation',
+    itemId: 'ontahi.examples.todo.create-list-from-chat',
+    interaction: 'create-list-from-chat',
+    activity: 'review-proposal',
+    storyId: 'interactions-create-list-from-chat--todo-list-creation',
+    title: 'Revisar propuesta de lista',
+    description: 'Tarjeta de aprobación de Todo dentro de una conversación de ejemplo.',
+  },
+  {
+    id: 'todo-list-created',
+    itemId: 'ontahi.examples.todo.create-list-from-chat',
+    interaction: 'create-list-from-chat',
+    activity: 'list-created',
+    storyId: 'interactions-create-list-from-chat--list-created',
+    title: 'Lista y tareas creadas',
+    description: 'Confirmación que el chat de Todo muestra a partir del resultado de creación.',
+  },
+  {
+    id: 'todo-list-proposal-rejected',
+    itemId: 'ontahi.examples.todo.create-list-from-chat',
+    interaction: 'create-list-from-chat',
+    activity: 'proposal-rejected',
+    storyId: 'interactions-create-list-from-chat--proposal-rejected',
+    title: 'Propuesta rechazada',
+    description: 'Respuesta del chat cuando la persona decide rechazar la propuesta.',
+  },
+  {
+    id: 'todo-list-creation-failed',
+    itemId: 'ontahi.examples.todo.create-list-from-chat',
+    interaction: 'create-list-from-chat',
+    activity: 'list-not-created',
+    storyId: 'interactions-create-list-from-chat--creation-failed',
+    title: 'Creación fallida',
+    description: 'Respuesta del chat cuando falla la ejecución de la creación.',
+  },
   evidence(
     'checking-invitation',
     'Checking invitation',

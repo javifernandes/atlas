@@ -339,6 +339,16 @@ estados diferentes.
 8. **Ensayo y entrega**: realizar un ensayo técnico y uno completo; recortar antes de agregar tiempo;
    congelar revisión presentada y capturar preguntas/feedback para triage posterior.
 
+## Checkpoint · Interacción de Todo
+
+El bloque de Ontahí suma una demostración animada de fragmentación, acoplamiento y rigidez, y
+muestra cómo el intérprete convierte texto en una invocación completa o con un argumento pendiente.
+La slide de creación de listas enlaza al grafo de
+[Creación inteligente de listas](ontahi://atlas/todo-app/create-list-from-chat).
+El inspector abre las stories de revisión y resultados en contexto y permite volver a su estado
+inicial. El Storybook local incluye el renderer real de Todo cuando el checkout de Ontahí está
+junto al de Atlas.
+
 ## Verification
 
 - [ ] Cada afirmación central tiene estado y evidencia verificable.

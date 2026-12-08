@@ -1,12 +1,13 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { InteractionEvidence } from './interaction-evidence';
+import { InteractionEvidence, StorybookPreview } from './interaction-evidence';
 
 const itemId = 'spec-workstream-atlas.access-identity.workspace.respond-to-invitation';
 const previousStorybookUrl = process.env.NEXT_PUBLIC_ATLAS_STORYBOOK_URL;
 
 afterEach(() => {
+  vi.useRealTimers();
   if (previousStorybookUrl === undefined) {
     delete process.env.NEXT_PUBLIC_ATLAS_STORYBOOK_URL;
   } else {
@@ -91,5 +92,59 @@ describe('InteractionEvidence', () => {
     expect(screen.getByText('Storybook preview is not configured.')).toBeVisible();
     expect(screen.queryByTitle(/Storybook preview/)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Open in Storybook/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('Storybook preview loading', () => {
+  const src = 'https://storybook.example.test/iframe.html?id=todo-list-creation';
+
+  it('reveals a loaded iframe if its Storybook notification never arrives', () => {
+    vi.useFakeTimers();
+    render(<StorybookPreview src={src} title='Review proposal' />);
+    const frame = screen.getByTitle('Review proposal');
+    fireEvent.load(frame);
+    expect(frame).toHaveClass('invisible');
+    expect(screen.getByRole('status')).toHaveTextContent('Loading Storybook preview');
+
+    act(() => vi.advanceTimersByTime(1_200));
+
+    expect(frame).not.toHaveClass('invisible');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('resets only the iframe and loads the same story again', () => {
+    vi.useFakeTimers();
+    render(<StorybookPreview src={src} title='Review proposal' />);
+    const first = screen.getByTitle('Review proposal');
+    fireEvent.load(first);
+    act(() => vi.advanceTimersByTime(1_200));
+    expect(first).not.toHaveClass('invisible');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Storybook preview' }));
+    const reset = screen.getByTitle('Review proposal');
+    expect(reset).not.toBe(first);
+    expect(reset).toHaveAttribute('src', src);
+    expect(reset).toHaveClass('invisible');
+
+    fireEvent.load(reset);
+    act(() => vi.advanceTimersByTime(1_200));
+    expect(reset).not.toHaveClass('invisible');
+  });
+
+  it('lets the user retry when the iframe never loads', () => {
+    vi.useFakeTimers();
+    render(<StorybookPreview src={src} title='Review proposal' />);
+    const first = screen.getByTitle('Review proposal');
+    act(() => vi.advanceTimersByTime(15_000));
+    expect(screen.getByRole('status')).toHaveTextContent('could not be loaded');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry preview' }));
+    const retried = screen.getByTitle('Review proposal');
+    expect(retried).not.toBe(first);
+    expect(retried).toHaveAttribute('src', src);
+    expect(screen.getByRole('status')).toHaveTextContent('Loading Storybook preview');
+    fireEvent.load(retried);
+    act(() => vi.advanceTimersByTime(1_200));
+    expect(retried).not.toHaveClass('invisible');
   });
 });

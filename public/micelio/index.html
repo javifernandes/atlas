@@ -249,6 +249,137 @@
         font-size: 24px;
       }
       .reveal a.demo-launch:hover { background: #19232c; }
+      .todo-demo-action {
+        display: flex;
+        justify-content: center;
+        margin: 24px 0 0;
+      }
+      #demo-todo .todo-demo-action { margin-top: 110px; }
+      #lista-desde-chat h2 { margin-bottom: 20px; }
+      #lista-desde-chat .list-interaction-actions {
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 16px;
+        margin-top: 10px;
+      }
+      .reveal .list-interaction-actions .demo-launch {
+        padding: 8px 14px;
+        font-size: 19px;
+        text-decoration: none;
+      }
+      .list-interaction {
+        display: grid;
+        grid-template-columns: 170px minmax(0, 1fr) 240px minmax(0, 1fr) 170px;
+        grid-template-rows: 36px repeat(5, minmax(36px, auto)) auto;
+        align-items: center;
+        text-align: center;
+        font-size: 20px;
+      }
+      .list-interaction-head {
+        grid-column: var(--lane);
+        grid-row: 1;
+        z-index: 1;
+        padding: 6px 10px;
+        border: 1px solid var(--connection);
+        border-radius: 9px;
+        background: #18212a;
+        color: var(--model);
+        font-weight: 700;
+      }
+      .list-interaction-line {
+        grid-column: var(--lane);
+        grid-row: 1 / 8;
+        align-self: stretch;
+        justify-self: center;
+        border-left: 1px dashed var(--connection);
+      }
+      .list-message {
+        grid-column: var(--from) / var(--to);
+        grid-row: var(--row);
+        z-index: 1;
+        margin: 4px 85px 7px;
+        color: var(--secondary);
+      }
+      .list-message-user { margin-right: 120px; }
+      .list-message-model { margin-left: 120px; }
+      .list-message small, .list-interaction-commit small {
+        display: block;
+        font-size: 17px;
+        color: var(--secondary);
+      }
+      .list-proposal {
+        display: inline-block;
+        text-align: left;
+        white-space: pre;
+        font-size: 15px;
+        line-height: 1.25;
+        color: var(--text, #e7edf2);
+      }
+      .list-message i {
+        position: relative;
+        display: block;
+        margin-top: 5px;
+        border-top: 1px solid var(--model);
+      }
+      .list-message i::after {
+        content: "";
+        position: absolute;
+        right: 0;
+        top: -5px;
+        width: 7px;
+        height: 7px;
+        border-right: 1px solid var(--model);
+        border-top: 1px solid var(--model);
+        transform: rotate(45deg);
+      }
+      .list-message-return i::after { left: 0; right: auto; transform: rotate(225deg); }
+      .list-interaction-commit {
+        grid-column: 2 / 5;
+        grid-row: 7;
+        justify-self: center;
+        z-index: 1;
+        padding: 6px 18px;
+        border: 1px solid var(--evolution);
+        border-radius: 9px;
+        background: #182529;
+      }
+      .reveal a.todo-demo-link {
+        display: inline-flex;
+        align-items: center;
+        flex-direction: column;
+        gap: 8px;
+        padding: 10px 20px;
+        border-radius: 12px;
+        color: var(--secondary);
+        font-size: 19px;
+        font-weight: 650;
+        text-decoration: none;
+      }
+      .todo-demo-play {
+        display: grid;
+        place-items: center;
+        width: 58px;
+        height: 58px;
+        border: 1px solid var(--model);
+        border-radius: 50%;
+        color: var(--model);
+        background: #18252d;
+        transition: transform 180ms ease, background 180ms ease;
+      }
+      .todo-demo-play::before {
+        content: "";
+        border-block: 10px solid transparent;
+        border-left: 15px solid currentColor;
+        transform: translateX(2px);
+      }
+      .todo-demo-link:is(:hover, :focus-visible) .todo-demo-play {
+        background: #243844;
+        transform: scale(1.09);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .todo-demo-play { transition: none; }
+        .todo-demo-link:is(:hover, :focus-visible) .todo-demo-play { transform: none; }
+      }
       .reveal table { width: 100%; border-collapse: collapse; margin: 25px 0; font-size: 27px; }
       .reveal #variantes-contexto-todo table { font-size: 22px; line-height: 1.35; }
       .reveal #variantes-contexto-todo :is(th, td) { vertical-align: top; }
@@ -286,6 +417,161 @@
         top: 315px;
         transform: translateY(-50%);
         gap: 18px;
+      }
+      .domain-demo { --demo-gap: 10px; position: relative; text-align: center; }
+      .domain-demo .domain-rule strong {
+        display: block;
+        color: var(--model);
+        font-size: 19px;
+      }
+      .domain-demo .domain-rule p { margin: 3px 0 0; font-size: 26px; }
+      .domain-demo .dot {
+        display: block;
+        width: 14px;
+        height: 14px;
+        margin: 8px auto 0;
+        border-radius: 50%;
+        background: var(--model);
+      }
+      .domain-variants {
+        height: 69px;
+        display: grid;
+        justify-content: center;
+        grid-template-columns: repeat(2, 164px);
+        font-size: 17px;
+        color: var(--resources);
+      }
+      .domain-variants span { position: relative; padding-top: 30px; }
+      .domain-variants span::before {
+        content: "";
+        position: absolute;
+        top: 7px;
+        width: 50%;
+        height: 16px;
+        border-top: 1px solid currentColor;
+      }
+      .domain-variants span:first-child::before { right: 0; border-left: 1px solid; }
+      .domain-variants span:last-child::before { left: 0; border-right: 1px solid; }
+      .domain-slots {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: var(--demo-gap);
+        font-size: 18px;
+      }
+      .domain-slot {
+        position: relative;
+        min-height: 100px;
+        padding: 10px 4px 4px;
+        border: 1px solid var(--connection);
+        border-radius: 10px;
+        background: #18212a;
+        transition: border-color 300ms;
+      }
+      .domain-slot .dot {
+        opacity: 0;
+        transform: translate(calc(var(--offset) * (1120px + var(--demo-gap)) / 6), -86px);
+        transition: opacity 200ms, transform 520ms cubic-bezier(.2,.7,.2,1), box-shadow 240ms;
+      }
+      .domain-demo:has(.domain-spread.visible) .domain-slot .dot {
+        opacity: 1;
+        transform: none;
+      }
+      .domain-slot small {
+        display: block;
+        margin-top: 14px;
+        font-size: 15px;
+        color: var(--secondary);
+        opacity: 0;
+        transition: opacity 240ms;
+      }
+      .domain-slot small::before {
+        content: "";
+        position: absolute;
+        top: 46px;
+        left: 50%;
+        height: 14px;
+        border-left: 1px solid var(--model);
+      }
+      .domain-demo:has(.domain-tie.visible) .domain-slot small { opacity: 1; }
+      .domain-demo:has(.domain-change.visible) [data-affected] {
+        border-color: var(--resources);
+        transition-delay: var(--delay);
+      }
+      .domain-demo:has(.domain-change.visible) [data-affected] .dot {
+        box-shadow: -11px 13px 0 -3px var(--model), 11px 13px 0 -3px var(--resources);
+        transition-delay: 0ms, 0ms, var(--delay);
+      }
+      .domain-demo:has(.domain-change.visible) [data-affected] small { opacity: 0; }
+      .domain-stages { display: grid; margin-top: 20px; font-size: 23px; text-align: left; }
+      .domain-stages > p { grid-area: 1 / 1; margin: 0; }
+      .domain-demo:has(.domain-spread.visible) .domain-intro,
+      .domain-demo:has(.domain-tie.visible) .domain-spread,
+      .domain-demo:has(.domain-change.visible) .domain-tie { visibility: hidden; }
+      .domain-model {
+        position: absolute;
+        inset: 0 0 auto;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: var(--demo-gap);
+      }
+      .domain-model strong { display: block; color: var(--model); font-size: 19px; }
+      .domain-model code { display: block; font-size: 21px; }
+      .domain-model .branch {
+        display: block;
+        position: relative;
+        height: 65px;
+        margin: 19px 25% 0;
+        border: 1px solid var(--model);
+        border-bottom: 0;
+      }
+      .domain-model .branch::before {
+        content: "";
+        position: absolute;
+        bottom: 100%;
+        height: 19px;
+        border-left: 1px solid var(--model);
+      }
+      .domain-demo:has(.domain-model.visible) :is(.domain-rule, .domain-variants, .domain-change) {
+        visibility: hidden;
+      }
+      .domain-demo:has(.domain-model.visible) .domain-slot {
+        border-color: var(--model);
+        transition-delay: 0ms;
+      }
+      .domain-demo:has(.domain-model.visible) .domain-slot .dot {
+        box-shadow: none;
+        transition-delay: 0ms;
+      }
+      .domain-demo:has(.domain-model.visible) .domain-slot small { visibility: hidden; }
+      .interpretation {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1.15fr);
+        align-items: center;
+        gap: 16px;
+        margin-top: 34px;
+      }
+      .interpretation .diagram-box { text-align: left; padding: 16px; }
+      .interpretation .diagram-box strong { font-size: 20px; }
+      .interpretation .arrow { text-align: center; }
+      .interpretation-call {
+        display: block;
+        margin-top: 8px;
+        white-space: pre;
+        padding: 16px;
+        border-radius: 12px;
+        background: #18212a;
+        font-size: 22px;
+        line-height: 1.5;
+      }
+      .interpretation-inputs { display: grid; gap: 10px; }
+      .interpretation-hole { color: var(--resources); }
+      .interpretation-value { display: inline-grid; }
+      .interpretation-value > span { grid-area: 1 / 1; }
+      .interpretation-value:has(.visible) .interpretation-hole { visibility: hidden; }
+      .interpretation-followup { margin-top: 20px; font-size: 22px; }
+      .interpretation-followup p { margin: 0 0 6px; }
+      @media (prefers-reduced-motion: reduce) {
+        .reveal .domain-demo *, .reveal .domain-demo .fragment { transition: none !important; }
       }
       .roadmap .diagram-box {
         display: flex;
@@ -459,18 +745,41 @@
         </section>
         <section id="motivacion" data-location="I · Ontahí / Entender">
           <h2>Cómo describimos un sistema</h2>
-          <p>Cuando una regla de negocio cambia, ¿dónde está definida y qué hay que tocar?</p>
-          <div class="diagram diagram-row three">
-            <div class="diagram-box"><strong>Fragmentación</strong><small>Una regla queda repartida entre código de negocio, migraciones, componentes de UI, endpoints, tipos y DTOs.</small></div>
-            <div class="diagram-box"><strong>Acoplamiento</strong><small>Las decisiones del dominio quedan atadas al almacenamiento o al transporte.</small></div>
-            <div class="diagram-box"><strong>Rigidez</strong><small>Cambiar una regla o probar una variante obliga a coordinar cambios en varias capas.</small></div>
+          <div class="domain-demo">
+            <div class="domain-rule">
+              <strong>Definición del dominio</strong>
+              <p>Una tarea pertenece a una lista</p>
+              <span class="dot" aria-hidden="true"></span>
+            </div>
+            <div class="domain-variants fragment" data-fragment-index="2">
+              <span>Con lista</span><span>Sin asignar</span>
+            </div>
+            <div class="domain-model fragment" data-fragment-index="3">
+              <div><strong>Entidades</strong><code>TodoItem · TodoList</code><span class="dot"></span><span class="branch" aria-hidden="true"></span></div>
+              <div><strong>Operación</strong><code>TodoItem.addItem</code><span class="dot"></span><span class="branch" aria-hidden="true"></span></div>
+              <div><strong>Relación</strong><code>TodoItem.list</code><span class="dot"></span><span class="branch" aria-hidden="true"></span></div>
+            </div>
+            <div class="domain-slots">
+              <div class="domain-slot" data-affected style="--offset: 2.5; --delay: 0ms"><span class="dot" aria-hidden="true"></span>Formulario React<small>Campo obligatorio</small></div>
+              <div class="domain-slot" style="--offset: 1.5"><span class="dot" aria-hidden="true"></span>Vista de lista<small>Filtro por lista</small></div>
+              <div class="domain-slot" data-affected style="--offset: .5; --delay: 110ms"><span class="dot" aria-hidden="true"></span>Endpoint HTTP<small>Ruta con listId</small></div>
+              <div class="domain-slot" data-affected style="--offset: -.5; --delay: 220ms"><span class="dot" aria-hidden="true"></span>Servicio<small>Valida la lista</small></div>
+              <div class="domain-slot" data-affected style="--offset: -1.5; --delay: 330ms"><span class="dot" aria-hidden="true"></span>DTO<small>listId requerido</small></div>
+              <div class="domain-slot" data-affected style="--offset: -2.5; --delay: 440ms"><span class="dot" aria-hidden="true"></span>Migración<small>Clave foránea NOT NULL</small></div>
+            </div>
+            <div class="domain-stages">
+              <p class="domain-intro">¿Dónde queda definida esta regla cuando hacemos ejecutable el sistema?</p>
+              <p class="fragment domain-spread" data-fragment-index="0"><strong>Fragmentación.</strong> Distintas partes de la regla quedan repartidas por el código.</p>
+              <p class="fragment domain-tie" data-fragment-index="1"><strong>Acoplamiento.</strong> Cada parte toma la forma que le exige su capa técnica.</p>
+              <p class="fragment domain-change" data-fragment-index="2"><strong>Rigidez.</strong> Si permitimos tareas sin asignar, hay que coordinar el cambio en cinco lugares.</p>
+              <p class="fragment" data-fragment-index="3"><strong>¿Qué constituye un sistema?</strong> El modelo explicita esas piezas y sigue disponible para el runtime, las personas y los LLMs.</p>
+            </div>
           </div>
-          <p style="margin-top: 32px"><strong>Hipótesis de Ontahí.</strong> Un modelo explícito que el sistema pueda inspeccionar y ejecutar facilita localizar las reglas, componerlas con distintas infraestructuras y cambiar su comportamiento.</p>
-          <aside class="notes">Minutos 2–4. El foco es cómo representamos las reglas y cómo esa representación afecta el cambio. Tomar una regla de Todo y preguntar dónde vive y qué tocaríamos para cambiarla. El diagrama siguiente muestra la propuesta de Ontahí. Las demos permiten examinar hasta dónde se cumple la hipótesis.</aside>
+          <aside class="notes">Avanzar una vez por diagnóstico. Cada bolita representa una parte de la regla. Si aceptamos tareas sin lista, la vista de una lista concreta puede seguir mostrando las tareas de esa lista. La variante es un cambio hipotético de producto. En el cuarto avance, volver al modelo de Todo: la UI se apoya en las entidades, la invocación HTTP llega a la operación y la relación informa la forma de los datos y su restricción en la base. El mapeo es conceptual. La hipótesis es que preservar esta definición reduce el trabajo de reconstruir significado desde el código. El ahorro de contexto y tokens queda por medir.</aside>
         </section>
         <section data-markdown="ontahi.md" data-separator-notes="^Note:"></section>
         <section data-markdown="build-todo.md" data-separator-notes="^Note:"></section>
-        <section data-markdown="interprete-todo.md" data-separator-notes="^Note:"></section>
+        <section data-markdown="interprete-todo.md?v=aplicacion-parcial" data-separator-notes="^Note:"></section>
         <section data-markdown="modelo-todo.md" data-separator-notes="^Note:"></section>
         <section data-markdown="lista-desde-chat.md" data-separator-notes="^Note:"></section>
         <section data-markdown="infraestructura.md" data-separator-notes="^Note:"></section>
