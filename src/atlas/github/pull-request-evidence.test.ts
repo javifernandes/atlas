@@ -202,6 +202,8 @@ Completes the work.`),
           : [],
       );
     });
+    const collectionIds = sources.map(source => githubEvidenceCollectionId(source.repositoryFullName));
+    const acceptedBefore = await Promise.all(collectionIds.map(id => replicaStore.load(id)));
     const observe = vi.fn();
     const result = await loadAtlasPullRequestEvidenceObservation({
       fetcher,
@@ -214,6 +216,7 @@ Completes the work.`),
     });
 
     expect(result.failures).toEqual([]);
+    expect(await Promise.all(collectionIds.map(id => replicaStore.load(id)))).toEqual(acceptedBefore);
     expect(fetcher).toHaveBeenCalledTimes(3);
     expect(observe).toHaveBeenCalledTimes(2);
     expect(observe).toHaveBeenCalledWith(expect.objectContaining({
