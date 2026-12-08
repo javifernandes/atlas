@@ -47,6 +47,9 @@ export const createAtlasPostgresComposition = (input: {
 
       return loadAtlasProjectionInput({
         baseline,
+        mergedPullRequest: request.webhook && 'number' in request.webhook
+          ? request.webhook
+          : undefined,
         expectedBaseRevision:
           request.webhook && 'before' in request.webhook
             ? request.webhook.before

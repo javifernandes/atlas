@@ -56,6 +56,11 @@ directives, while full observation remains the repair path.
 The Pull Request Entity declares the GitHub observer as its replicated source; Ontahí loads and
 accepts the replica through the active PostgreSQL Entity adapter.
 
+Push and merge deliveries use the same reconciliation path. A signed merge carrying evidence
+can supply a positive observation to the GitHub replica while the list endpoint catches up.
+An equally recent or newer provider observation supersedes it, including a removal.
+Delivery identity gates retries before observation.
+
 Workspace-scoped Projection Revisions compose that accepted evidence replica with the Workspace's
 registered Markdown Sources before publication. A Workspace snapshot therefore preserves the same
 PR-to-Plan and PR-to-Item bindings as the global compatibility projection; evidence observation is
