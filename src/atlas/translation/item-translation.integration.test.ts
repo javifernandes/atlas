@@ -14,7 +14,7 @@ import { ATLAS_ITEM_TRANSLATION_RESOURCE } from "./item-translation";
 const describePostgres = process.env.ATLAS_POSTGRES_TEST_ENABLED === "1" ? describe : describe.skip;
 
 describePostgres("Atlas Item translation persistence", () => {
-  it("survives restart and rejects a late translation after a new revision publishes", async () => {
+  it("isolates published locales across restart, source edits, and a late refresh", async () => {
     const postgres = await new PostgreSqlContainer("postgres:17-alpine").start();
     const newPool = () => new Pool({ connectionString: postgres.getConnectionUri() });
     let pool = newPool();
@@ -42,6 +42,7 @@ describePostgres("Atlas Item translation persistence", () => {
     const fetchRequest = vi
       .fn<typeof fetch>()
       .mockImplementationOnce(reply("# Initial translation"))
+      .mockImplementationOnce(reply("# Traduction initiale"))
       .mockImplementationOnce(async (url, init) => {
         const response = Promise.all([reply("# Stale translation")(url, init), replyGate]);
         notifyStarted();
@@ -106,7 +107,7 @@ describePostgres("Atlas Item translation persistence", () => {
     try {
       await runAtlasMigrations({ pool });
       await pool.query(
-        "INSERT INTO resource_quotas (id, subject_id, resource_id, remaining) VALUES ($1, $2, $3, 3)",
+        "INSERT INTO resource_quotas (id, subject_id, resource_id, remaining) VALUES ($1, $2, $3, 4)",
         ["translation-quota", subjectId, ATLAS_ITEM_TRANSLATION_RESOURCE],
       );
 
@@ -117,6 +118,17 @@ describePostgres("Atlas Item translation persistence", () => {
       const key = { id: item.rows[0]!.id, locale: "en" };
       const initialTranslation = initial.itemTranslation({ provider, subjectId });
       await expect(initialTranslation.refresh(key)).resolves.toMatchObject({ status: "published" });
+      const frenchKey = { ...key, locale: "fr" };
+      await expect(initialTranslation.refresh(frenchKey)).resolves.toMatchObject({ status: "published" });
+      const french = await initialTranslation.read(frenchKey);
+      const readFrenchRow = async () =>
+        (await pool.query(
+          "SELECT *, xmin::text AS row_version FROM atlas_item_translations WHERE item_id = $1 AND locale = $2",
+          [frenchKey.id, frenchKey.locale],
+        )).rows;
+      const frenchRow = await readFrenchRow();
+      expect(frenchRow).toHaveLength(1);
+
       const first = await initialTranslation.read(key);
       expect(first).toMatchObject({
         freshness: "current",
@@ -125,6 +137,7 @@ describePostgres("Atlas Item translation persistence", () => {
 
       await expect(initial.getProjectionNodeTranslations(key.id)).resolves.toEqual([
         { locale: "en", markdown: first.published?.value.markdown, stale: false },
+        { locale: "fr", markdown: french.published?.value.markdown, stale: false },
       ]);
 
       const snapshot = await initial.getProjectionSnapshot();
@@ -152,6 +165,7 @@ describePostgres("Atlas Item translation persistence", () => {
         initial.getProjectionNodeTranslations(key.id, DEFAULT_ATLAS_WORKSPACE_ID),
       ).resolves.toEqual([
         { locale: "en", markdown: first.published?.value.markdown, stale: true },
+        { locale: "fr", markdown: french.published?.value.markdown, stale: true },
       ]);
       await pool.query(
         "UPDATE atlas_workspace_projection_revisions SET snapshot_json = $2 WHERE workspace_id = $1",
@@ -175,6 +189,7 @@ describePostgres("Atlas Item translation persistence", () => {
       expect(await translation.read(key)).toEqual({ ...first, freshness: "stale" });
       await expect(restarted.getProjectionNodeTranslations(key.id)).resolves.toEqual([
         { locale: "en", markdown: first.published?.value.markdown, stale: true },
+        { locale: "fr", markdown: french.published?.value.markdown, stale: true },
       ]);
       const pending = translation.refresh(key);
       let newer: Awaited<ReturnType<typeof translation.read>>;
@@ -198,7 +213,9 @@ describePostgres("Atlas Item translation persistence", () => {
         status: "failed",
         reason: "service_resource_quota_exhausted",
       });
-      expect(fetchRequest).toHaveBeenCalledTimes(3);
+      expect(fetchRequest).toHaveBeenCalledTimes(4);
+      expect(await translation.read(frenchKey)).toEqual({ ...french, freshness: "stale" });
+      expect(await readFrenchRow()).toEqual(frenchRow);
       expect(await translation.read(key)).toEqual(newer);
       await expect(pool.query("SELECT remaining FROM resource_quotas")).resolves.toMatchObject({
         rows: [{ remaining: 0 }],
