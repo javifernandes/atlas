@@ -83,3 +83,7 @@ con etiquetas cuando el sentido no se deduzca de la figura.
 La slide «Crear una lista desde el chat» enlaza a
 [[ontahi.examples.todo.create-list-from-chat|Creación inteligente de listas]] para pasar del flujo
 proyectado a su grafo. La revisión y los outcomes se pueden inspeccionar con las stories de Todo.
+
+El mapa del sistema enlaza sus conceptos con los ítems de Ontahí. El recorrido
+acerca Entidades y Relaciones usando Todo y pasa de la sugerencia estructurada a
+la invocación que el intérprete propone para aprobación.

@@ -1,37 +1,61 @@
 <!-- .slide: id="definir-todo" data-location="I · Ontahí / Construir" -->
 
-## Definir una lista y sus tareas
+## Entidades · TodoList
 
-```typescript
-const TodoList = entity({
+<div class="entity-zoom">
+  <div class="entity-zoom-model">
+    <div class="entity-zoom-node">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="6" fill="currentColor"/></svg>
+      <code>TodoList</code>
+    </div>
+    <pre><code class="language-typescript">const TodoList = entity({
   name: 'TodoList',
   fields: {
-    id: f.id(),
-    name: f.nonEmptyString({ trim: true }),
+    id: f.generated(f.id(), 'uuid'),
+    name: f.nonEmptyString({
+      trim: true,
+      exclude: {
+        values: ['archive'],
+        caseInsensitive: true,
+      },
+    }),
   },
-});
-```
-
-Cada lista tiene una identidad propia.
+});</code></pre>
+  </div>
+  <div class="entity-zoom-contract">
+    <h3>Qué asegura el contrato</h3>
+    <dl>
+      <dt>Identidad</dt>
+      <dd>Al crear la lista se genera su <code>id</code>. Cambiar el nombre conserva la identidad.</dd>
+      <dt>Estado válido</dt>
+      <dd>El nombre queda sin espacios en los extremos y debe tener contenido. «Archive» está reservado.</dd>
+    </dl>
+    <a class="concept-reference" href="/?full=atlas:ontahi.model.entity" target="_top">Entity en Atlas ↗</a>
+  </div>
+</div>
 
 Note:
-La declaración es el primer ejemplo de la guía de Ontahí. Mostrar la entidad, su identidad
-y el campo de referencia en el modelo completo de Todo. Abrir una lista con dos tareas.
+Es la misma bolita del mapa, ampliada. En una alta, «  Inbox  » queda como «Inbox»;
+«  » y «Archive» se rechazan. El recorte conserva las reglas de id y name del ejemplo
+real; omite color, el mensaje personalizado y el resto de la declaración.
+La siguiente slide agrega items a esta misma entidad.
 
 ---
 
 <!-- .slide: id="relacion-todo" data-location="I · Ontahí / Construir" -->
 
-## Una lista agrupa sus tareas
+## Relaciones · Una lista agrupa sus tareas
 
-<div class="flow relation-flow" aria-label="Cada TodoItem pertenece a un TodoList; cada TodoList agrupa sus TodoItem">
-  <span class="node">TodoList</span>
-  <span class="arrow">items →<br>← list</span>
-  <span class="node">TodoItem</span>
+<div class="relation-zoom-graph" aria-label="TodoList contiene sus TodoItem a través de items">
+  <div><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="6"/></svg><code>TodoList</code></div>
+  <div class="relation-zoom-edge"><code>items</code><svg viewBox="0 0 88 16" aria-hidden="true"><path d="M2 8h82m-7-6 7 6-7 6"/></svg></div>
+  <div><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="6"/></svg><code>TodoItem</code></div>
 </div>
 
-```typescript
-// TodoItem · fields
+<div class="relation-zoom-content">
+  <div>
+    <h3>Declarar el vínculo</h3>
+    <pre><code class="language-typescript">// TodoItem · fields
 list: f.existingRef(TodoList),
 
 // TodoList · relations
@@ -39,13 +63,41 @@ items: r.hasMany(entity.ref('TodoItem'), {
   via: 'list',
   ordered: true,
   onDelete: 'cascade',
-}),
-```
+}),</code></pre>
+    <p>Al borrar la lista, se borran sus tareas.</p>
+  </div>
+  <div>
+    <h3>Usar la relación</h3>
+    <p><strong>Leer</strong> las tareas de una lista.</p>
+    <pre><code class="language-typescript">TodoList.selection(l =&gt; l.id.eq(listId))
+  .items</code></pre>
+    <p><strong>Reordenar</strong> una tarea dentro de la lista.</p>
+    <pre><code class="language-typescript">relationship(TodoList, 'items', list)
+  .move(task, { before: otherTask })</code></pre>
+    <a href="/?full=atlas:ontahi.model.relation" target="_top">Relación en Atlas ↗</a>
+  </div>
+</div>
 
 Note:
-Recorte de la declaración de servidor, con field y relation abreviados como f y r.
-La referencia a TodoItem omite el argumento de tipo que hoy usa el código de Todo
-para resolver la inferencia circular. Todo expone la relación con items: self.items.
+Ampliar las dos bolitas del mapa. La referencia a una lista existente vive en TodoItem.
+La relación inversa permite navegar las tareas desde TodoList. La selección usa items: self.items.
+Todo usa move para reordenar en la interfaz. La expresión construye el comando que luego se ejecuta.
+El recorte abrevia field y relation a f y r y omite el argumento de tipo de la referencia circular.
+
+---
+
+<!-- .slide: id="demo-todo" data-location="I · Ontahí / Construir" -->
+
+## Todo en ejecución
+
+<div class="todo-demo-action"><a class="todo-demo-link" href="http://127.0.0.1:34714/?demo=micelio&amp;experiment=uqbar" target="_blank" rel="noopener noreferrer"><span class="todo-demo-play" aria-hidden="true"></span>Ver demo</a></div>
+
+Note:
+Abrir Todo con el asistente desactivado. Crear una lista y agregar dos tareas desde la interfaz
+para mostrar qué representan las entidades y la relación que acabamos de ver. Dejar abierta la
+pestaña de Todo. Al volver a la charla, usar «Componer la Aplicación» para explicar qué hace
+falta para poner ese modelo en ejecución. Retomar la misma pestaña para Complete all y luego
+habilitar el chat desde DevTools → Settings → Application → Asistente de Todo.
 
 ---
 
@@ -176,20 +228,6 @@ Todo usa la rama superior. En la rama inferior, una lectura compatible puede ir 
 a PostgREST sin pasar por un backend propio de Ontahí. El adaptador traduce la selección
 en el cliente y PostgreSQL ejecuta la consulta con permisos y RLS. El montaje directo
 de este mismo hook queda por verificar en Todo. Comparar solo lecturas.
-
----
-
-<!-- .slide: id="demo-todo" data-location="I · Ontahí / Construir" -->
-
-## Todo en ejecución
-
-<div class="todo-demo-action"><a class="todo-demo-link" href="http://localhost:3001/?demo=micelio" target="_blank" rel="noopener noreferrer"><span class="todo-demo-play" aria-hidden="true"></span>Ver demo</a></div>
-
-Note:
-Abrir Todo en modo manual. Crear una lista y agregar tareas para mostrar el CRUD incorporado.
-Volver a esta slide y avanzar al bloque de operaciones. Al volver a Todo, usar Complete all
-para mostrar una operación de dominio sobre esa lista. En DevTools, Settings → Asistente de Todo
-revela el chat y Suggest en la misma sesión.
 
 ---
 

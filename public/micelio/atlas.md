@@ -2,7 +2,7 @@
 
 <div class="atlas-bridge">
   <h2>¿Cómo evoluciona el sistema que acabamos de construir?</h2>
-  <p>Atlas vincula las definiciones del sistema con las decisiones, las pruebas y el trabajo que las cambian.</p>
+  <p>Atlas acompaña el proceso de construir un sistema, desde sus definiciones hasta el trabajo y la evidencia de cómo cambian.</p>
 </div>
 
 Note:
@@ -13,21 +13,52 @@ la sugerencia requiere hipótesis, casos y evidencia. Esa es la entrada a Atlas.
 
 <!-- .slide: id="atlas-ontologia-trabajo" data-location="II · Atlas / Evolución" -->
 
-## Lo que el sistema es y cómo cambia
+## Recorrer Atlas desde su ontología
 
-<div class="diagram work-grid">
-  <div class="diagram-box atlas"><strong>Ontología</strong><small>Entidades, operaciones, interacciones y relaciones</small></div>
-  <div class="diagram-box"><strong>Trabajo</strong><small>Decisiones, planes y cambios</small></div>
-  <div class="diagram-box atlas"><strong>Proyectos, paquetes y artefactos</strong><small>Organizan y materializan las definiciones</small></div>
-  <div class="diagram-box"><strong>Evidencia, versiones y releases</strong><small>Vinculan el trabajo con lo que cambió y cuándo se publicó</small></div>
+<div class="atlas-walk">
+  <div>
+    <strong>Buscar el sistema</strong>
+    <p>Buscar «Atlas» con <kbd>⌘K</kbd>, abrir <a href="/?full=atlas:spec-workstream-atlas" target="_blank" rel="noopener">Workstream Atlas</a> y recorrer su árbol.</p>
+  </div>
+  <div>
+    <strong>Entender una pieza</strong>
+    <p>De <a href="/?full=atlas:ontahi.model.entity" target="_blank" rel="noopener">Entity</a> a <a href="/?full=atlas:spec-workstream-atlas.access-identity.workspace.invitation" target="_blank" rel="noopener">Workspace Invitation</a>. Ver sus estados, operaciones y flujo de respuesta.</p>
+  </div>
+  <div>
+    <strong>Seguir su evolución</strong>
+    <p>Desde la invitación, abrir Evolution y seguir <a href="/?full=plan:atlas://plans/159-workspace-invitations-end-to-end" target="_blank" rel="noopener">el plan</a>, los PRs vinculados y las ideas pendientes.</p>
+  </div>
 </div>
 
+<a class="demo-launch" href="/" target="_blank" rel="noopener">Abrir Atlas para recorrerlo ↗</a>
+
 Note:
-Abrir una interacción en la ontología y seguir sus vínculos hacia el plan y el board.
-Leer el diagrama por columnas. Los proyectos y paquetes organizan las definiciones y
-sus artefactos. La evidencia se vincula al trabajo y también a los ítems que cambiaron.
-Una versión identifica un estado del paquete; un release sitúa qué se publicó.
-Mostrar cómo Ontahí construye Atlas y Atlas registra el desarrollo de ambos.
+Abrir Atlas en otra pestaña. Usar ⌘K (Ctrl+K fuera de macOS) para encontrar Workstream Atlas y ubicarlo
+en el árbol. Buscar Entity para mostrar que el mismo Atlas incluye el modelo de Ontahí.
+Volver al árbol de Atlas y entrar a Workspace Invitation. Los enlaces de la slide son
+atajos para retomar el recorrido. En Evolution mostrar un cambio ya materializado y una
+propuesta abierta desde el plan, usando los estados que estén visibles en la sesión.
+
+---
+
+<!-- .slide: id="atlas-invitaciones-operaciones" data-location="II · Atlas / Evolución" -->
+
+## Qué cambia con cada operación
+
+| Operación | Estado resultante | Efecto |
+| --- | --- | --- |
+| <a href="/?full=atlas:spec-workstream-atlas.access-identity.workspace.invitation.invite" target="_blank" rel="noopener noreferrer">Invite</a> | Pending | Registra el destinatario y el rol ofrecido. |
+| <a href="/?full=atlas:spec-workstream-atlas.access-identity.workspace.invitation.claim" target="_blank" rel="noopener noreferrer">Claim</a> | Claimed | Vincula la invitación a quien prueba su identidad. |
+| <a href="/?full=atlas:spec-workstream-atlas.access-identity.workspace.invitation.accept" target="_blank" rel="noopener noreferrer">Accept</a> | Accepted | Activa la membresía con el rol ofrecido en la misma transacción. |
+| <a href="/?full=atlas:spec-workstream-atlas.access-identity.workspace.invitation.decline" target="_blank" rel="noopener noreferrer">Decline</a> | Declined | Cierra la invitación sin crear una membresía. |
+
+<a class="demo-launch" href="/?full=atlas:spec-workstream-atlas.access-identity.workspace.invitation" target="_blank" rel="noopener noreferrer">Abrir Workspace Invitation y sus estados ↗</a>
+
+Note:
+Abrir Workspace Invitation y leer Pending y Claimed en el diagrama de estados.
+Desde el diagrama Activity, seguir el vínculo a Accept. Mostrar la precondición
+de identidad y el efecto sobre Membership. El acceso llega al aceptar, después de
+que Claim haya vinculado al destinatario.
 
 ---
 
@@ -54,27 +85,6 @@ En el ítem de Atlas, mostrar el diagrama Activity. Seguir un recorrido desde Op
 invitation URL, pasando por resolución de contexto y prueba de identidad, hasta Claim
 y la decisión de aceptar o rechazar. Señalar las salidas cuando la invitación no está
 disponible o la identidad no coincide.
-
----
-
-<!-- .slide: id="atlas-invitaciones-operaciones" data-location="II · Atlas / Evolución" -->
-
-## Qué cambia con cada operación
-
-| Operación | Estado resultante | Efecto |
-| --- | --- | --- |
-| <a href="/?full=atlas:spec-workstream-atlas.access-identity.workspace.invitation.invite" target="_blank" rel="noopener noreferrer">Invite</a> | Pending | Registra el destinatario y el rol ofrecido. |
-| <a href="/?full=atlas:spec-workstream-atlas.access-identity.workspace.invitation.claim" target="_blank" rel="noopener noreferrer">Claim</a> | Claimed | Vincula la invitación a quien prueba su identidad. |
-| <a href="/?full=atlas:spec-workstream-atlas.access-identity.workspace.invitation.accept" target="_blank" rel="noopener noreferrer">Accept</a> | Accepted | Activa la membresía con el rol ofrecido en la misma transacción. |
-| <a href="/?full=atlas:spec-workstream-atlas.access-identity.workspace.invitation.decline" target="_blank" rel="noopener noreferrer">Decline</a> | Declined | Cierra la invitación sin crear una membresía. |
-
-<a class="demo-launch" href="/?full=atlas:spec-workstream-atlas.access-identity.workspace.invitation" target="_blank" rel="noopener noreferrer">Abrir Workspace Invitation y sus estados ↗</a>
-
-Note:
-Abrir Workspace Invitation y leer Pending y Claimed en el diagrama de estados.
-Desde el diagrama Activity, seguir el vínculo a Accept. Mostrar la precondición
-de identidad y el efecto sobre Membership. El acceso llega al aceptar, después de
-que Claim haya vinculado al destinatario.
 
 ---
 
@@ -119,6 +129,29 @@ contribuidor de prueba preparado para el ensayo. Elegir Viewer, pulsar Invite y
 seguir el cambio de la acción al estado Pending invitation. Compararlo con el
 estado Pending del modelo y mostrar que la persona aún figura como contribuidor
 por revisar. Volver a las slides para cerrar el bloque.
+
+---
+
+<!-- .slide: id="atlas-desde-el-repo" data-location="II · Atlas / Evolución" -->
+
+## Cómo llega el sistema a Atlas
+
+<div class="diagram diagram-row three">
+  <div class="diagram-box atlas"><strong>Del repositorio</strong><small>Atlas reconoce fuentes, archivos y paquetes por convención.</small></div>
+  <div class="diagram-box atlas"><strong>En Markdown</strong><small>Un ítem declara identidad, tipo y relaciones. Ahí también viven ideas y decisiones.</small></div>
+  <div class="diagram-box atlas"><strong>En el PR</strong><small>Sus directivas vinculan el cambio con el plan o ítem y hacen visible la evidencia en Evolution.</small></div>
+</div>
+
+```text
+Atlas-Implements: atlas://plans/159-workspace-invitations-end-to-end
+Atlas-Shapes:
+- spec-workstream-atlas.access-identity.workspace.invitation
+```
+
+Note:
+Las directivas ilustran cómo referenciar estos ítems desde un PR. La evidencia de implementación
+se incorpora al integrarlo. Mostrar dónde aparece en Atlas y distinguir la evidencia de un PR
+de la evidencia visual que vimos en Storybook.
 
 ---
 
