@@ -2,17 +2,17 @@
 
 ## ¿Qué más se vuelve posible?
 
-<div class="diagram work-grid">
-  <div class="diagram-box research"><strong><a href="/?full=plan:ontahi://plans/144-executable-ontologies" target="_top">Ontologías ejecutables</a></strong><small>Lenguaje canónico e intérpretes</small></div>
-  <div class="diagram-box research"><strong><a href="/?full=plan:ontahi://plans/142h-distributed-execution-topologies" target="_top">Ejecución distribuida</a></strong><small>Subgrafos y runtimes heterogéneos</small></div>
-  <div class="diagram-box research"><strong><a href="/?full=plan:ontahi://plans/169-replicated-versioned-models-kernel-and-materializer-spi" target="_top">Modelos replicados</a></strong><small>Versiones y cambios incrementales</small></div>
-  <div class="diagram-box research"><strong><a href="/?full=plan:ontahi://plans/163-operation-implementation-bindings-and-variants" target="_top">Evolución del comportamiento</a></strong><small>Variantes y experimentos</small></div>
-  <div class="diagram-box research"><strong><a href="/?full=plan:ontahi://plans/117-alive-ui-from-reflected-selections" target="_top">Alive UI</a></strong><small>El volumen y las capacidades del storage orientan la interfaz</small></div>
-  <div class="diagram-box research"><strong><a href="/?full=plan:atlas://plans/160-release-stories-and-item-evolution" target="_top">Evolución trazable en Atlas</a></strong><small>Relacionar el modelo, el trabajo y los releases</small></div>
+<div class="research-lines">
+  <a href="/?full=plan:ontahi://plans/144-executable-ontologies" target="_top"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 6h10l6 6v14H8zM18 6v6h6m-12 5h8m-8 4h5"/></svg><span><strong>Ontologías ejecutables</strong><small>Lenguaje canónico e intérpretes</small></span><span class="research-line-arrow" aria-hidden="true">↗</span></a>
+  <a href="/?full=plan:ontahi://plans/142h-distributed-execution-topologies" target="_top"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 16h6m5 0h4m-8-2 6-6m-6 10 6 6"/><circle cx="6" cy="16" r="3"/><circle cx="25" cy="5" r="3"/><circle cx="27" cy="16" r="3"/><circle cx="25" cy="27" r="3"/></svg><span><strong>Ejecución distribuida</strong><small>Subgrafos y runtimes heterogéneos</small></span><span class="research-line-arrow" aria-hidden="true">↗</span></a>
+  <a href="/?full=plan:ontahi://plans/169-replicated-versioned-models-kernel-and-materializer-spi" target="_top"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 6h10v18H4zm14 2h10v18H18zm-9 7h14"/><circle cx="9" cy="15" r="2" fill="currentColor"/><circle cx="23" cy="15" r="2"/></svg><span><strong>Modelos replicados</strong><small>Versiones y cambios incrementales</small></span><span class="research-line-arrow" aria-hidden="true">↗</span></a>
+  <a href="/?full=plan:ontahi://plans/163-operation-implementation-bindings-and-variants" target="_top"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 16h8c6 0 5-8 11-8h3m-5-4 5 4-5 4m-9 4c6 0 5 8 11 8h3m-5-4 5 4-5 4"/></svg><span><strong>Evolución del comportamiento</strong><small>Variantes y experimentos</small></span><span class="research-line-arrow" aria-hidden="true">↗</span></a>
+  <a href="/?full=plan:ontahi://plans/117-alive-ui-from-reflected-selections" target="_top"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="6" width="24" height="20" rx="3"/><path d="M4 12h24M9 22v-4m7 4v-7m7 7v-5"/></svg><span><strong>Alive UI</strong><small>El volumen y las capacidades del storage orientan la interfaz</small></span><span class="research-line-arrow" aria-hidden="true">↗</span></a>
+  <a href="/?full=plan:atlas://plans/160-release-stories-and-item-evolution" target="_top"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 7v18m8-9h8M8 16h8"/><circle cx="8" cy="6" r="3"/><circle cx="8" cy="26" r="3"/><circle cx="25" cy="16" r="3"/></svg><span><strong>Evolución trazable en Atlas</strong><small>Relacionar el modelo, el trabajo y los releases</small></span><span class="research-line-arrow" aria-hidden="true">↗</span></a>
 </div>
 
 Note:
-Cada tarjeta abre un plan existente. En Alive UI, el plan 126 define la reflexión de datos
+Cada línea abre su plan. En Alive UI, el plan 126 define la reflexión de datos
 en ejecución: si hay doce resultados, una lista puede servir. Si hay millones y se pueden
 buscar, el mismo campo pide un selector con búsqueda. Para Atlas, conectar la trazabilidad
 de releases con Interaction Model y la cobertura de la ontología. CLI, trabajo offline y
@@ -24,9 +24,9 @@ convergencia quedan como preguntas del guion para delimitar antes de darles un p
 
 ## Dos patrones para probar en más de una app
 
-<div class="diagram work-grid">
-  <div class="diagram-box research"><strong><a href="/?full=plan:ontahi://plans/164-derived-models-projections-and-provenance" target="_top">Modelos derivados</a></strong><small>Traducciones en BookOps y Atlas. Conservar el origen, su revisión y la vigencia del contenido traducido.</small></div>
-  <div class="diagram-box research"><strong><a href="/?full=plan:ontahi://plans/160-semantic-modules-composition-and-system-boundaries" target="_top">Capacidades de dominio reutilizables</a></strong><small>Reusar los hilos de comentarios de BookOps sobre los ítems de Atlas.</small></div>
+<div class="research-lines">
+  <a href="/?full=plan:ontahi://plans/164-derived-models-projections-and-provenance" target="_top"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 4h10v13H5zm12 11h10v13H17zM10 20v4h4m-2-2 2 2-2 2M8 8h4m-4 4h4m8 7h4m-4 4h4"/></svg><span><strong>Modelos derivados</strong><small>Traducciones en BookOps y Atlas. Conservar el origen, su revisión y la vigencia del contenido traducido.</small></span><span class="research-line-arrow" aria-hidden="true">↗</span></a>
+  <a href="/?full=plan:ontahi://plans/160-semantic-modules-composition-and-system-boundaries" target="_top"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 7h15v10h-8l-4 3v-3H4zm18 7h6v10h-4v3l-4-3h-6v-4m-6-8h7m3 8h6"/></svg><span><strong>Capacidades de dominio reutilizables</strong><small>Reusar los hilos de comentarios de BookOps sobre los ítems de Atlas.</small></span><span class="research-line-arrow" aria-hidden="true">↗</span></a>
 </div>
 
 Note:

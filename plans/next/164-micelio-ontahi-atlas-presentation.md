@@ -349,6 +349,14 @@ El inspector abre las stories de revisión y resultados en contexto y permite vo
 inicial. El Storybook local incluye el renderer real de Todo cuando el checkout de Ontahí está
 junto al de Atlas.
 
+## Checkpoint · Recorrido guiado
+
+El mapa enlaza los conceptos del modelo y del runtime con sus ítems en Atlas. Los
+acercamientos a Entidades y Relaciones llevan a la primera demo de Todo. El bloque
+de modelos muestra el contexto junto a la sugerencia estructurada y, en el chat,
+la invocación que se ejecuta tras la aprobación. El tramo de Atlas empieza desde
+el árbol y la búsqueda y sigue el flujo de invitaciones hasta Settings y su evidencia.
+
 ## Verification
 
 - [ ] Cada afirmación central tiene estado y evidencia verificable.

@@ -53,24 +53,46 @@ más de 50 tareas.
 
 ## Qué recibe el modelo para sugerir una tarea
 
-```json
-{
+<div class="entity-examples">
+  <div>
+    <h3>Contexto enviado al modelo</h3>
+    <pre><code class="language-json">{
   "id": "list-1",
   "name": "Preparar la charla de Uqbar",
   "items": [
-    { "id": "todo-1", "title": "Ensayar el recorrido de Todo",
-      "completed": false },
-    { "id": "todo-2", "title": "Elegir el ejemplo de apertura",
-      "completed": true }
+    {
+      "id": "todo-1",
+      "title": "Ensayar el recorrido de Todo",
+      "completed": false
+    },
+    {
+      "id": "todo-2",
+      "title": "Elegir el ejemplo de apertura",
+      "completed": true
+    }
   ]
-}
-```
+}</code></pre>
+  </div>
+  <div>
+    <h3>Salida validada · TodoItemSuggestion</h3>
+    <pre><code class="language-json">{
+  "title": "Confirmar el proyector",
+  "reason": "Falta verificar el equipo."
+}</code></pre>
+    <p><code>title</code> requerido · <code>reason</code> opcional</p>
+  </div>
+</div>
 
-**Instrucción** · Proponer una sola tarea útil que la lista todavía no contenga.
+**Instrucción** · Proponer una tarea útil que la lista todavía no tenga.
+
+Todo usa el título para mostrar la sugerencia como borrador.
 
 Note:
-Este es el contexto comprobado en la prueba con DeepSeek. La vista incluye tareas
-pendientes y completas. La propuesta queda como borrador hasta que la persona la agrega.
+El contexto ilustra la vista que recibe DeepSeek. La salida es un ejemplo con la
+forma exacta del contrato TodoItemSuggestion. Ontahí valida la salida y el cliente
+usa el título para mostrar la propuesta como borrador. El esquema de salida es el
+contrato de la operación. Runtime Protocol transporta el resultado de la invocación
+hasta Todo. La persona decide si agrega la tarea.
 
 ---
 
@@ -86,10 +108,10 @@ pendientes y completas. La propuesta queda como borrador hasta que la persona la
   <div class="diagram-box research"><strong>Resource usage</strong><small>Proveedor, modelo y tokens reportados</small></div>
 </div>
 
-<div class="todo-demo-action"><a class="todo-demo-link" href="http://127.0.0.1:34712/" target="_blank" rel="noopener"><span class="todo-demo-play" aria-hidden="true"></span>Ver demo</a></div>
+<div class="todo-demo-action"><a class="todo-demo-link" href="http://127.0.0.1:34714/?demo=micelio&amp;experiment=uqbar" target="_blank" rel="noopener"><span class="todo-demo-play" aria-hidden="true"></span>Ver demo</a></div>
 
 Note:
-Abrir la instancia del spike con DeepSeek. Pulsar Suggest
+Volver a la pestaña de Todo con DeepSeek. Pulsar Suggest
 y mostrar la propuesta en el campo de alta. Abrir DevTools → Activity y seleccionar la
 corrida de TodoList.suggestNextItem. Mostrar el proveedor, el modelo y los tokens de
 entrada y salida reportados. Volver a las slides sin agregar la tarea propuesta.
