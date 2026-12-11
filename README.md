@@ -13,7 +13,8 @@ configuration.
 
 ## Start with an item, a plan, and a PR
 
-Start in a repository registered as a Source in your Atlas workspace. Use
+Follow the [Atlas Usage Guide](atlas/items/spec-workstream-atlas/operating-practice/usage-guide.md)
+to prepare and connect a new repository from your Workspace settings. Use
 [Respond To Workspace Invitation](atlas/items/spec-workstream-atlas/access-and-identity/respond-to-workspace-invitation.md)
 and [its implementation plan](plans/current/159-workspace-invitations-end-to-end.md) as a
 worked example.
@@ -41,7 +42,10 @@ See the [source shape reference](atlas/SOURCE-SHAPE.md) for Markdown, item kinds
 the [plan workflow](docs/plan-execution-workflow.md) for plan statuses, and the
 [evidence binding guidelines](docs/atlas-evidence-binding-guidelines.md) for PR syntax.
 
-## Source configuration
+## Source configuration for local development and deployment operators
+
+For a hosted Workspace, add repositories in **Settings → Sources**. The YAML options below
+configure local checkouts, deployment bootstrap, and CI.
 
 Copy `atlas.sources.example.yaml` to the ignored `atlas.sources.local.yaml` and point each source at
 a repository and, optionally, a sibling checkout:
