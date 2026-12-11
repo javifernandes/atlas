@@ -182,7 +182,14 @@ const WorkspacePage = async ({ params, searchParams }: WorkspacePageProps) => {
       <AtlasExplorerClient
         executionStreams={executionStreams}
         isAuthenticated
-        snapshot={visibleSnapshot}
+        snapshot={{
+          ...visibleSnapshot,
+          nodes: visibleSnapshot.nodes.map(node =>
+            node.kind === 'root'
+              ? { ...node, title: workspace.name, shortTitle: workspace.name }
+              : node,
+          ),
+        }}
         workspaceSlug={workspace.slug}
       />
       <AuthControl

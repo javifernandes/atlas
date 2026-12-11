@@ -11,13 +11,21 @@ Use Atlas to see what a project is becoming, what work is planned, and which
 changes landed. Start with one item and one plan in the repository that owns
 the project.
 
+- **Workspace** is where a team brings its Sources together. Its name labels
+  the root of the workspace map.
+- **Source** is where Atlas reads the project's records, such as a connected
+  GitHub repository.
+- **Project** is an Atlas item with `kind: project` that represents a product
+  or system. It can span several repositories. Declare it in Markdown if it
+  belongs on the map as a Project.
+
 ### 1. Add an item and a plan
 
 In your project repository, add these two files. Replace `my-project` and the
 example titles and paths with your own.
 
 - `atlas/items/my-project.md` describes your project as it exists today. Give it
-  a stable `id: my-project`, `title: My Project`, and `kind: item`. Set
+  a stable `id: my-project`, `title: My Project`, and `kind: project`. Set
   `relatedPlans` to a list containing `plans/next/01-first-improvement.md`.
 - `plans/next/01-first-improvement.md` describes the next change. Start with a
   title and `Status: next`. Capture the problem, what someone should be able to
