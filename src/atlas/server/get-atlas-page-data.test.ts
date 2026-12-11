@@ -141,6 +141,96 @@ describe('Atlas page data', () => {
     expect(getWorkspaceProjectionSnapshot).not.toHaveBeenCalled();
   });
 
+  it('keeps Workspace Sessions inside the current projection boundary', async () => {
+    const workspacePlan = {
+      id: 'plan:wollokia://plans/current/1-work.md',
+      path: 'plans/current/1-work.md',
+      status: 'active',
+      title: 'Wollokia work',
+    };
+    const foreignPlan = {
+      id: 'plan:ontahi://plans/current/425-runtime.md',
+      path: 'plans/current/425-runtime.md',
+      status: 'active',
+      title: 'Ontahi runtime',
+    };
+    const pageSnapshot: PlanWorkstreamSnapshot = {
+      generatedAt: '2026-12-11T00:00:00.000Z',
+      nodes: [{
+        ...workspacePlan,
+        candidateCount: 0,
+        kind: 'plan',
+        relatedCount: 0,
+        sections: [],
+        shortTitle: workspacePlan.title,
+        sourceRepository: 'javifernandes/wollokia',
+        statusGroup: 'current',
+        territory: 'Wollokia',
+      }],
+      edges: [],
+      evidence: [],
+      metrics: [],
+      territories: [],
+    };
+    const stream = (id: string, plan: typeof workspacePlan, repositoryFullName: string) => ({
+      id,
+      activities: [{
+        id: `${id}-activity`,
+        attribution: 'implicit-single-open' as const,
+        kind: 'pull-request-merged' as const,
+        occurredAt: '2026-12-10T00:00:00.000Z',
+        plan,
+        pullRequest: {
+          authorLogin: 'javi',
+          mergedAt: '2026-12-10T00:00:00.000Z',
+          number: 1,
+          repositoryFullName,
+          title: `${plan.title} PR`,
+          url: 'https://github.com/example/repo/pull/1',
+        },
+      }],
+      archivedAt: null,
+      closedAt: null,
+      currentFocusPlan: plan,
+      forkedFromStream: null,
+      lastActivityAt: '2026-12-10T00:00:00.000Z',
+      mode: 'implicit' as const,
+      openedAt: '2026-12-10T00:00:00.000Z',
+      roots: [plan],
+      status: 'open' as const,
+      title: `${plan.title} Session`,
+      updatedAt: '2026-12-10T00:00:00.000Z',
+    });
+    const wollokiaStream = stream(
+      'wollokia-session',
+      workspacePlan,
+      'javifernandes/wollokia',
+    );
+    wollokiaStream.activities.push(
+      stream('foreign-activity', foreignPlan, 'javifernandes/ontahi').activities[0],
+    );
+    const getExecutionStreams = vi.fn().mockResolvedValue([
+      wollokiaStream,
+      stream('ontahi-session', foreignPlan, 'javifernandes/ontahi'),
+    ]);
+    getApplication.mockResolvedValue({
+      getExecutionStreams,
+      getWorkspacePageProjection: vi.fn().mockResolvedValue({
+        id: 'revision-1',
+        snapshot: pageSnapshot,
+      }),
+    } as never);
+
+    const result = await getAtlasPageData('user-1', null, 'workspace-1');
+
+    expect(result.executionStreams).toEqual([
+      expect.objectContaining({
+        id: 'wollokia-session',
+        activities: [expect.objectContaining({ id: 'wollokia-session-activity' })],
+      }),
+    ]);
+  });
+
   it('bounds a legacy Workspace projection before sending it to the page', async () => {
     const snapshot: PlanWorkstreamSnapshot = {
       generatedAt: '2026-11-17T00:00:00.000Z',
