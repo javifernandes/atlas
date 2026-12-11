@@ -245,6 +245,8 @@ optional workspace argument through unrelated helpers.
 1. Persist Workspace and owner Membership; migrate the current deployment into one default
    workspace explicitly.
 2. Scope reads, Sessions, and operations to an authorized Workspace.
+   Workspace page reads now filter personal Sessions against the selected projection before
+   sending them to the client. Session storage and lifecycle operations remain User-scoped.
 3. Add invitations and a compact role/capability policy.
 4. Persist Source registrations and their provider bindings inside a Workspace.
 5. Add a reviewed registration/removal flow and visible synchronization state.

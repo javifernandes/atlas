@@ -107,6 +107,11 @@ candidate Workspace, but the server admits that selection only when an active Me
 current Principal to it. The original `/atlas` data remains ordinary backfilled tenant data while
 new Workspaces begin empty until they register their own Sources.
 
+Workspace-scoped Sessions project only Streams that intersect the selected Workspace through a
+visible Plan or Pull Request repository. Their roots, focus, activities, and Session lineage are
+bounded by that same projection, so personal execution memory from another Workspace cannot appear
+merely because both Workspaces have the same authenticated User.
+
 An owner registers a GitHub Source only through a server-authorized Workspace Operation. Human
 GitHub OAuth identifies the Atlas User; it is not repository observation authority. Atlas discovers
 repositories through an Atlas GitHub App installation selected by that User, derives the Source key

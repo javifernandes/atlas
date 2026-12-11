@@ -20,6 +20,50 @@ const omitNodeMarkdown = ({
   ...node
 }: PlanWorkstreamSnapshot['nodes'][number]) => node;
 
+const scopeExecutionStreamsToSnapshot = (
+  executionStreams: AtlasExecutionStreamProjection[],
+  snapshot: PlanWorkstreamSnapshot,
+): AtlasExecutionStreamProjection[] => {
+  const visiblePlanIds = new Set(snapshot.nodes.map(node => node.id));
+  const visibleRepositories = new Set([
+    ...snapshot.nodes.flatMap(node =>
+      node.sourceRepository ? [node.sourceRepository.toLocaleLowerCase()] : [],
+    ),
+    ...(snapshot.documents ?? []).flatMap(node =>
+      node.sourceRepository ? [node.sourceRepository.toLocaleLowerCase()] : [],
+    ),
+  ]);
+
+  const scoped = executionStreams.flatMap(stream => {
+    const roots = stream.roots.filter(plan => visiblePlanIds.has(plan.id));
+    const currentFocusPlan =
+      stream.currentFocusPlan && visiblePlanIds.has(stream.currentFocusPlan.id)
+        ? stream.currentFocusPlan
+        : null;
+    const activities = stream.activities.flatMap(activity => {
+      const plan = activity.plan && visiblePlanIds.has(activity.plan.id) ? activity.plan : null;
+      const pullRequest = activity.pullRequest;
+      if (pullRequest && !visibleRepositories.has(pullRequest.repositoryFullName.toLowerCase())) {
+        return [];
+      }
+      return plan || pullRequest ? [{ ...activity, plan }] : [];
+    });
+
+    return roots.length > 0 || currentFocusPlan || activities.length > 0
+      ? [{ ...stream, activities, currentFocusPlan, roots }]
+      : [];
+  });
+  const visibleStreamIds = new Set(scoped.map(stream => stream.id));
+
+  return scoped.map(stream => ({
+    ...stream,
+    forkedFromStream:
+      stream.forkedFromStream && visibleStreamIds.has(stream.forkedFromStream.id)
+        ? stream.forkedFromStream
+        : null,
+  }));
+};
+
 export const createAtlasPageSnapshot = (
   snapshot: PlanWorkstreamSnapshot,
 ): PlanWorkstreamSnapshot => ({
@@ -67,9 +111,13 @@ export const getAtlasPageData = async (
           ? await atlas.getProjectionSnapshot()
           : pageProjection?.snapshot;
 
+      const visibleExecutionStreams =
+        workspaceId
+          ? (snapshot ? scopeExecutionStreamsToSnapshot(executionStreams, snapshot) : [])
+          : executionStreams;
       const data = snapshot
-        ? { executionStreams, snapshot }
-        : { ...emptyPageData(), executionStreams };
+        ? { executionStreams: visibleExecutionStreams, snapshot }
+        : { ...emptyPageData(), executionStreams: visibleExecutionStreams };
       return hasWorkspaceRevision
         ? { ...data, workspaceProjectionRevisionId: pageProjection?.id ?? null }
         : data;
