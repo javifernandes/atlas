@@ -26,7 +26,7 @@ import {
 
 const InlinePlanStatusBadge = ({ node }: { node: PlanWorkstreamNode }) =>
   node.kind === 'plan' ? (
-    <span className='inline-flex w-[4.75rem] shrink-0 items-center gap-1.5 font-mono text-[0.62em] font-normal leading-none text-muted-foreground no-underline'>
+    <span className='inline-flex w-[4.75rem] shrink-0 items-center gap-1.5 align-baseline font-mono text-[0.62em] font-normal leading-none text-muted-foreground no-underline'>
       <span className={cn('size-1.5 rounded-full', statusDotClassName(node.statusGroup))} />
       <span>{getNodeStatusLabel(node)}</span>
     </span>
@@ -604,20 +604,26 @@ export const renderMarkdownBody = (body: string, context: MarkdownRenderContext)
     }
 
     if (/^\s*[-*]\s+/.test(line)) {
-      const items: string[] = [];
+      type ListItem = { text: string; children: ListItem[] };
+      const items: ListItem[] = [];
+      const stack: Array<{ indent: number; item: ListItem }> = [];
 
       while (index < lines.length) {
         const nextLine = lines[index] ?? '';
 
-        if (/^\s*[-*]\s+/.test(nextLine)) {
-          items.push(nextLine.replace(/^\s*[-*]\s+/, '').trim());
+        const bullet = nextLine.match(/^([ \t]*)[-*]\s+(.*)$/);
+        if (bullet) {
+          const indent = bullet[1].replaceAll('\t', '    ').length;
+          while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
+          const item: ListItem = { text: bullet[2].trim(), children: [] };
+          (stack[stack.length - 1]?.item.children ?? items).push(item);
+          stack.push({ indent, item });
           index += 1;
           continue;
         }
 
         if (items.length > 0 && isIndentedListContinuation(nextLine)) {
-          const lastIndex = items.length - 1;
-          items[lastIndex] = `${items[lastIndex]} ${nextLine.trim()}`;
+          stack[stack.length - 1].item.text += ` ${nextLine.trim()}`;
           index += 1;
           continue;
         }
@@ -625,18 +631,20 @@ export const renderMarkdownBody = (body: string, context: MarkdownRenderContext)
         break;
       }
 
-      blocks.push(
+      const renderList = (list: ListItem[], key: string): React.JSX.Element => (
         <ul
-          key={`list-${index}`}
-          className='grid list-disc gap-2.5 pl-9 text-[15px] text-muted-foreground marker:font-bold marker:text-sky-300'
+          key={key}
+          className='list-disc space-y-2 pl-7 text-[15px] text-muted-foreground marker:text-sky-300'
         >
-          {items.map((item, itemIndex) => (
-            <li key={`${item}-${itemIndex}`} className='pl-2 leading-7'>
-              {renderMarkdownInline(item, context)}
+          {list.map((item, itemIndex) => (
+            <li key={itemIndex} className='pl-1 leading-7'>
+              {renderMarkdownInline(item.text, context)}
+              {item.children.length ? renderList(item.children, 'children') : null}
             </li>
           ))}
-        </ul>,
+        </ul>
       );
+      blocks.push(renderList(items, `list-${index}`));
       continue;
     }
 
