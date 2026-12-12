@@ -91,7 +91,7 @@ describe('dynamic Workspace page', () => {
   it('keeps the migrated Atlas projection on its canonical Workspace', async () => {
     const workspace = {
       id: '00000000-0000-4000-8000-000000000137',
-      name: 'Atlas', role: 'owner', slug: 'atlas', visibility: 'private',
+      name: 'Research Workspace', role: 'owner', slug: 'atlas', visibility: 'private',
     };
     getAtlasWorkspaceForUserMock.mockResolvedValue(workspace);
     listAtlasWorkspacesForUserMock.mockResolvedValue([workspace]);
@@ -102,6 +102,7 @@ describe('dynamic Workspace page', () => {
         edges: [],
         metrics: [],
         nodes: [
+          { id: 'root', kind: 'root', title: 'Atlas', status: 'semantic map' },
           { id: 'atlas-model', kind: 'item', title: 'Atlas model' },
           { id: 'atlas-plan', kind: 'plan', title: 'Atlas plan' },
         ],
@@ -112,6 +113,7 @@ describe('dynamic Workspace page', () => {
     render(await WorkspacePage({ params: { slug: 'atlas' } }));
 
     expect(screen.getByText('Canonical projection')).toBeInTheDocument();
+    expect(screen.getByText('Research Workspace · semantic map')).toBeInTheDocument();
     expect(getAtlasPageDataMock).toHaveBeenCalledWith(viewer.id, undefined, workspace.id);
   });
 
