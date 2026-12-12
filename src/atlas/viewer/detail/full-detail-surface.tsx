@@ -68,6 +68,7 @@ import {
   sourceFileHref,
 } from './item-kind-overview';
 import { statusDotClassName } from '../explorer-presentation';
+import { SubplanProgress } from './subplan-progress';
 import { type MarkdownRenderContext } from '../markdown/markdown-references';
 import { renderMarkdownBody } from '../markdown/render-markdown';
 import { SemanticSignalList } from '../markdown/semantic-signal-list';
@@ -455,6 +456,9 @@ export const FullDetailSurface = ({
               >
                 {permalinkCopied ? <Check className='size-3.5' /> : <Link2 className='size-3.5' />}
               </button>
+              {node.kind === 'plan' ? (
+                <SubplanProgress body={parsedDocument.body} context={markdownContext} edges={edges} />
+              ) : null}
             </div>
             <nav aria-label='Detail sections' className='flex min-w-0 gap-1 overflow-x-auto'>
               {fullMarkdownModalTabs.map(tab => (

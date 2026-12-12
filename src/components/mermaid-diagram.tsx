@@ -1,18 +1,22 @@
 'use client';
 
 import mermaid from 'mermaid';
-import { Maximize2 } from 'lucide-react';
+import { ArrowDown, ArrowRight, CodeXml, Download, Maximize2 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 
 import { Modal } from './ui/modal';
+import { HighlightedSource } from './highlighted-source';
 import { useTheme } from './theme-provider';
 
 type MermaidDiagramVariant = 'atlas-state' | 'default';
 
+const flowchartHeader =
+  /^((?:\s*---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$))?(?:\s*%%[^\n]*\n)*\s*(?:graph|flowchart)[ \t]+)(TB|TD|BT|LR|RL)\b/;
+
 const atlasStateTheme = (dark: boolean) => ({
   darkMode: dark,
   background: 'transparent',
-  fontFamily: 'var(--font-sans), ui-sans-serif, system-ui, sans-serif',
+  fontFamily: 'system-ui, sans-serif',
   lineColor: dark ? '#52615f' : '#82908e',
   primaryBorderColor: dark ? '#344744' : '#a6b8b4',
   primaryColor: dark ? '#111716' : '#f7faf9',
@@ -25,7 +29,9 @@ const atlasStateTheme = (dark: boolean) => ({
 
 const atlasStateThemeCss = `
   .statediagram-state rect.basic,
-  .stateGroup rect {
+  .stateGroup rect,
+  .node rect,
+  .cluster rect {
     rx: 12px;
     ry: 12px;
     stroke-width: 1px;
@@ -62,26 +68,30 @@ export const MermaidDiagram = ({
   const [svg, setSvg] = useState<string>();
   const [error, setError] = useState<string>();
   const [expanded, setExpanded] = useState(false);
+  const [showSource, setShowSource] = useState(false);
+  const [direction, setDirection] = useState('');
+  const authoredDirection = code.match(flowchartHeader)?.[2];
+  const horizontal = /^(LR|RL)$/.test(direction || authoredDirection || '');
+  const DirectionIcon = horizontal ? ArrowRight : ArrowDown;
+  const directionLabel = horizontal ? 'Switch to vertical layout' : 'Switch to horizontal layout';
+  const renderedCode = direction && authoredDirection
+    ? code.replace(flowchartHeader, (_, header: string) => header + direction)
+    : code;
 
   useEffect(() => {
     let active = true;
 
-    const isAtlasState = variant === 'atlas-state';
     const dark = theme === 'dark';
 
     mermaid.initialize({
       startOnLoad: false,
       securityLevel: 'strict',
-      theme: isAtlasState ? 'base' : dark ? 'dark' : 'default',
-      ...(isAtlasState
-        ? {
-            themeCSS: atlasStateThemeCss,
-            themeVariables: atlasStateTheme(dark),
-          }
-        : {}),
+      theme: 'base',
+      themeCSS: atlasStateThemeCss,
+      themeVariables: atlasStateTheme(dark),
     });
     void mermaid
-      .render(id, code)
+      .render(id, renderedCode)
       .then(result => {
         if (active) {
           setSvg(result.svg);
@@ -98,24 +108,88 @@ export const MermaidDiagram = ({
     return () => {
       active = false;
     };
-  }, [code, id, theme, variant]);
+  }, [renderedCode, id, theme]);
 
-  if (error) {
-    return <pre className='overflow-x-auto rounded border p-4 text-sm'>{error}</pre>;
-  }
-
-  return svg ? (
-    <>
-      <div className='group relative'>
+  const renderActions = (inDialog: boolean) => (
+        <div className='flex flex-wrap items-center justify-end gap-2 p-2'>
         <button
+          aria-label='Show Mermaid source'
+          aria-pressed={showSource}
+          title={showSource ? 'Show diagram' : 'Show Mermaid source'}
+          className='inline-grid size-8 place-items-center rounded-md border border-border/70 text-muted-foreground hover:text-foreground aria-pressed:bg-primary/15 aria-pressed:text-foreground'
+          type='button'
+          onClick={() => setShowSource(value => !value)}
+        >
+          <CodeXml aria-hidden='true' className='size-4' />
+        </button>
+        {!showSource && svg ? <>
+        {authoredDirection ? (
+          <button
+            aria-label={directionLabel}
+            title={directionLabel}
+            type='button'
+            className='inline-grid size-8 place-items-center rounded-md border border-border/70 text-muted-foreground hover:text-foreground'
+            onClick={() => setDirection(horizontal ? 'TB' : 'LR')}
+          >
+            <DirectionIcon aria-hidden='true' className='size-4' />
+          </button>
+        ) : null}
+        <button
+          aria-label='Download diagram as SVG'
+          title='Download diagram as SVG'
+          className='inline-grid size-8 place-items-center rounded-md border border-border/70 text-muted-foreground hover:text-foreground'
+          type='button'
+          onClick={() => {
+            const image = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
+            const background = image.ownerDocument.createElementNS(image.namespaceURI, 'rect');
+            const bounds = image.getAttribute('viewBox')?.trim().split(/[\s,]+/);
+            if (bounds?.length === 4) {
+              const [x, y, width, height] = bounds;
+              background.setAttribute('x', x);
+              background.setAttribute('y', y);
+              background.setAttribute('width', width);
+              background.setAttribute('height', height);
+              image.setAttribute('width', width);
+              image.setAttribute('height', height);
+            } else {
+              background.setAttribute('width', '100%');
+              background.setAttribute('height', '100%');
+            }
+            background.setAttribute('fill', theme === 'dark' ? '#101312' : '#ffffff');
+            image.prepend(background);
+            const source = new XMLSerializer().serializeToString(image);
+            const url = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml' }));
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'atlas-diagram.svg';
+            link.click();
+            globalThis.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }}
+        >
+          <Download aria-hidden='true' className='size-4' />
+        </button>
+        {!inDialog ? <button
           aria-label='Expand diagram'
-          className='absolute right-2 top-2 z-10 inline-grid size-8 place-items-center rounded-md border border-border/70 bg-background/90 text-muted-foreground opacity-80 shadow-sm backdrop-blur transition hover:text-foreground hover:opacity-100 focus-visible:opacity-100'
+          className='inline-grid size-8 place-items-center rounded-md border border-border/70 text-muted-foreground hover:text-foreground'
           onClick={() => setExpanded(true)}
           title='Expand diagram'
           type='button'
         >
           <Maximize2 aria-hidden='true' className='size-4' />
-        </button>
+        </button> : null}
+        </> : null}
+        </div>
+  );
+
+  return (
+    <>
+      <div className='group relative'>
+        {renderActions(false)}
+        {showSource ? (
+          <HighlightedSource code={code} language='mermaid' />
+        ) : error ? (
+          <pre className='overflow-x-auto rounded border p-4 text-sm'>{error}</pre>
+        ) : svg ? (
         <div
           className={
             variant === 'atlas-state'
@@ -124,20 +198,32 @@ export const MermaidDiagram = ({
           }
           dangerouslySetInnerHTML={{ __html: svg }}
         />
+        ) : (
+          <p className='p-4 text-sm text-muted-foreground'>Rendering diagram…</p>
+        )}
       </div>
       <Modal
-        contentClassName='h-[calc(100vh-2rem)] max-h-[calc(100vh-2rem)] max-w-[calc(100vw-2rem)] grid-rows-[auto_minmax(0,1fr)]'
+        contentClassName='h-[calc(100vh-2rem)] max-h-[calc(100vh-2rem)] max-w-[calc(100vw-2rem)] grid-rows-[auto_auto_minmax(0,1fr)] gap-2'
         onClose={() => setExpanded(false)}
         open={expanded}
         title='Diagram preview'
       >
-        <div
+        {renderActions(true)}
+        {showSource ? (
+          <div className='min-h-0 overflow-auto'>
+            <HighlightedSource code={code} language='mermaid' />
+          </div>
+        ) : error ? (
+          <pre className='overflow-auto rounded border p-4 text-sm'>{error}</pre>
+        ) : svg ? (
+          <div
           className='flex min-h-0 min-w-0 overflow-auto rounded-lg bg-muted/20 p-6 [&>svg]:m-auto [&>svg]:h-auto [&>svg]:shrink-0 [&>svg]:max-h-none [&>svg]:max-w-none'
           dangerouslySetInnerHTML={{ __html: svg }}
-        />
+          />
+        ) : (
+          <p className='p-4 text-sm text-muted-foreground'>Rendering diagram…</p>
+        )}
       </Modal>
     </>
-  ) : (
-    <p className='text-sm text-muted-foreground'>Rendering diagram…</p>
   );
 };
