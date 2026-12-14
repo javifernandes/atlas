@@ -36,6 +36,28 @@ import {
 } from './atlas-application';
 
 describe('Atlas Ontahi fit pilot', () => {
+  it('keeps declared Goal links in the snapshot served to the Explorer', () => {
+    const files: AtlasMarkdownFile[] = [
+      {
+        path: 'atlas/items/portable.md',
+        content: '---\nid: portable\nkind: goal\ntitle: Portable execution\n---\n',
+      },
+      {
+        path: 'plans/current/01-portable.md',
+        content: '# 01. Portable runner\n\nStatus: current\nAdvances: portable\n',
+      },
+    ];
+    const dataset = buildAtlasOntahiDataset(files.map(normalizeAtlasSourceRecord));
+    const snapshot = JSON.parse(dataset.ProjectionRevision[0]!.snapshotJson);
+
+    expect(snapshot.edges).toContainEqual({
+      id: 'plan:plans/current/01-portable.md->atlas:portable:advances',
+      from: 'plan:plans/current/01-portable.md',
+      to: 'atlas:portable',
+      kind: 'advances',
+    });
+  });
+
   it('hydrates package manifests and package-local items into the persisted domain dataset', async () => {
     const files: AtlasMarkdownFile[] = [
       {

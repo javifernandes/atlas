@@ -10,6 +10,7 @@ supports:
   - spec-workstream-atlas.planning-projection
 relatedPlans:
   - plans/done/147-goal-model-v0.md
+  - plans/backlog/165-goal-model-validation-and-reasoning.md
 exemplars:
   - ontahi.independently-usable
 ---
@@ -74,3 +75,8 @@ it does not claim that the Plan completes the Goal or prove measurable progress.
 
 Plan 147 promotes Goal into the semantic source and adds the first `advances` projection. Goal-
 specific authoring operations, hierarchy behavior, and progress projections remain later slices.
+
+The Ontahí pilot tests whether the existing source form can express an enduring direction
+alongside an achievable outcome. A contribution can be recorded through `Advances:` before its
+effect is known. Evaluating progress requires evidence about the specific claim, with its scope
+and provenance. The pilot will test which additional distinctions need structured representation.

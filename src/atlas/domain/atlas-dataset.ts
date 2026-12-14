@@ -558,14 +558,17 @@ export const buildAtlasOntahiDatasetFromSource = (
   });
   dataset.ProjectionRevision[0]!.snapshotJson = measure('serialize-projection-snapshot', () => JSON.stringify({
     ...snapshot,
-    edges: projectAtlasTopology({
-      items: dataset.AtlasItem,
-      plans: dataset.AtlasPlan,
-      shapingBindings: dataset.AtlasShapingBinding,
-      supportBindings: dataset.AtlasSupportBinding,
-      typeBindings: dataset.AtlasTypeBinding,
-      planRelationBindings: dataset.AtlasPlanRelationBinding,
-    }),
+    edges: [
+      ...projectAtlasTopology({
+        items: dataset.AtlasItem,
+        plans: dataset.AtlasPlan,
+        shapingBindings: dataset.AtlasShapingBinding,
+        supportBindings: dataset.AtlasSupportBinding,
+        typeBindings: dataset.AtlasTypeBinding,
+        planRelationBindings: dataset.AtlasPlanRelationBinding,
+      }),
+      ...snapshot.edges.filter(edge => edge.kind === 'advances'),
+    ],
     evidence,
     releases,
   }));
