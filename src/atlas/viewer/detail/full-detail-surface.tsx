@@ -216,6 +216,37 @@ export const FullDetailSurface = ({
     [relations],
   );
   const contextHierarchy = useMemo(() => getContextHierarchyRelations(hierarchy), [hierarchy]);
+  const goalNavigationTitle = node.kind === 'goal' ? 'Related Plans' : 'Related Goals';
+  const goalNavigationTargets = (node.kind === 'goal' ? incoming : outgoing)
+    .filter(edge => edge.kind === 'advances')
+    .flatMap(edge => {
+      const target = nodesById.get(node.kind === 'goal' ? edge.from : edge.to);
+      return target?.kind === (node.kind === 'goal' ? 'plan' : 'goal') ? [target] : [];
+    });
+  const goalNavigation = goalNavigationTargets.length > 0 ? (
+    <nav aria-label={goalNavigationTitle} className='my-3 grid gap-2'>
+      <h3 className='font-mono text-[10px] uppercase tracking-wide text-muted-foreground'>
+        {goalNavigationTitle}
+      </h3>
+      <ul className='grid gap-1.5'>
+        {goalNavigationTargets.map(target => (
+          <li key={target.id}>
+            <a
+              href={getNodeHref(target.id)}
+              className='block rounded border border-border/70 px-2 py-1.5 hover:border-primary/50 hover:text-foreground'
+              onClick={event => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                onOpenFull(target.id);
+              }}
+            >
+              <PlanTitle node={target} />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  ) : null;
   const breadcrumb = useMemo(
     () => getNodeBreadcrumb(node.id, edges, nodesById),
     [edges, node.id, nodesById],
@@ -244,7 +275,8 @@ export const FullDetailSurface = ({
     () => getMarkdownSectionGroups(markdownSections, node),
     [markdownSections, node],
   );
-  const hasOverviewSidebar = markdownSectionGroups.length > 0 || planPullRequests.length > 0;
+  const hasOverviewSidebar =
+    markdownSectionGroups.length > 0 || planPullRequests.length > 0 || goalNavigationTargets.length > 0;
   const pastEntries = evolutionEntries.filter(entry => entry.stage === 'past');
   const currentEntries = evolutionEntries.filter(entry => entry.stage === 'now');
   const nextEntries = evolutionEntries.filter(entry => entry.node.statusGroup === 'next');
@@ -536,6 +568,7 @@ export const FullDetailSurface = ({
                   overviewRendersMarkdown && hasOverviewSidebar && 'xl:pr-2',
                 )}
               >
+                {goalNavigation ? <div className='xl:hidden'>{goalNavigation}</div> : null}
                 <ItemKindOverview context={markdownContext} />
                 {node.semanticId === 'spec-workstream-atlas.atlas-experiences.micelio-presentation' ? (
                   <div className='relative'>
@@ -565,6 +598,7 @@ export const FullDetailSurface = ({
               </article>
               {contentStatus === 'loaded' && overviewRendersMarkdown ? (
                 <MarkdownSectionIndex groups={markdownSectionGroups}>
+                  {goalNavigation ? <div className='hidden xl:block'>{goalNavigation}</div> : null}
                   {planPullRequests.length > 0 && (
                     <PlanPullRequestTimeline key={node.id} evidence={planPullRequests} />
                   )}

@@ -56,3 +56,29 @@ When a PR implements it, put the plan reference in the PR body, for example
 look for it under **Merged PRs** in the plan's **Overview**.
 Use [evidence binding guidelines](https://github.com/javifernandes/atlas/blob/main/docs/atlas-evidence-binding-guidelines.md)
 for item changes and cross-repository references.
+
+### Discover and review Goals with an agent
+
+Start from whatever the project already has: a decision, Item, Plan, experiment,
+implementation, observed result or declared Goal. Use this workflow when a person asks an
+agent to investigate a project's direction or review how work contributes to it.
+
+1. **Inspect the sources.** Read what the project already declares and trace nearby Plans,
+   Items and evidence. Include the original wording and chronology when they help explain
+   why the work started.
+2. **Surface a candidate.** State the possible Goal, its scope, which sources suggest it and
+   one alternative explanation or limitation. Label a retrospective reading as a
+   hypothesis. An unlinked Plan can still contain valuable work and evidence.
+3. **Ask for review.** Present the candidate and suggested links to the project owner or
+   designated reviewer. Let them confirm, revise, defer or reject the interpretation before
+   recording it as project intent. Preserve the correction or confirmation in the owning
+   source. Explicit authorization to record the Goal can satisfy this step.
+4. **Record and verify.** Use `kind: goal` for the confirmed Goal and `Advances:` for Plans
+   that explicitly advance it. Date or explain retrospective declarations where chronology
+   matters. Link the relevant Items and evidence with the mechanisms already available.
+   Verify the imported path and state what the evidence demonstrates, including its limits.
+
+An agent can propose a narrower Goal when a durable direction needs a concrete outcome.
+Write the proposed relationship in prose while the project clarifies how it contributes
+to the broader Goal. A project can continue modeling, planning or implementing while
+these questions are still open.
