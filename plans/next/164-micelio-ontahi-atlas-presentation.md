@@ -399,6 +399,24 @@ Para la charla queda el código verificado.
 
 ## Closure / Evolution
 
+### Goals and presenter-view checkpoint
+
+The Ontahí block introduces the Goals, then shows how entities, relations, operations,
+runtime and persistence form an executable system. The topology diagram puts the shared
+contract above three placements for UI, runtime and data: client-only, client-server
+and hybrid.
+
+Todo first shows the domain declarations and durable behavior. The TodoList declaration
+and its Inbox selection are immediately followed by the Node and React readings of that
+selection. The composition slides revisit topology through the two React read paths.
+The second Todo segment covers interpretation and Model Operations. The live Variants
+segment uses the DevTools selector and keeps the detailed comparison in backup. Respond
+to Invitation remains the primary Atlas demo.
+
+The opening roadmap is the first slide Item under Micelio. Its Reveal Markdown holds the
+projected content and author note. The local author view shows the preview and note
+and can open the projected slide independently. One slide is registered for this pilot.
+
 Este plan queda listo para ejecución. El primer checkpoint debe cerrar la matriz de evidencia y el
 presupuesto narrativo antes de producir slides de alta fidelidad. Cualquier capacidad reusable
 descubierta durante la preparación se extraerá al repositorio que la posea y se vinculará desde

@@ -392,6 +392,22 @@
         .todo-demo-link:is(:hover, :focus-visible) .todo-demo-play { transform: none; }
       }
       .reveal table { width: 100%; border-collapse: collapse; margin: 25px 0; font-size: 27px; }
+      .reveal #goals-ontahi table { font-size: 26px; line-height: 1.25; }
+      .reveal #goals-ontahi :is(th, td) { padding-block: .38em; }
+      .reveal #goals-ontahi td:first-child { width: 34%; }
+      #topologias-ontahi .topology-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin: 18px 0; }
+      .reveal #topologias-ontahi h3 { color: #e7edf2; font-size: 25px; margin: 0 0 10px; }
+      #topologias-ontahi .topology-node { position: relative; display: grid; padding: 6px 10px; border: 1px solid #82a9b8; border-radius: 6px; background: #19262e; font-size: 20px; line-height: 1.18; }
+      #topologias-ontahi .topology-node small { color: #c2d2dc; font-size: 18px; }
+      #topologias-ontahi .topology-node.remote { border-color: #b5a1d1; background: #252638; }
+      #topologias-ontahi .topology-flow { display: grid; padding-top: 22px; position: relative; }
+      #topologias-ontahi .topology-lane { display: grid; gap: 22px; min-width: 0; }
+      #topologias-ontahi .topology-lane .topology-node::before { content: '↓'; position: absolute; left: 50%; top: -22px; transform: translateX(-50%); color: #a9bdc9; line-height: 21px; }
+      #topologias-ontahi .topology-fork { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 29px; }
+      #topologias-ontahi .topology-fork::before { content: ''; position: absolute; width: 50%; height: 8px; left: 25%; top: 0; border-bottom: 1px solid #a9bdc9; }
+      #topologias-ontahi .topology-fork::after { content: ''; position: absolute; left: 50%; top: 0; height: 8px; border-left: 1px solid #a9bdc9; }
+      .reveal #topologias-ontahi .topology-takeaway { margin: 0; font-size: 24px; }
+      .reveal #modelos-y-goals .diagram-row { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 22px; }
       .reveal #variantes-contexto-todo table { font-size: 22px; line-height: 1.35; }
       .reveal #variantes-contexto-todo :is(th, td) { vertical-align: top; }
       .reveal #variantes-contexto-todo th:nth-child(1) { width: 15%; }
@@ -420,6 +436,7 @@
       .diagram-box small { display: block; color: var(--secondary); font-size: 21px; }
       .diagram-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
       .diagram-row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .micelio-graph-placements { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 18px; }
       .diagram-box.atlas { --accent: var(--composition); }
       .diagram-box.research { --accent: var(--resources); }
       .roadmap {
@@ -717,6 +734,10 @@
       .entity-zoom-contract dl { display: grid; gap: 9px; margin: 0 0 28px; font-size: 23px; }
       .entity-zoom-contract dt { color: var(--model); font-weight: 700; }
       .entity-zoom-contract dd { margin: 0 0 12px; color: var(--secondary); }
+      .reveal #definir-todo .entity-zoom-contract h3 { margin-bottom: 10px; }
+      #definir-todo .entity-zoom-contract dl { gap: 5px; margin-bottom: 14px; }
+      #definir-todo .entity-zoom-contract dd { margin-bottom: 6px; }
+      .reveal .entity-zoom-contract .entity-zoom-use { margin: 0 0 12px; padding: 10px 12px; font-size: 18px; line-height: 1.3; }
       .relation-zoom-graph {
         display: flex;
         justify-content: center;
@@ -836,6 +857,7 @@
         cursor: pointer;
       }
       .atlas-return[hidden] { display: none; }
+      .slide-preview .deck-header { display: none; }
     </style>
   </head>
   <body>
@@ -860,6 +882,9 @@
             <img src="ontahi-symbol.svg" alt="">
           </div>
         </section>
+        <section data-markdown="goals-ontahi.md" data-separator-notes="^Note:"></section>
+        <section data-markdown="ontahi.md" data-separator-notes="^Note:"></section>
+        <section data-markdown="topologias-ontahi.md" data-separator-notes="^Note:"></section>
         <section id="motivacion" data-location="I · Ontahí / Entender">
           <h2>Cómo describimos un sistema</h2>
           <div class="domain-demo">
@@ -894,8 +919,8 @@
           </div>
           <aside class="notes">Avanzar una vez por diagnóstico. Cada bolita representa una parte de la regla. Si aceptamos tareas sin lista, la vista de una lista concreta puede seguir mostrando las tareas de esa lista. La variante es un cambio hipotético de producto. En el cuarto avance, volver al modelo de Todo: la UI se apoya en las entidades, la invocación HTTP llega a la operación y la relación informa la forma de los datos y su restricción en la base. El mapeo es conceptual. La hipótesis es que preservar esta definición reduce el trabajo de reconstruir significado desde el código. El ahorro de contexto y tokens queda por medir.</aside>
         </section>
-        <section data-markdown="ontahi.md" data-separator-notes="^Note:"></section>
         <section data-markdown="build-todo.md" data-separator-notes="^Note:"></section>
+        <section data-markdown="modelos-y-goals.md" data-separator-notes="^Note:"></section>
         <section data-markdown="interprete-todo.md?v=aplicacion-parcial" data-separator-notes="^Note:"></section>
         <section data-markdown="modelo-todo.md?v=borrador-estructurado" data-separator-notes="^Note:"></section>
         <section data-markdown="lista-desde-chat.md?v=invocacion-estructurada" data-separator-notes="^Note:"></section>
@@ -913,6 +938,7 @@
           </div>
         </section>
         <section data-markdown="investigacion.md" data-separator-notes="^Note:"></section>
+        <section data-markdown="variantes-respaldo.md" data-separator-notes="^Note:"></section>
       </div>
     </main>
     <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.2.1/dist/reveal.js"></script>
@@ -922,8 +948,11 @@
     <script>
       const returnButton = document.querySelector('.atlas-return');
       const embedded = window.parent !== window;
+      const deckParams = new URLSearchParams(window.location.search);
+      const preview = deckParams.get('preview') === '1';
+      document.documentElement.classList.toggle('slide-preview', preview);
       const syncReturnButton = () => {
-        returnButton.hidden = embedded && !document.fullscreenElement;
+        returnButton.hidden = preview || (embedded && !document.fullscreenElement);
       };
       returnButton.addEventListener('click', async () => {
         if (document.fullscreenElement) await document.exitFullscreen();
@@ -938,9 +967,21 @@
         deckLocation.textContent = currentSlide.dataset.location ?? 'Apertura';
       }
       Reveal.on('ready', updateDeckLocation);
+      Reveal.on('ready', () => {
+        const slideId = deckParams.get('slide');
+        const slide = Reveal.getSlides().find(candidate => candidate.id === slideId);
+        if (!slide) return;
+        const { h, v } = Reveal.getIndices(slide);
+        Reveal.slide(h, v);
+      });
       Reveal.on('slidechanged', updateDeckLocation);
       Reveal.initialize({
         hash: true,
+        controls: !preview,
+        progress: !preview,
+        keyboard: !preview,
+        touch: !preview,
+        overview: !preview,
         center: false,
         width: 1120,
         height: 630,

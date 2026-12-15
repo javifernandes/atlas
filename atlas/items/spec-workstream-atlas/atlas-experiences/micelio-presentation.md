@@ -15,6 +15,8 @@ relatedPlans:
 **Propósito:** mostrar cómo una regla del dominio se convierte en comportamiento ejecutable y
 cómo Atlas conserva el conocimiento que usamos para explicarlo.
 
+[Abrir vista de autor](/micelio/autor.html)
+
 ## Estructura de la charla
 
 La portada presenta Micelio. El mapa siguiente conecta tres escalas del mismo problema:

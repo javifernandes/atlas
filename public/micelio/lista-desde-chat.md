@@ -34,28 +34,6 @@ Volver a la pestaña de Todo y comprobar que Asistente de Todo esté activo. Ped
 
 ---
 
-<!-- .slide: id="variantes-contexto-todo" data-location="I · Ontahí / Construir" -->
-
-## ¿Qué puedo hacer ahora?
-
-El chat recomienda **una tarea que ya existe**. Repetimos la pregunta con la misma lista y hora de referencia.
-
-| Corrida | Contexto agregado | Qué esperábamos | Qué respondió DeepSeek en el ensayo |
-| --- | --- | --- | --- |
-| Base | Títulos y estado | Cualquier tarea pendiente era candidata. | **Confirmar el proyector.** Asumió que podía hacerse ahora sin conocer su horario. |
-| Dependencias | Ensayar requiere confirmar el proyector. | Proyector o portada. Ensayar queda bloqueado. | **Confirmar el proyector.** Dijo que era la única tarea sin dependencias. **Error:** la portada tampoco tiene dependencias. |
-| Disponibilidad | Proyector más adelante. Portada disponible ahora. | Solo la portada se puede hacer ahora. | **Pulir la portada.** Su ventana incluye la hora de referencia. |
-
-Note:
-Las tres tareas siguen pendientes. Confirmar el proyector abre la dependencia del ensayo,
-pero la ventana del proyector todavía no empezó. Por ventana entendemos cuándo se puede
-hacer una tarea. Mantenemos fijos el modelo, las instrucciones y la hora de referencia.
-Antes de cada consulta, anticipar qué dato se agrega y qué recomendación esperamos.
-Comparar también el motivo: el modelo puede inferir una dependencia por los títulos
-o afirmar algo que los datos no sostienen.
-
----
-
 <!-- .slide: id="variantes-contexto-devtools" data-location="I · Ontahí / Construir" -->
 
 ## Cambiar el contexto, volver a preguntar
@@ -72,8 +50,8 @@ Note:
 En DevTools → Settings → Application, seleccionar la lista creada por el chat en «Lista para las recomendaciones».
 En DevTools → Settings → Variants, dejar Runtime default (base). Cerrar DevTools y pedirle al chat que recomiende una tarea. Por ejemplo, «¿Con cuál de las pendientes arranco?».
 Recorrer la respuesta con el cursor y darle tiempo a la audiencia para leerla.
-Antes de la segunda pregunta, explicar que ensayar depende de confirmar el proyector.
-Antes de la tercera, explicar que la ventana del proyector todavía no abrió y que
-la portada ya está disponible. Cambiar el contexto en Settings → Variants y cerrar DevTools
-antes de volver al chat. En Activity, abrir la corrida y leer Context variant en Response. La etiqueta
-muestra qué variante ejecutó el runtime y si salió del default o de un override. Comparar la recomendación y el motivo con el criterio de viabilidad.
+Cambiar una vez el combo en Settings → Variants, al contexto con disponibilidad y dependencias.
+Repetir la misma pregunta sobre la misma lista. En Activity, abrir la corrida y leer Context
+variant en Response. Comparar si la tarea sugerida se puede hacer ahora y si el motivo se
+sostiene en los datos. La comparación sigue siendo informativa si la respuesta no cambia.
+Si interesa el detalle del ensayo, abrir la matriz en #/variantes-contexto-todo.
