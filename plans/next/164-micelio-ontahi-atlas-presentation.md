@@ -401,10 +401,17 @@ Para la charla queda el código verificado.
 
 ### Goals and presenter-view checkpoint
 
-The Ontahí block opens with the candidate Goals and the topology comparison, followed
-by the two Todo segments: domain declarations and durable behavior, then interpretation
-and Model Operations. The live Variants segment uses the DevTools selector and keeps
-the detailed comparison in backup. Respond to Invitation remains the primary Atlas demo.
+The Ontahí block introduces the Goals, then shows how entities, relations, operations,
+runtime and persistence form an executable system. The topology diagram puts the shared
+contract above three placements for UI, runtime and data: client-only, client-server
+and hybrid.
+
+Todo first shows the domain declarations and durable behavior. The TodoList declaration
+and its Inbox selection are immediately followed by the Node and React readings of that
+selection. The composition slides revisit topology through the two React read paths.
+The second Todo segment covers interpretation and Model Operations. The live Variants
+segment uses the DevTools selector and keeps the detailed comparison in backup. Respond
+to Invitation remains the primary Atlas demo.
 
 The opening roadmap is the first slide Item under Micelio. Its Reveal Markdown holds the
 projected content and author note. The local author view shows the preview and note
