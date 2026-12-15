@@ -399,6 +399,17 @@ Para la charla queda el código verificado.
 
 ## Closure / Evolution
 
+### Goals and presenter-view checkpoint
+
+The Ontahí block opens with the candidate Goals and the topology comparison, followed
+by the two Todo segments: domain declarations and durable behavior, then interpretation
+and Model Operations. The live Variants segment uses the DevTools selector and keeps
+the detailed comparison in backup. Respond to Invitation remains the primary Atlas demo.
+
+The opening roadmap is the first slide Item under Micelio. Its Reveal Markdown holds the
+projected content and author note. The local author view shows the preview and note
+and can open the projected slide independently. One slide is registered for this pilot.
+
 Este plan queda listo para ejecución. El primer checkpoint debe cerrar la matriz de evidencia y el
 presupuesto narrativo antes de producir slides de alta fidelidad. Cualquier capacidad reusable
 descubierta durante la preparación se extraerá al repositorio que la posea y se vinculará desde

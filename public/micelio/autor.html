@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Micelio · Vista de autor</title>
+    <style>
+      :root { color-scheme: dark; background: #11171e; color: #e7edf2; font: 18px/1.55 system-ui, sans-serif; }
+      * { box-sizing: border-box; }
+      body { margin: 0; }
+      main { max-width: 75rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+      header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; align-items: baseline; }
+      h1, h2, p { margin: 0; }
+      h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); }
+      a { color: #aad0dc; text-underline-offset: .2em; }
+      .timeline { display: flex; gap: 1rem; overflow-x: auto; padding: .35rem; margin: 1.4rem -.35rem 1.8rem; }
+      .slide { position: relative; flex: 0 0 min(19rem, 100%); border: 2px solid #506670; border-radius: .45rem; overflow: hidden; }
+      .slide:has([aria-current="true"]) { border-color: #aad0dc; }
+      iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; pointer-events: none; }
+      button { width: 100%; background: #1b2931; color: inherit; border: 0; padding: .6rem .8rem; text-align: left; font: inherit; cursor: pointer; }
+      button::after { position: absolute; inset: 0; content: ""; }
+      .slide:focus-within { outline: 2px solid #aad0dc; outline-offset: 3px; }
+      article { border-top: 1px solid #506670; padding-top: 1.2rem; }
+      .label { color: #aad0dc; font-size: .9rem; }
+      #notes { max-width: 72ch; white-space: pre-wrap; margin-top: .8rem; font-size: clamp(1rem, 2vw, 1.3rem); }
+      #notes-status { color: #a9bdc9; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div><p class="label">Micelio</p><h1>Vista de autor</h1></div>
+        <a id="projection" href="./index.html?slide=recorrido" target="_blank" rel="noopener">Abrir slide para proyectar</a>
+      </header>
+      <nav class="timeline" aria-label="Slides"></nav>
+      <article aria-live="polite">
+        <p class="label">Notas del autor</p>
+        <h2 id="slide-title"></h2>
+        <p id="notes-status" role="status"></p>
+        <p id="notes"></p>
+      </article>
+    </main>
+    <script type="module">
+      const slides = [{ id: 'recorrido', title: 'De un sistema a su evolución', source: 'recorrido.md' }];
+      const timeline = document.querySelector('.timeline');
+      const projection = document.querySelector('#projection');
+      const title = document.querySelector('#slide-title');
+      const notes = document.querySelector('#notes');
+      const status = document.querySelector('#notes-status');
+      let selected = -1;
+
+      const buttons = slides.map((slide, index) => {
+        const tile = document.createElement('div');
+        tile.className = 'slide';
+        const preview = document.createElement('iframe');
+        preview.src = `./index.html?preview=1&slide=${encodeURIComponent(slide.id)}`;
+        preview.title = `Vista previa de ${slide.title}`;
+        preview.tabIndex = -1;
+        preview.setAttribute('aria-hidden', 'true');
+        const button = document.createElement('button');
+        button.textContent = slide.title;
+        button.addEventListener('click', () => select(index));
+        tile.append(preview, button);
+        timeline.append(tile);
+        return button;
+      });
+
+      async function select(index, focus = false) {
+        if (focus) buttons[index].focus();
+        if (selected === index) return;
+        selected = index;
+        const slide = slides[index];
+        buttons.forEach((button, i) => {
+          button.setAttribute('aria-current', String(i === index));
+          button.tabIndex = i === index ? 0 : -1;
+        });
+        history.replaceState(null, '', `#${slide.id}`);
+        projection.href = `./index.html?slide=${encodeURIComponent(slide.id)}`;
+        title.textContent = slide.title;
+        notes.textContent = '';
+        status.textContent = 'Cargando nota…';
+        try {
+          const response = await fetch(slide.source);
+          if (!response.ok) throw new Error('Slide source unavailable');
+          const source = await response.text();
+          if (selected !== index) return;
+          const note = source.split(/^Note:\s*$/m)[1]?.trim();
+          notes.textContent = note ?? '';
+          status.textContent = note ? '' : 'Esta slide todavía no tiene notas.';
+        } catch {
+          if (selected === index) status.textContent = 'No se pudo cargar la nota de esta slide.';
+        }
+      }
+
+      timeline.addEventListener('keydown', event => {
+        const targets = {
+          ArrowLeft: Math.max(0, selected - 1),
+          ArrowRight: Math.min(slides.length - 1, selected + 1),
+          Home: 0,
+          End: slides.length - 1,
+        };
+        if (!Object.hasOwn(targets, event.key)) return;
+        event.preventDefault();
+        select(targets[event.key], true);
+      });
+
+      select(Math.max(0, slides.findIndex(slide => slide.id === location.hash.slice(1))));
+    </script>
+  </body>
+</html>
