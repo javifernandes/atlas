@@ -1,0 +1,222 @@
+# 166. Provider-Neutral Agent Runtime POC
+
+Status: current
+
+Definition level: shaping
+
+Depends on: `ontahi://plans/182-provider-neutral-agent-runs-and-monitoring`
+
+## Summary
+
+Prove that Atlas can start and observe one bounded remote agent turn while keeping the Atlas product
+independent from OpenAI Agents API. Exercise a small `AgentRuntime` boundary and the first
+OpenAI-hosted adapter, then use that consumer evidence to shape Ontahí's provider-neutral Agent Run
+and monitoring capability. Atlas owns how agent work relates to Plans, Sessions, approvals,
+artifacts, boards, Pull Requests, checks, and evidence.
+
+The first slice is an executable integration seam, not yet the `Implement with an agent` product
+experience. It should make one harmless hosted run, report its terminal outcome and usage, and
+expose provider identities only as adapter evidence.
+
+## Context
+
+Plan 141 proved a bounded read-only Plan assistant and explicitly excluded shell execution,
+resumable autonomous loops, and durable conversation memory. Plans 124–126 established Atlas
+Sessions as user-owned operational memory and deterministic Pull Request routing, while Plan 158
+separated provider configuration and secret material from semantic Operations.
+
+OpenAI Agents API now provides an application-facing managed harness with durable sessions,
+asynchronous turns, streamed events, approvals, and OpenAI-hosted environments. It is a useful
+first runtime because Atlas can explore the product workflow without operating sandbox
+infrastructure. It must remain an adapter: Atlas should be able to add another hosted or
+self-managed agent stack without renaming its durable concepts or changing the Plan experience.
+
+Ontahí Plan 182 now owns the reusable Agent Run and monitoring investigation. The POC code remains
+in Atlas until post-terminal usage, continuation or action-required, recovery, and a second runtime
+comparison reveal a contract worth extracting. Atlas does not copy the framework plan or make its
+application-specific Agent Run item authoritative for Ontahí.
+
+The immediate risk is premature modeling. A provider session is not automatically an Atlas
+Session, every streamed token is not durable Atlas activity, and a completed turn does not prove
+that its tool calls succeeded. The POC should preserve those distinctions and collect evidence
+before adding persistence or UI.
+
+## Research / Evidence
+
+1. OpenAI Agents API creates durable agent sessions and asynchronous turns, and supports event
+   streams plus webhooks for lifecycle observation.
+2. OpenAI-hosted environments remove the first-slice burden of provisioning and reconnecting a
+   self-hosted executor.
+3. Root-turn completion, failure, and cancellation are stronger terminal signals than an idle
+   session or a closed stream.
+4. Atlas already has Execution Streams, model connections, typed Operations, and provider-neutral
+   resource evidence; the POC should relate to these rather than duplicate them.
+5. The current Pro subscription provides a monthly API credit grant, allowing a bounded hosted
+   experiment without establishing Atlas billing semantics yet.
+
+## Scope
+
+1. Exercise provider-neutral request, run reference, lifecycle event, terminal outcome, and usage
+   shapes as consumer evidence for Ontahí Plan 182.
+2. Define an `AgentRuntime` interface for starting one bounded run.
+3. Implement an OpenAI Agents API adapter using an OpenAI-hosted environment.
+4. Normalize only lifecycle facts required by Atlas; retain provider IDs as opaque evidence.
+5. Add deterministic adapter tests and an opt-in smoke path for one real API run.
+6. Record discoveries that affect Atlas's later Plan/Session/Interaction experience and feed
+   reusable runtime discoveries back to Ontahí Plan 182.
+
+## Non-Goals
+
+1. No `Implement with an agent` button or production UI.
+2. No PostgreSQL persistence, webhook ingress, recovery daemon, or background scheduler.
+3. No repository checkout, GitHub credentials, branch creation, Pull Request creation, or CI
+   monitoring.
+4. No arbitrary Atlas tools, MCP servers, computer use, approvals, steering, subagents, or
+   follow-up turns.
+5. No reuse claim for ChatGPT Dots or Codex Cloud environments configured through their product UI.
+6. No final decision that Agent Run is an Ontahí Entity, Operation, Task, Interaction, or Resource.
+7. No Workspace BYOK integration or user-visible billing controls in this slice.
+
+## Proposed Form
+
+```text
+Atlas Plan / future Interaction
+          |
+          v
+   AgentWorkRequest
+          |
+          v
+     AgentRuntime ---------------- provider-neutral boundary
+          |
+          +-- OpenAIAgentsRuntime (first adapter)
+          +-- another hosted runtime (future)
+          +-- self-managed runtime (future)
+          |
+          v
+ AgentRunRef + normalized lifecycle events + terminal outcome
+```
+
+Initial TypeScript boundary:
+
+```ts
+type AgentRuntime = {
+  start(request: AgentWorkRequest): Promise<AgentRun>;
+};
+
+type AgentWorkRequest = {
+  instructions: string;
+  task: string;
+  metadata?: Readonly<Record<string, string>>;
+};
+
+type AgentRun = {
+  ref: AgentRunRef;
+  events: readonly AgentRunEvent[];
+  outcome: AgentRunOutcome;
+};
+```
+
+The returned event list is acceptable for one bounded POC turn. A later runtime may expose a live
+subscription separately; this plan should not force replayable streaming into the first contract.
+
+## Execution Slices
+
+### Slice 1 — runtime boundary and deterministic adapter
+
+- [x] Define the minimal provider-neutral runtime contract.
+- [x] Add an OpenAI adapter behind injected client/transport behavior.
+- [x] Normalize created, running, output, action-required, completed, failed, and cancelled facts.
+- [x] Prove that idle or stream closure alone never produces a successful outcome.
+- [x] Keep provider session, turn, item, and event IDs opaque.
+
+### Slice 2 — opt-in hosted smoke proof
+
+- [x] Add an explicit local command that requires `OPENAI_API_KEY` and never runs in default tests.
+- [x] Start one harmless OpenAI-hosted turn with bounded instructions.
+- [x] Report session/turn identity, terminal status, output, and available usage without printing
+      credentials or complete internal traces.
+- [x] Record actual outcome observations in this plan without committing secrets; cost and latency
+      remain follow-up evidence because the first stream supplied no terminal usage values or local
+      timing measurement.
+
+### Slice 3 — shape the Atlas product vertical
+
+- [ ] Decide the smallest durable run record needed for recovery and board projection.
+- [ ] Decide how a run is launched from an Atlas Session without equating the two identities.
+- [ ] Shape the first `Implement with an agent` Interaction and its approval boundary.
+- [x] Create and reference Ontahí Plan 182 for the provider-neutral Agent Run and monitoring need.
+- [ ] Move or reimplement the runtime seam in Ontahí only after its cross-runtime contract is
+      evidenced; keep Atlas-specific launch, board, Pull Request and acceptance behavior here.
+
+## Verification
+
+1. Runtime contract and tests contain no OpenAI-specific vocabulary outside the adapter.
+2. Adapter tests cover successful, failed, cancelled, action-required, and prematurely closed
+   lifecycles.
+3. A completed root turn is required for success; session idle is not sufficient.
+4. The real smoke path is opt-in and does not expose the API key.
+5. Default `pnpm verify` remains deterministic and makes no paid external call.
+6. The plan checkpoint and the smallest durable Agent Run item reflect discoveries before a PR.
+
+## Decisions
+
+1. Atlas owns the product workflow; OpenAI supplies the first execution adapter.
+2. Begin with managed hosted execution to avoid premature environment-operation overhead.
+3. Ontahí owns the generic runtime and monitoring model; Atlas keeps the POC as adoption evidence
+   until the extraction boundary is demonstrated.
+4. Keep Agent Run distinct from Atlas Session: one Session may launch several runs, and a provider
+   session is only one runtime's continuation identity.
+5. Do not store the full event firehose merely because the provider exposes it.
+6. Agents API usage is API-platform usage and is governed independently from signed-in Codex use.
+
+## Open Questions
+
+1. Is `AgentRun` durable operational state, semantic evidence, or both through separate projections?
+2. Should follow-up steering continue one run, create a new turn in the same run, or create a child
+   run connected to the original?
+3. Which actions require an Atlas Interaction approval versus provider-native approval handling?
+4. How should Atlas reconcile provider events after stream interruption without copying the full
+   provider trace?
+5. Should one Workspace Agent Connection reuse Workspace Model Connection secret infrastructure or
+   remain a distinct purpose and capability?
+6. What minimum evidence proves that a coding run actually satisfied its acceptance criteria?
+
+## Closure / Evolution
+
+Not closed. The first checkpoint is the provider-neutral contract plus deterministic OpenAI adapter
+tests. A real hosted smoke run may then shape the durable record and product Interaction.
+
+### 2026-12-18 — provider-neutral boundary checkpoint
+
+Atlas now has a small `AgentRuntime` contract and an `OpenAIAgentsRuntime` adapter using the official
+SDK's managed session stream. The normalized result requires a terminal root-turn event, ignores
+subagent completion for root outcome, preserves action-required separately, and does not mistake
+session idle or stream closure for success. Provider session, turn, item, and event IDs remain
+opaque references.
+
+An opt-in `pnpm agent:smoke` command requires explicit model and API-key configuration, applies a
+default 25-cent session spend limit, and performs one harmless hosted filesystem proof. Default
+tests never call the paid API.
+
+### 2026-12-18 — first OpenAI-hosted run
+
+The opt-in smoke command completed successfully against Agents API using an existing API key. The
+managed environment started, created `proof.txt`, read it back, and reported the exact expected
+content, `atlas-agent-runtime-poc`. The normalized lifecycle observed session creation, running
+transitions, three completed output parts, and one terminal root-turn completion with stable opaque
+session and turn references.
+
+The terminal stream event did not include usage in this run, so the POC correctly omitted usage
+rather than inventing zeroes. A next observability slice should retrieve the completed Turn after
+the stream terminates and record best-effort usage plus client-observed latency. Billing attribution
+must also be checked in the linked API organization's Usage view because successful authentication
+alone does not prove which organization or project supplied the credit.
+
+### 2026-12-18 — framework/application ownership split
+
+Ontahí Plan 182 now owns provider-neutral Agent Runs and monitoring, including correlation to Task
+Runs, normalized lifecycle, attention, recovery, resource evidence, telemetry, and runtime adapter
+capabilities. Atlas retains this plan as the consumer intervention: launch from a Plan or Session,
+supervise work on an Atlas board, request decisions, connect Pull Requests and checks, and evaluate
+application acceptance evidence. The Atlas POC remains intentionally local until the generic seam
+survives richer OpenAI cases and one second runtime.
