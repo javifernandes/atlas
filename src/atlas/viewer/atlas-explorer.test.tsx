@@ -1883,7 +1883,7 @@ Item A behavior details.`,
     expect(within(detailDialog).getByText('Federated plan details.')).toBeInTheDocument();
   });
 
-  it('moves through search results with arrow keys and opens the active result with Enter', async () => {
+  it('moves through search results with arrow keys and selects the active Map result', async () => {
     globalThis.history.replaceState({}, '', '/internal/plans');
     const user = userEvent.setup();
 
@@ -1910,11 +1910,16 @@ Item A behavior details.`,
     await user.keyboard('{ArrowUp}');
     expect(results[0]).toHaveAttribute('aria-selected', 'true');
 
-    await user.keyboard('{ArrowDown}{Enter}');
+    const selectedResultId = results[0]?.getAttribute('data-node-id');
+    const selectedResult = snapshot.nodes.find(node => node.id === selectedResultId);
+
+    await user.keyboard('{Enter}');
     expect(screen.queryByRole('dialog', { name: 'Search Atlas' })).not.toBeInTheDocument();
-    expect(new URLSearchParams(globalThis.location.search).get('full')).toBe(
-      results[1]?.getAttribute('data-node-id'),
-    );
+    expect(new URLSearchParams(globalThis.location.search).get('full')).toBeNull();
+    expect(new URLSearchParams(globalThis.location.search).get('node')).toBe(selectedResultId);
+    expect(
+      screen.getByRole('complementary', { name: `${selectedResult?.shortTitle} inspector` }),
+    ).toBeInTheDocument();
   });
 
   it('ranks an exact item title ahead of incidental source-path matches', async () => {
