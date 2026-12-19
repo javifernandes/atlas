@@ -18,7 +18,7 @@ if [[ "${VERCEL_ENV:-}" == "production" ]]; then
   pnpm db:verify
 fi
 
-pnpm build
+pnpm build:hosted
 
 if [[ "${VERCEL_ENV:-}" == "production" ]]; then
   pnpm db:reconcile

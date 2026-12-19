@@ -96,6 +96,13 @@ the registered Item, Interaction, activity, state, and description, but renders 
 nor a Storybook link. A bound Storybook realization must never become a runtime dependency of the
 Interaction it demonstrates.
 
+The first hosted experiment publishes the static Storybook output with the Atlas deployment at
+`/storybook` and supplies that same-origin path as the production base URL during the application
+build. The generated files are ignored deployment output rather than repository-owned source. This
+co-deployment remains intentionally reversible: keep it while Atlas Storybook is small enough not
+to threaten the hosting provider's build-time limit, and split or remove it if measured deployment
+time becomes material.
+
 ## Evidence en el grafo
 
 Al seleccionar un nodo del Activity Graph, su inspector abre la primera story vinculada a ese
