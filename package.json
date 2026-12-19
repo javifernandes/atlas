@@ -36,7 +36,8 @@
     "check:pr-context": "node scripts/check-atlas-pr-context.mjs",
     "verify": "pnpm check:text-format && pnpm test && pnpm typecheck && pnpm build",
     "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "build-storybook": "storybook build",
+    "build:hosted": "node scripts/build-with-hosted-storybook.mjs"
   },
   "dependencies": {
     "@neon/config": "^1.2.0",

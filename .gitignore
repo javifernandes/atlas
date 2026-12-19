@@ -10,3 +10,4 @@ atlas.sources.local.yaml
 
 *storybook.log
 storybook-static
+public/storybook/

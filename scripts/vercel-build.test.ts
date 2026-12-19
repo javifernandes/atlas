@@ -46,23 +46,29 @@ const runBuildScript = async (input: { failCommand?: string; vercelEnvironment?:
 describe('Vercel build', () => {
   it('reconciles the projection after a successful production build', async () => {
     await expect(runBuildScript({ vercelEnvironment: 'production' })).resolves.toEqual({
-      commands: ['db:migrate', 'db:backfill:workspaces', 'db:verify', 'build', 'db:reconcile'],
+      commands: [
+        'db:migrate',
+        'db:backfill:workspaces',
+        'db:verify',
+        'build:hosted',
+        'db:reconcile',
+      ],
       status: 0,
     });
   });
 
   it('does not access persistent production operations outside production', async () => {
     await expect(runBuildScript({ vercelEnvironment: 'preview' })).resolves.toEqual({
-      commands: ['build'],
+      commands: ['build:hosted'],
       status: 0,
     });
   });
 
   it('does not reconcile when the application build fails', async () => {
     await expect(
-      runBuildScript({ failCommand: 'build', vercelEnvironment: 'production' }),
+      runBuildScript({ failCommand: 'build:hosted', vercelEnvironment: 'production' }),
     ).resolves.toEqual({
-      commands: ['db:migrate', 'db:backfill:workspaces', 'db:verify', 'build'],
+      commands: ['db:migrate', 'db:backfill:workspaces', 'db:verify', 'build:hosted'],
       status: 1,
     });
   });

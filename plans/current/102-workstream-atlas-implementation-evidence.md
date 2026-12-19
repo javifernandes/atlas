@@ -300,6 +300,15 @@ Changeset and release history:
 2. Add coverage, Storybook, preview, and deployment evidence behind the same provenance model.
 3. Provide review/confirmation operations before inferred bindings become curated knowledge.
 
+Checkpoint 2026-12-19: Atlas is trialing its small static Storybook as a same-deployment surface at
+`/storybook`. The production application receives that relative base URL during its build, so
+Interaction evidence works on production and branch previews without another hosting project or
+copied absolute URLs. The generated Storybook directory is ignored deployment output and is
+replaced before every build to prevent recursive publication. Retain this experiment only while
+measured build time remains comfortably below the hosting provider's limit; Bookops' earlier
+timeout experience makes build duration an explicit rollback signal rather than an assumption that
+co-deployment will scale indefinitely.
+
 ## Verification
 
 - [ ] At least two durable Components and their important Surfaces are declared in Markdown.
@@ -315,6 +324,8 @@ Changeset and release history:
 - [ ] Explicit, deterministic, and inferred relationships remain distinguishable by provenance.
 - [x] Duplicate rebuilds or webhook deliveries do not duplicate evidence.
 - [x] A merge does not implicitly mutate curated Plan or Item status.
+- [ ] Production and preview deployments expose bound Storybook evidence at `/storybook` without a
+      material build-time regression.
 - [x] CI rejects implementation PRs that edit durable Atlas Plans or Items without covering every
       changed target in the PR body's explicit evidence directives.
 
