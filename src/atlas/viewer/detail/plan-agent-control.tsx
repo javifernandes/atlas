@@ -24,10 +24,11 @@ const runStatus = (run: {
   return null;
 };
 
-export const PlanAgentControl = ({ planId, workspaceId }: { planId: string; workspaceId: string }) => {
-  const run = useDurableOperation(AtlasWorkspaceAgentClient.domain.startPlanAgent);
+export const ItemChangeProposalControl = ({ itemId, workspaceId }: { itemId: string; workspaceId: string }) => {
+  const run = useDurableOperation(AtlasWorkspaceAgentClient.domain.proposeItemChange);
   const [open, setOpen] = useState(false);
-  const [task, setTask] = useState('Implement the next unchecked vertical in this Plan and report the concrete result.');
+  const [instruction, setInstruction] = useState('Improve this Item while preserving its intent and structure.');
+  const [selection, setSelection] = useState('');
   const [error, setError] = useState<string | null>(null);
   const status = runStatus(run);
 
@@ -37,13 +38,14 @@ export const PlanAgentControl = ({ planId, workspaceId }: { planId: string; work
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const boundedTask = task.trim();
-    if (!boundedTask || run.isPending) return;
+    const boundedInstruction = instruction.trim();
+    if (!boundedInstruction || run.isPending) return;
     setError(null);
     void run.executeAsync({
       workspace: atlasWorkspaceRef(workspaceId),
-      planId,
-      task: boundedTask,
+      itemId,
+      instruction: boundedInstruction,
+      selection: selection.trim() || null,
     }).then(result => {
       if (!result.ok) setError(result.message);
     });
@@ -64,38 +66,57 @@ export const PlanAgentControl = ({ planId, workspaceId }: { planId: string; work
         type='button'
       >
         <Bot className='size-3.5' />
-        Implement with agent
+        Propose change
       </button>
       {open ? (
         <form
-          aria-label='Implement Plan with agent'
+          aria-label='Propose Item change'
           className='fixed right-5 top-20 z-[160] grid w-[min(28rem,calc(100vw-2.5rem))] gap-3 rounded-xl border border-border bg-background p-4 shadow-2xl'
           onSubmit={submit}
         >
           <div className='flex items-center justify-between gap-3'>
             <div>
-              <h3 className='font-medium'>Implement with agent</h3>
-              <p className='text-xs text-muted-foreground'>The Plan is supplied as bounded context.</p>
+              <h3 className='font-medium'>Propose change</h3>
+              <p className='text-xs text-muted-foreground'>The agent can suggest a revision, but cannot apply it.</p>
             </div>
             <button aria-label='Close agent task' className='rounded p-1 text-muted-foreground hover:bg-muted' onClick={() => setOpen(false)} type='button'>
               <X className='size-4' />
             </button>
           </div>
           <textarea
-            aria-label='Agent task'
+            aria-label='Selected text'
+            className='min-h-16 resize-y rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary'
+            maxLength={4000}
+            onChange={event => setSelection(event.target.value)}
+            placeholder='Optional: paste the passage you want to revise'
+            value={selection}
+          />
+          <textarea
+            aria-label='Change instruction'
             className='min-h-28 resize-y rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary'
             maxLength={4000}
-            onChange={event => setTask(event.target.value)}
-            value={task}
+            onChange={event => setInstruction(event.target.value)}
+            value={instruction}
           />
           {error ? <p className='text-sm text-destructive'>{error}</p> : null}
-          {run.finalValue?.output ? (
-            <div className='max-h-40 overflow-auto rounded-md bg-muted/35 p-3 text-xs leading-5'>
-              {run.finalValue.output}
+          {run.finalValue?.proposedContent ? (
+            <div className='grid max-h-[28rem] gap-2 overflow-auto'>
+              <p className='text-sm font-medium'>{run.finalValue.summary}</p>
+              <div className='grid gap-2 md:grid-cols-2'>
+                <section className='rounded-md border border-border p-3'>
+                  <h4 className='mb-2 text-xs font-medium text-muted-foreground'>Current</h4>
+                  <pre className='whitespace-pre-wrap text-xs leading-5'>{run.finalValue.baseContent}</pre>
+                </section>
+                <section className='rounded-md border border-primary/35 bg-primary/5 p-3'>
+                  <h4 className='mb-2 text-xs font-medium text-muted-foreground'>Proposed</h4>
+                  <pre className='whitespace-pre-wrap text-xs leading-5'>{run.finalValue.proposedContent}</pre>
+                </section>
+              </div>
+              <p className='text-xs text-muted-foreground'>Review only — applying proposals will arrive with Changesets.</p>
             </div>
           ) : null}
-          <button className='justify-self-end rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50' disabled={!task.trim() || run.isPending} type='submit'>
-            {run.isPending ? 'Starting…' : 'Start Agent Run'}
+          <button className='justify-self-end rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50' disabled={!instruction.trim() || run.isPending} type='submit'>
+            {run.isPending ? 'Starting…' : 'Generate proposal'}
           </button>
         </form>
       ) : null}

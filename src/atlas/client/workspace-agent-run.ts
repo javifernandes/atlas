@@ -3,13 +3,13 @@
 import { defineClientDomainOperation, defineClientEntity } from '@ontahi/core';
 
 import {
-  AtlasWorkspaceStartPlanAgentInputSchema,
-  AtlasWorkspaceStartPlanAgentOutputSchema,
+  AtlasWorkspaceProposeItemChangeInputSchema,
+  AtlasWorkspaceProposeItemChangeOutputSchema,
 } from '../model/workspace-agent-run';
 
 export const AtlasWorkspaceAgentClient = defineClientEntity('AtlasWorkspace', {
   domainOperations: {
-    startPlanAgent: defineClientDomainOperation({
+    proposeItemChange: defineClientDomainOperation({
       authority: 'server',
       exposure: 'bridge',
       bridge: {},
@@ -21,12 +21,12 @@ export const AtlasWorkspaceAgentClient = defineClientEntity('AtlasWorkspace', {
         requirement: 'portable',
         source: 'declaration',
       },
-      input: AtlasWorkspaceStartPlanAgentInputSchema,
-      output: AtlasWorkspaceStartPlanAgentOutputSchema,
+      input: AtlasWorkspaceProposeItemChangeInputSchema,
+      output: AtlasWorkspaceProposeItemChangeOutputSchema,
       durable: {
         runtime: 'in-process',
-        taskId: 'atlas.workspace.start-plan-agent',
-        finalOutput: AtlasWorkspaceStartPlanAgentOutputSchema,
+        taskId: 'atlas.workspace.propose-item-change',
+        finalOutput: AtlasWorkspaceProposeItemChangeOutputSchema,
       },
     }),
   },

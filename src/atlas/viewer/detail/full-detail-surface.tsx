@@ -76,7 +76,7 @@ import { SourceMetadataValue, normalizeMetadataKey } from './source-metadata';
 import { getDetailEvidence, getDetailReleases } from './detail-evidence-model';
 import { ItemContentLanguage } from './item-content-language';
 import { usePublishedItemTranslations } from './use-published-item-translations';
-import { PlanAgentControl } from './plan-agent-control';
+import { ItemChangeProposalControl } from './plan-agent-control';
 
 export const FullDetailSurface = ({
   activeTab,
@@ -494,8 +494,8 @@ export const FullDetailSurface = ({
               {node.kind === 'plan' ? (
                 <SubplanProgress body={parsedDocument.body} context={markdownContext} edges={edges} />
               ) : null}
-              {node.kind === 'plan' && workspaceId ? (
-                <PlanAgentControl planId={node.id} workspaceId={workspaceId} />
+              {node.kind !== 'plan' && workspaceId ? (
+                <ItemChangeProposalControl itemId={node.id} workspaceId={workspaceId} />
               ) : null}
             </div>
             <nav aria-label='Detail sections' className='flex min-w-0 gap-1 overflow-x-auto'>

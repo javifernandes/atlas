@@ -181,21 +181,21 @@ const composeAtlasOntahiApplication = <TStorage extends DataGraphDefaultStorage>
           limit: options.limit ?? 20,
         }),
       ),
-    listPlanAgentTaskRuns: (
-      planId: string,
+    listItemChangeProposalTaskRuns: (
+      itemId: string,
       options: { limit?: number; statuses?: readonly TaskRunListItem['status'][] } = {},
     ) =>
       Effect.runPromise(
         input.taskStorage.listBySubject({
-          subject: { type: 'atlas-plan', id: planId },
+          subject: { type: 'atlas-item', id: itemId },
           statuses: options.statuses,
           limit: options.limit ?? 20,
         }),
       ),
-    getPlanAgentTaskRun: (runId: string) =>
+    getItemChangeProposalTaskRun: (runId: string) =>
       Effect.runPromise(
         input.taskStorage.getSnapshot({
-          taskId: 'atlas.workspace.start-plan-agent',
+          taskId: 'atlas.workspace.propose-item-change',
           runId,
         }),
       ),

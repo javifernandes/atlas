@@ -171,22 +171,23 @@ new run and provider session. Atlas should default delayed answers and ordinary 
 - [ ] Move or reimplement the runtime seam in Ontahí only after its cross-runtime contract is
       evidenced; keep Atlas-specific launch, board, Pull Request and acceptance behavior here.
 
-### Slice 4 — first durable Plan delegation
+### Slice 4 — first durable semantic change proposal
 
-- [x] Expose one authorized `AtlasWorkspace.startPlanAgent` bridge Operation with the Plan as its
+- [x] Expose one authorized `AtlasWorkspace.proposeItemChange` bridge Operation with the Item as its
       durable Task subject.
 - [x] Reuse Ontahí Task Run storage for queued, running, and terminal lifecycle instead of adding
       an Atlas-specific Agent Run table.
 - [x] Keep provider session and turn IDs inside the terminal normalized result as opaque evidence.
 - [x] Compose the OpenAI Agents adapter from server-only environment configuration with a bounded
       per-session spend limit.
-- [x] Bound the provider task with the selected Plan source and caller task while treating Plan
+- [x] Bound the provider task with the selected Item source, optional selection, and instruction while treating Item
       Markdown as untrusted context.
 - [ ] Replace the in-process Task Runtime with a recoverable worker before claiming execution
       survives host termination.
-- [x] Add the first Plan-local `Implement with agent` control and live status/result projection for
-      the run launched in the current client.
-- [ ] Rehydrate existing Plan-subject Task Runs after navigation, reload, or another client launch.
+- [x] Add the first Item-local `Propose change` control with a structured, side-by-side review
+      preview and live status projection for the run launched in the current client.
+- [ ] Introduce versioned Changesets before allowing a proposal to modify source or publish a PR.
+- [ ] Rehydrate existing Item-subject Task Runs after navigation, reload, or another client launch.
 - [ ] Move agent credentials from the server-wide POC configuration to a governed Workspace Agent
       Connection.
 
@@ -363,23 +364,24 @@ returned its own exact marker and reported the peer file absent, providing provi
 the two hosted workspaces were isolated while the turns overlapped. This does not by itself prove
 complete conversation-context isolation, which remains a separate checkpoint.
 
-### First durable Plan delegation
+### First durable semantic change proposal
 
-`AtlasWorkspace.startPlanAgent` now launches as an Ontahí durable Operation with the selected Plan
+`AtlasWorkspace.proposeItemChange` now launches as an Ontahí durable Operation with the selected Item
 as Task subject. Invocation returns a queued Task Run immediately; the in-process Task Runtime
 persists running and terminal snapshots through the existing in-memory or PostgreSQL Task Storage.
 The terminal result retains the normalized provider, opaque session and turn IDs, status, and
-bounded output. No `atlas_agent_runs` table was introduced.
+structured proposal. No `atlas_agent_runs` table was introduced.
 
 The server composes the OpenAI adapter only when `OPENAI_API_KEY` and `OPENAI_AGENT_MODEL` exist and
 applies `OPENAI_AGENT_MAX_SPEND_CENTS`, defaulting to 25 cents. The Operation authorizes Workspace
-owners and collaborators, verifies that the Plan's Source is active in that Workspace, and supplies
-the Plan Markdown as explicitly untrusted context. This checkpoint establishes durable identity
-and asynchronous launch, not recoverable execution, UI monitoring, continuation, repository
-checkout, or Pull Request automation.
+owners and collaborators, verifies that the Item's Source is active in that Workspace, and supplies
+the Item Markdown as explicitly untrusted context. This checkpoint establishes durable identity,
+asynchronous launch, and reviewable content output—not recoverable execution, mutation,
+continuation, repository checkout, Changesets, or Pull Request automation.
 
-The Plan detail header now exposes `Implement with agent` for authenticated Workspace views. A
-bounded task editor launches the durable Operation and Ontahí's client hook observes queued,
+The Item detail header now exposes `Propose change` for authenticated Workspace views. An optional
+selected passage plus bounded instruction launches the durable Operation and Ontahí's client hook observes queued,
 running, waiting, failed, cancelled, and completed state without application-owned polling. The
-surface shows the normalized terminal output for the run it launched. It does not yet rehydrate an
-older or separately launched Plan run after reload; that monitoring query remains the next slice.
+surface shows current and proposed complete source side by side, but deliberately offers no Apply
+action until versioned Changesets define the write, conflict, and PR boundary. It does not yet rehydrate an
+older or separately launched Item run after reload; that monitoring query remains a later slice.

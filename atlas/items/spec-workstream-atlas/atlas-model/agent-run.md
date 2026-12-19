@@ -59,12 +59,14 @@ Agent Run with isolated context. Atlas separately governs contention over branch
 deployments, and other mutable resources even when runtime sessions are isolated.
 
 The first application vertical represents an Agent Run through an Ontahí Task Run whose subject is
-the delegated Atlas Plan. The durable Operation returns a queued run immediately and Task Storage
+an Atlas Item being revised. The durable Operation returns a queued run immediately and Task Storage
 records its lifecycle. Its terminal result carries opaque provider session and turn references.
 Atlas does not introduce a parallel Agent Run table. The current in-process Task Runtime persists
 observation but is not yet a claim of recovery after host termination.
 
-Atlas first projects this lifecycle inside the Plan detail that launched it: an `Implement with
-agent` affordance starts the durable Operation and observes the returned Task Run through Ontahí's
-runtime transport. Cross-navigation and cross-client rehydration require a separate Plan-subject
-monitoring query; the launch-local projection is not the eventual Agent dashboard.
+Atlas first projects this lifecycle inside Item detail: `Propose change` supplies an optional
+selection and instruction, then reviews the structured complete-document proposal beside its base.
+The proposal is review-only. Applying, grouping, reconciling, and publishing proposals belong to a
+versioned Changeset boundary rather than directly to the Agent Run. Cross-navigation and
+cross-client rehydration require a separate Item-subject monitoring query; the launch-local
+projection is not the eventual Agent dashboard.

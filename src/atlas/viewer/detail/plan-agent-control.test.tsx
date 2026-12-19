@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { PlanAgentControl } from './plan-agent-control';
+import { ItemChangeProposalControl } from './plan-agent-control';
 
 const useDurableOperation = vi.hoisted(() => vi.fn());
 
@@ -12,7 +12,7 @@ const idleRun = () => ({
   executeAsync: vi.fn(async () => ({
     ok: true,
     kind: 'success',
-    value: { taskId: 'atlas.workspace.start-plan-agent', runId: 'run-1' },
+    value: { taskId: 'atlas.workspace.propose-item-change', runId: 'run-1' },
   })),
   finalValue: undefined,
   isCancelled: false,
@@ -25,39 +25,43 @@ const idleRun = () => ({
   runError: undefined,
 });
 
-describe('PlanAgentControl', () => {
+describe('ItemChangeProposalControl', () => {
   beforeEach(() => useDurableOperation.mockReset());
 
-  it('starts a durable Agent Run with the selected Plan and bounded task', async () => {
+  it('starts a durable change proposal with an optional selection', async () => {
     const run = idleRun();
     useDurableOperation.mockReturnValue(run);
     const user = userEvent.setup();
-    render(<PlanAgentControl planId='plan:atlas://plans/166-runtime' workspaceId='workspace-1' />);
+    render(<ItemChangeProposalControl itemId='atlas-model/agent-run' workspaceId='workspace-1' />);
 
-    await user.click(screen.getByRole('button', { name: 'Implement with agent' }));
-    const task = screen.getByRole('textbox', { name: 'Agent task' });
-    await user.clear(task);
-    await user.type(task, 'Implement the durable launch slice.');
-    await user.click(screen.getByRole('button', { name: 'Start Agent Run' }));
+    await user.click(screen.getByRole('button', { name: 'Propose change' }));
+    await user.type(screen.getByRole('textbox', { name: 'Selected text' }), 'Current wording');
+    const instruction = screen.getByRole('textbox', { name: 'Change instruction' });
+    await user.clear(instruction);
+    await user.type(instruction, 'Explain the durability boundary.');
+    await user.click(screen.getByRole('button', { name: 'Generate proposal' }));
 
     expect(run.executeAsync).toHaveBeenCalledWith({
       workspace: expect.objectContaining({ locator: { id: 'workspace-1' } }),
-      planId: 'plan:atlas://plans/166-runtime',
-      task: 'Implement the durable launch slice.',
+      itemId: 'atlas-model/agent-run',
+      instruction: 'Explain the durability boundary.',
+      selection: 'Current wording',
     });
   });
 
   it('shows live terminal status and the normalized result', async () => {
     useDurableOperation.mockReturnValue({
       ...idleRun(),
-      finalValue: { output: 'Implementation complete.' },
+      finalValue: { baseContent: 'Before', summary: 'Clarified wording.', proposedContent: 'After' },
       isCompleted: true,
     });
 
-    render(<PlanAgentControl planId='plan:atlas://plans/166-runtime' workspaceId='workspace-1' />);
+    render(<ItemChangeProposalControl itemId='atlas-model/agent-run' workspaceId='workspace-1' />);
 
     expect(screen.getByText('Completed')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Implement with agent' }));
-    expect(screen.getByText('Implementation complete.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Propose change' }));
+    expect(screen.getByText('Clarified wording.')).toBeInTheDocument();
+    expect(screen.getByText('Before')).toBeInTheDocument();
+    expect(screen.getByText('After')).toBeInTheDocument();
   });
 });

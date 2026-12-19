@@ -7,14 +7,14 @@ import { normalizeAtlasSourceRecord } from '../sources/normalized-source';
 import { createAtlasOntahiApplication } from './atlas-application';
 
 const workspaceId = '00000000-0000-4000-8000-000000000137';
-const planId = 'plan:atlas://plans/166-agent-runtime';
+const itemId = 'atlas:atlas-model/agent-run';
 
 const applicationWith = (runtime?: AgentRuntime) =>
   createAtlasOntahiApplication(
     [
       normalizeAtlasSourceRecord({
-        path: 'plans/current/166-agent-runtime.md',
-        content: '# 166. Agent Runtime\n\nStatus: current\n\nImplement bounded agent work.',
+        path: 'atlas/items/agent-run.md',
+        content: '---\nid: atlas-model/agent-run\ntitle: Agent Run\nkind: concept\nstatus: active\n---\n\nAgent runs execute bounded work.',
         source: 'atlas',
         sourceRepository: 'javifernandes/atlas',
         sourceRevision: 'test-revision',
@@ -29,30 +29,31 @@ const invoke = (atlas: ReturnType<typeof applicationWith>) =>
     { principal: { issuer: 'atlas', kind: 'user', subject: 'user-1' } } as never,
     () =>
       atlas.application.invokeOperation(
-        atlas.application.graph.entities.AtlasWorkspace.domain.startPlanAgent,
+        atlas.application.graph.entities.AtlasWorkspace.domain.proposeItemChange,
         {
           workspace: atlasWorkspaceRef(workspaceId),
-          planId,
-          task: 'Produce one bounded implementation proof.',
+          itemId,
+          instruction: 'Clarify that runs are durable.',
+          selection: 'Agent runs execute bounded work.',
         },
       ),
   );
 
 const waitForTerminalRun = async (atlas: ReturnType<typeof applicationWith>) => {
   for (let attempt = 0; attempt < 100; attempt += 1) {
-    const [run] = await atlas.listPlanAgentTaskRuns(planId);
+    const [run] = await atlas.listItemChangeProposalTaskRuns(itemId);
     if (run && ['cancelled', 'completed', 'failed'].includes(run.status)) return run;
     await new Promise(resolve => setTimeout(resolve, 5));
   }
   throw new Error('Timed out waiting for the Plan Agent Task Run.');
 };
 
-describe('AtlasWorkspace.startPlanAgent', () => {
-  it('runs through the injected provider and persists one Plan-subject Task Run', async () => {
+describe('AtlasWorkspace.proposeItemChange', () => {
+  it('persists one structured Item change proposal as a durable Task Run', async () => {
     const start = vi.fn(async () => ({
       ref: { runtime: 'fixture-agent', runId: 'session-1', turnId: 'turn-1' },
       events: [],
-      outcome: { status: 'completed' as const, output: 'Proof complete.' },
+      outcome: { status: 'completed' as const, output: '<atlas-proposal>{"summary":"Clarify durability.","proposedContent":"Revised source"}</atlas-proposal>' },
     }));
     const atlas = applicationWith({ start });
 
@@ -61,26 +62,27 @@ describe('AtlasWorkspace.startPlanAgent', () => {
       value: { status: 'queued' },
     });
     const terminal = await waitForTerminalRun(atlas);
-    expect(terminal).toMatchObject({ status: 'completed' });
-    await expect(atlas.getPlanAgentTaskRun(terminal.runId)).resolves.toMatchObject({
+    expect(terminal.status, JSON.stringify(terminal)).toBe('completed');
+    await expect(atlas.getItemChangeProposalTaskRun(terminal.runId)).resolves.toMatchObject({
       status: 'completed',
       result: {
         provider: 'fixture-agent',
         providerSessionId: 'session-1',
         providerTurnId: 'turn-1',
         status: 'completed',
-        output: 'Proof complete.',
+        summary: 'Clarify durability.',
+        proposedContent: 'Revised source',
       },
     });
     expect(start).toHaveBeenCalledWith(expect.objectContaining({
-      metadata: { atlasPlanId: planId, atlasWorkspaceId: workspaceId },
-      task: expect.stringContaining('<atlas-plan>'),
+      metadata: { atlasItemId: itemId, atlasWorkspaceId: workspaceId },
+      task: expect.stringContaining('<atlas-item>'),
     }));
-    await expect(atlas.listPlanAgentTaskRuns(planId)).resolves.toEqual([
+    await expect(atlas.listItemChangeProposalTaskRuns(itemId)).resolves.toEqual([
       expect.objectContaining({
         status: 'completed',
-        subject: { type: 'atlas-plan', id: planId },
-        taskId: 'atlas.workspace.start-plan-agent',
+        subject: { type: 'atlas-item', id: itemId },
+        taskId: 'atlas.workspace.propose-item-change',
       }),
     ]);
   });
