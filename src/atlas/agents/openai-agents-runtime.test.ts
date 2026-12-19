@@ -28,6 +28,78 @@ const created = event({
 const rootTurn = { id: 'turn-1', subagent_id: null };
 
 describe('OpenAI Agents runtime adapter', () => {
+  it('keeps overlapping sessions independent when the second turn finishes first', async () => {
+    const firstOutput = Promise.withResolvers<void>();
+    const finishFirst = Promise.withResolvers<void>();
+    async function* session(marker: string) {
+      const sessionId = `session-${marker}`;
+      const turnId = `turn-${marker}`;
+      const root = {
+        session_id: sessionId,
+        turn_id: turnId,
+        turn: { id: turnId, subagent_id: null },
+      };
+      yield event({
+        type: 'agent.session.created',
+        event_id: `created-${marker}`,
+        session: { id: sessionId },
+      });
+      yield event({ type: 'agent.session.turn.created', event_id: `running-${marker}`, ...root });
+      if (marker === 'second') await firstOutput.promise;
+      yield event({
+        type: 'agent.session.turn.output_text.done',
+        event_id: `output-${marker}`,
+        session_id: sessionId,
+        turn_id: turnId,
+        item_id: `item-${marker}`,
+        text: marker,
+      });
+      if (marker === 'first') {
+        firstOutput.resolve();
+        await finishFirst.promise;
+      }
+      yield event({ type: 'agent.session.turn.completed', event_id: `done-${marker}`, ...root });
+    }
+
+    const create = vi.fn<OpenAIAgentsSessionClient['create']>(async request => session(request.input));
+    const runtime = new OpenAIAgentsRuntime({ create }, { model: 'gpt-test' });
+    const instructions = 'Return the supplied marker.';
+    const first = runtime.start({ instructions, task: 'first' });
+    const second = runtime.start({ instructions, task: 'second' });
+    const secondRun = await second;
+    finishFirst.resolve();
+    const firstRun = await first;
+
+    expect(create).toHaveBeenCalledTimes(2);
+    const runs = { first: firstRun, second: secondRun };
+    for (const [marker, run] of Object.entries(runs)) {
+      expect(create).toHaveBeenCalledWith({
+        agent: { model: 'gpt-test', instructions },
+        environment: { type: 'openai_hosted' },
+        input: marker,
+        stream: true,
+      });
+      const runId = `session-${marker}`;
+      const turnId = `turn-${marker}`;
+      expect(run).toEqual({
+        ref: { runtime: 'openai-agents', runId, turnId },
+        events: [
+          { type: 'created', eventId: `created-${marker}`, runId },
+          { type: 'running', eventId: `running-${marker}`, runId, turnId },
+          {
+            type: 'output',
+            eventId: `output-${marker}`,
+            itemId: `item-${marker}`,
+            turnId,
+            text: marker,
+          },
+          { type: 'completed', eventId: `done-${marker}`, runId, turnId },
+        ],
+        outcome: { status: 'completed', output: marker },
+      });
+    }
+  });
+
   it('normalizes one completed root turn and keeps provider identities opaque', async () => {
     const { create, runtime } = runtimeFor([
       created,

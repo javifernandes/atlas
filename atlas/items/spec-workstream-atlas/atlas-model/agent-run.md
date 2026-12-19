@@ -39,7 +39,12 @@ One reusable runtime adapter may execute several Agent Runs concurrently. Each i
 an isolated provider continuation locator; sharing an agent definition shares configuration, not
 conversation history. Atlas must not reuse that locator across unrelated delegations.
 
-Input to an active run carries explicit intent. Ordinary follow-up and delayed Interaction answers
+The OpenAI adapter currently projects the provider session ID into `ref.runId` and the root
+turn ID into `ref.turnId`. Neither identifies a durable Atlas record. Overlapping injected
+streams verify that one adapter keeps each delegation's request, events and output separate.
+Hosted workspace and conversation isolation still await provider verification.
+
+Input handling remains proposed. Ordinary follow-up and delayed Interaction answers
 queue for a later turn, an explicit steer action may alter the active turn, and a fork creates a new
 Agent Run with isolated context. Atlas separately governs contention over branches, Pull Requests,
 deployments, and other mutable resources even when runtime sessions are isolated.

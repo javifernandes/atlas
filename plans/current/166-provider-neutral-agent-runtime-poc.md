@@ -53,9 +53,8 @@ before adding persistence or UI.
    resource evidence; the POC should relate to these rather than duplicate them.
 5. The current Pro subscription provides a monthly API credit grant, allowing a bounded hosted
    experiment without establishing Atlas billing semantics yet.
-6. An Agents API runtime client is not one exclusive agent process. Independent provider sessions
-   can execute concurrently with isolated conversation state and hosted environments; only input
-   sent to the same active session can steer its current root turn.
+6. A runtime client can issue concurrent session requests. Hosted workspace and conversation
+   isolation need separate provider evidence.
 
 ## Scope
 
@@ -159,8 +158,10 @@ new run and provider session. Atlas should default delayed answers and ordinary 
 - [ ] Decide the smallest durable run record needed for recovery and board projection.
 - [ ] Decide how a run is launched from an Atlas Session without equating the two identities.
 - [ ] Shape the first `Implement with an agent` Interaction and its approval boundary.
-- [ ] Prove two concurrently started runs receive distinct provider sessions, turns, hosted
-      environments, and conversation context.
+- [x] Prove overlapping starts on one adapter use separate create requests and keep session IDs,
+      root turns, events and outputs independent with an injected client.
+- [ ] Verify distinct hosted sessions and root turns, workspace isolation and independent
+      conversation context against the provider.
 - [ ] Define Atlas input intent (`queue`, explicit `steer`, or `fork`) and make delayed participant
       answers default to `queue`.
 - [ ] Define conservative workspace admission and repository concurrency keys before allowing two
@@ -263,3 +264,24 @@ may steer that turn, so Atlas must preserve user intent rather than forward ever
 Delayed Interaction answers and ordinary follow-ups queue by default; steering is explicit, while
 independent work forks into a new Agent Run and provider session. Branches, Pull Requests,
 deployments, and other mutable targets still need admission keys or isolated worktrees.
+
+### Concurrent starts — adapter evidence and hosted check
+
+The injected client in `src/atlas/agents/openai-agents-runtime.test.ts` holds the first stream
+open after its output until the second run returns. Each request contains only its own task
+and the shared definition. Both results retain their own session, root turn and exact event
+sequence. The adapter already keeps these values local to each start.
+
+Run `pnpm agent:smoke:concurrent` explicitly with `OPENAI_API_KEY` and `OPENAI_AGENT_MODEL`
+in the task environment. This command loads no environment file and sets a 25-cent limit
+per session (50 cents combined).
+Each task writes a private random marker to its own file, checks for the peer file and reads
+its own file. Acceptance requires two completed outcomes, distinct session and turn IDs and
+exact marker replies. Latency is measured by the client. A reply is indirect evidence of
+filesystem behavior and cannot establish provider scheduling or complete context isolation.
+
+Hosted verification is blocked. Both `OPENAI_API_KEY` and `OPENAI_AGENT_MODEL` were absent.
+Before the final environment guard, a loopback API fixture exercised the command with two outstanding requests. It accepted
+matching results and rejected duplicate session or turn IDs, swapped markers, unexpected
+output and API errors. No paid request was made. Queueing ordinary delayed input by default
+and explicit steering remain separate future behaviors.
