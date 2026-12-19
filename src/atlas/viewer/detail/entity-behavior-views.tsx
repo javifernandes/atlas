@@ -1,7 +1,11 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Minus, Plus, RotateCcw } from 'lucide-react';
 import {
+  type PointerEvent as ReactPointerEvent,
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { getEntityItemModel } from '@/atlas/model/item-kind';
@@ -15,6 +19,7 @@ import {
   type EntityStateGraphLayout,
 } from '@/atlas/viewer/entity-state-graph';
 import { cn } from '@/lib/classes';
+import { IconButton, type Viewport } from '../explorer-presentation';
 import {
   resolveAtlasReferenceNode,
   resolveMarkdownLinkNode,
@@ -26,6 +31,59 @@ const EntityStatechart = ({ context }: { context: MarkdownRenderContext }) => {
   const model = getEntityItemModel(node)?.entity;
   const graph = useMemo(() => (model ? buildEntityStateGraph(model) : null), [model]);
   const [layout, setLayout] = useState<EntityStateGraphLayout | null>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<SVGSVGElement>(null);
+  const viewportRef = useRef<Viewport>({ x: 24, y: 24, scale: 1 });
+  const dragRef = useRef<{
+    pointerId: number;
+    startClientX: number;
+    startClientY: number;
+    startX: number;
+    startY: number;
+  } | null>(null);
+  const [viewport, setViewport] = useState(viewportRef.current);
+  const [isPanning, setIsPanning] = useState(false);
+
+  const applyViewport = useCallback((next: Viewport) => {
+    viewportRef.current = next;
+    setViewport(next);
+  }, []);
+
+  const fitStateGraph = useCallback(() => {
+    const canvas = canvasRef.current;
+    const content = contentRef.current;
+    if (!canvas || !content || !layout) return;
+    const padding = 36;
+    const scale = Math.min(
+      1,
+      Math.max(
+        0.42,
+        Math.min(
+          (canvas.clientWidth - padding * 2) / layout.width,
+          (canvas.clientHeight - padding * 2) / layout.height,
+        ),
+      ),
+    );
+    applyViewport({
+      scale,
+      x: (canvas.clientWidth - layout.width * scale) / 2,
+      y: (canvas.clientHeight - layout.height * scale) / 2,
+    });
+  }, [applyViewport, layout]);
+
+  const zoomStateGraph = useCallback((delta: number, anchor?: { x: number; y: number }) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const current = viewportRef.current;
+    const nextScale = Math.min(1.8, Math.max(0.42, current.scale + delta));
+    const point = anchor ?? { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 };
+    const ratio = nextScale / current.scale;
+    applyViewport({
+      scale: nextScale,
+      x: point.x - (point.x - current.x) * ratio,
+      y: point.y - (point.y - current.y) * ratio,
+    });
+  }, [applyViewport]);
 
   useEffect(() => {
     let active = true;
@@ -38,15 +96,90 @@ const EntityStatechart = ({ context }: { context: MarkdownRenderContext }) => {
     };
   }, [graph]);
 
+  useLayoutEffect(() => {
+    fitStateGraph();
+  }, [fitStateGraph]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const handleWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const rect = canvas.getBoundingClientRect();
+      if (event.ctrlKey || event.metaKey) {
+        zoomStateGraph(-event.deltaY * 0.003, {
+          x: event.clientX - rect.left,
+          y: event.clientY - rect.top,
+        });
+        return;
+      }
+      const current = viewportRef.current;
+      applyViewport({
+        ...current,
+        x: current.x - event.deltaX,
+        y: current.y - event.deltaY,
+      });
+    };
+    canvas.addEventListener('wheel', handleWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', handleWheel);
+  }, [applyViewport, zoomStateGraph]);
+
+  const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if ((event.target as HTMLElement).closest('[data-state-graph-controls], button')) return;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    const current = viewportRef.current;
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      startX: current.x,
+      startY: current.y,
+    };
+    setIsPanning(true);
+  };
+
+  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    applyViewport({
+      ...viewportRef.current,
+      x: drag.startX + event.clientX - drag.startClientX,
+      y: drag.startY + event.clientY - drag.startClientY,
+    });
+  };
+
+  const handlePointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (dragRef.current?.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    setIsPanning(false);
+    event.currentTarget.releasePointerCapture?.(event.pointerId);
+  };
+
   if (node.kind !== 'entity' || !model || !hasEntityBehavior(model)) return null;
 
   return layout ? (
-    <div className='overflow-x-auto rounded-2xl border border-border/45 bg-gradient-to-br from-primary/[0.025] via-background/25 to-background/10 p-3'>
+    <div
+      ref={canvasRef}
+      aria-label='Entity state graph'
+      className={cn(
+        'relative h-[min(30rem,60vh)] min-h-80 select-none overflow-hidden rounded-2xl border border-border/45 bg-[radial-gradient(circle_at_1px_1px,rgba(113,113,122,0.16)_1px,transparent_0)] [background-size:22px_22px] focus:outline-none',
+        isPanning ? 'cursor-grabbing' : 'cursor-grab',
+      )}
+      role='region'
+      style={{ overscrollBehavior: 'none', touchAction: 'none' }}
+      tabIndex={0}
+      onPointerCancel={handlePointerEnd}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerEnd}
+    >
       <svg
-        aria-label='Entity state graph'
-        className='mx-auto block min-w-[36rem]'
+        ref={contentRef}
+        className='absolute left-0 top-0 block origin-top-left will-change-transform'
         height={layout.height}
-        role='img'
+        style={{ transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.scale})` }}
         viewBox={`0 0 ${layout.width} ${layout.height}`}
         width={layout.width}
       >
@@ -145,6 +278,17 @@ const EntityStatechart = ({ context }: { context: MarkdownRenderContext }) => {
           ),
         )}
       </svg>
+      <div data-state-graph-controls className='absolute right-3 top-3 flex items-center gap-0.5'>
+        <IconButton bare label='Zoom out entity state graph' onClick={() => zoomStateGraph(-0.2)}>
+          <Minus className='size-4' />
+        </IconButton>
+        <IconButton bare label='Fit entity state graph' onClick={fitStateGraph}>
+          <RotateCcw className='size-4' />
+        </IconButton>
+        <IconButton bare label='Zoom in entity state graph' onClick={() => zoomStateGraph(0.2)}>
+          <Plus className='size-4' />
+        </IconButton>
+      </div>
     </div>
   ) : (
     <div className='h-64 animate-pulse rounded-2xl border border-border/35 bg-muted/10' />

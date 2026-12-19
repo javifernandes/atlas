@@ -94,6 +94,27 @@ describe('InteractionEvidence', () => {
     expect(screen.queryByTitle(/Storybook preview/)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Open in Storybook/i })).not.toBeInTheDocument();
   });
+
+  it('expands the selected Storybook state without leaving the Interaction', () => {
+    process.env.NEXT_PUBLIC_ATLAS_STORYBOOK_URL = 'https://storybook.example.test';
+    render(<InteractionEvidence itemId={itemId} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Expand Storybook preview' }));
+
+    const dialog = screen.getByRole('dialog', {
+      name: 'Checking invitation Storybook preview expanded',
+    });
+    expect(dialog).toBeVisible();
+    expect(
+      screen.getByTitle('Checking invitation Storybook preview expanded frame'),
+    ).toHaveAttribute('src', expect.stringContaining('--checking-invitation'));
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Close expanded Storybook preview' }),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByTitle('Checking invitation Storybook preview')).toBeInTheDocument();
+  });
 });
 
 describe('Storybook preview loading', () => {

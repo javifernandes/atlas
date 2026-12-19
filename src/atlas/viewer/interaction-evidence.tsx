@@ -1,7 +1,8 @@
 'use client';
 
-import { ExternalLink, LoaderCircle, PanelsTopLeft, RotateCcw, X } from 'lucide-react';
+import { ExternalLink, LoaderCircle, Maximize2, PanelsTopLeft, RotateCcw, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import {
   getStorybookDeepLink,
@@ -14,16 +15,19 @@ export const StorybookPreview = ({
   src,
   title,
   frameClassName,
+  expandable = true,
 }: {
   src: string;
   title: string;
   frameClassName?: string;
+  expandable?: boolean;
 }) => {
   const iframe = useRef<HTMLIFrameElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [previewSrc, setPreviewSrc] = useState<string>();
   const [frameLoaded, setFrameLoaded] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [expanded, setExpanded] = useState(false);
 
   const resetPreview = () => {
     setStatus('loading');
@@ -88,8 +92,19 @@ export const StorybookPreview = ({
     return () => window.clearTimeout(timer);
   }, [attempt, frameLoaded, status]);
 
+  useEffect(() => {
+    if (!expanded) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setExpanded(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [expanded]);
+
   return (
-    <div className='relative min-h-0 flex-1 overflow-hidden rounded-xl border border-border/55 bg-[#0a0a0a]'>
+    <>
+      <div className='relative min-h-0 flex-1 overflow-hidden rounded-xl border border-border/55 bg-[#0a0a0a]'>
       <iframe
         className={cn(
           'block w-full [color-scheme:dark]',
@@ -103,15 +118,28 @@ export const StorybookPreview = ({
         title={title}
       />
       {status !== 'error' ? (
-        <button
-          aria-label='Reset Storybook preview'
-          className='absolute right-2 top-2 z-10 grid size-8 place-items-center rounded-md border border-white/20 bg-[#11171e]/95 text-white/75 shadow-sm hover:border-white/40 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
-          onClick={resetPreview}
-          title='Reset Storybook preview'
-          type='button'
-        >
-          <RotateCcw aria-hidden='true' className='size-4' />
-        </button>
+        <div className='absolute right-2 top-2 z-10 flex items-center gap-1'>
+          {expandable ? (
+            <button
+              aria-label='Expand Storybook preview'
+              className='grid size-8 place-items-center rounded-md border border-white/20 bg-[#11171e]/95 text-white/75 shadow-sm hover:border-white/40 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+              onClick={() => setExpanded(true)}
+              title='Expand Storybook preview'
+              type='button'
+            >
+              <Maximize2 aria-hidden='true' className='size-4' />
+            </button>
+          ) : null}
+          <button
+            aria-label='Reset Storybook preview'
+            className='grid size-8 place-items-center rounded-md border border-white/20 bg-[#11171e]/95 text-white/75 shadow-sm hover:border-white/40 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+            onClick={resetPreview}
+            title='Reset Storybook preview'
+            type='button'
+          >
+            <RotateCcw aria-hidden='true' className='size-4' />
+          </button>
+        </div>
       ) : null}
       {status === 'loading' ? (
         <div
@@ -155,7 +183,46 @@ export const StorybookPreview = ({
           </button>
         </div>
       ) : null}
-    </div>
+      </div>
+      {expanded
+        ? createPortal(
+            <div
+              aria-label={`${title} expanded`}
+              aria-modal='true'
+              className='fixed inset-0 z-[260] flex flex-col bg-background/90 p-4 backdrop-blur-xl sm:p-7'
+              role='dialog'
+            >
+              <div className='mx-auto flex h-full w-full max-w-[96rem] flex-col overflow-hidden rounded-2xl border border-border/70 bg-card shadow-2xl'>
+                <header className='flex shrink-0 items-center gap-4 px-5 py-3'>
+                  <div className='min-w-0 flex-1'>
+                    <p className='font-mono text-[10px] uppercase tracking-[0.14em] text-primary'>
+                      Storybook preview
+                    </p>
+                    <h3 className='truncate text-base font-semibold'>{title.replace(/ Storybook preview$/, '')}</h3>
+                  </div>
+                  <button
+                    aria-label='Close expanded Storybook preview'
+                    className='grid size-9 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:bg-muted/50 focus-visible:text-foreground focus-visible:outline-none'
+                    onClick={() => setExpanded(false)}
+                    type='button'
+                  >
+                    <X aria-hidden='true' className='size-5' strokeWidth={1.75} />
+                  </button>
+                </header>
+                <div className='flex min-h-0 flex-1 px-3 pb-3'>
+                  <StorybookPreview
+                    expandable={false}
+                    frameClassName='h-full min-h-0'
+                    src={src}
+                    title={`${title} expanded frame`}
+                  />
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
   );
 };
 
