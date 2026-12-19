@@ -1,5 +1,10 @@
 import { APIConnectionError, APIError } from 'openai';
 
+export const observedMarker = (output: string, markers: readonly string[]) => {
+  const finalLine = output.trim().split(/\r?\n/).at(-1);
+  return markers.find(marker => marker === finalLine) ?? null;
+};
+
 function errorCategory(error: unknown) {
   if (error instanceof APIConnectionError) return 'network';
   if (!(error instanceof APIError)) return 'unknown';

@@ -160,8 +160,9 @@ new run and provider session. Atlas should default delayed answers and ordinary 
 - [ ] Shape the first `Implement with an agent` Interaction and its approval boundary.
 - [x] Prove overlapping starts on one adapter use separate create requests and keep session IDs,
       root turns, events and outputs independent with an injected client.
-- [ ] Verify distinct hosted sessions and root turns, workspace isolation and independent
-      conversation context against the provider.
+- [x] Verify distinct hosted sessions and root turns plus workspace isolation through concurrent
+      peer-file checks against the provider.
+- [ ] Verify independent conversation context separately from session and workspace identity.
 - [ ] Define Atlas input intent (`queue`, explicit `steer`, or `fork`) and make delayed participant
       answers default to `queue`.
 - [ ] Define conservative workspace admission and repository concurrency keys before allowing two
@@ -322,3 +323,19 @@ Neither record establishes that the provider received a request or that the host
 overlapped. The marker and peer-file checks yielded no evidence for this fixture. Workspace
 and conversation isolation remain unverified. The error category does not identify the
 cause, and the configured limits do not establish actual spend.
+
+### Local hosted concurrency proof
+
+The same API key and `gpt-6-luna` first completed the existing single-session smoke locally,
+isolating the earlier Cloud failures to that environment or network path. The first local
+concurrent invocation then exposed a harness false negative: both sessions completed with distinct
+session and root-turn IDs, but one agent emitted a progress message before returning its marker.
+The smoke had compared the complete concatenated output to the marker even though the final output
+line was exact.
+
+The harness now accepts only an exact generated marker on the final non-empty line. It neither
+prints nor searches arbitrary free-form output. A second and final local concurrent invocation
+completed both runs with distinct session and root-turn IDs in 11,538 ms and 11,637 ms. Each run
+returned its own exact marker and reported the peer file absent, providing provider evidence that
+the two hosted workspaces were isolated while the turns overlapped. This does not by itself prove
+complete conversation-context isolation, which remains a separate checkpoint.

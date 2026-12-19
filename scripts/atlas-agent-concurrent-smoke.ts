@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { createOpenAIAgentsRuntime } from '../src/atlas/agents/openai-agents-runtime';
-import { smokeError } from './atlas-agent-smoke-error';
+import { observedMarker, smokeError } from './atlas-agent-smoke-error';
 
 const model = process.env.OPENAI_AGENT_MODEL?.trim();
 if (!model || !process.env.OPENAI_API_KEY?.trim()) {
@@ -26,7 +26,7 @@ const probe = async (index: 0 | 1) => {
 printf '%s' '${expected}' > proof-${index}.txt && sleep 2 && if test -e proof-${peer}.txt; then echo shared; else cat proof-${index}.txt; fi`,
     });
     // Only allow generated markers into the report, never free-form agent text.
-    const observed = markers.find(marker => marker === outcome.output) ?? null;
+    const observed = observedMarker(outcome.output, markers);
     return {
       sessionId: opaqueId(ref.runId),
       turnId: opaqueId(ref.turnId),

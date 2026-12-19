@@ -1,13 +1,21 @@
 import { APIConnectionError, APIConnectionTimeoutError, APIError } from 'openai';
 import { describe, expect, it } from 'vitest';
 
-import { smokeError } from './atlas-agent-smoke-error';
+import { observedMarker, smokeError } from './atlas-agent-smoke-error';
 
 const sentinel = 'synthetic-private-value';
 const apiError = (status: number, code?: string) =>
   new APIError(status, { code, message: sentinel }, undefined, new Headers());
 
 describe('concurrent smoke error report', () => {
+  it('accepts only an exact generated marker on the final output line', () => {
+    const markers = ['first-marker', 'second-marker'];
+
+    expect(observedMarker('Preparing the workspace.\nfirst-marker', markers)).toBe('first-marker');
+    expect(observedMarker('first-marker\nUnexpected trailing text', markers)).toBeNull();
+    expect(observedMarker('The marker was first-marker.', markers)).toBeNull();
+  });
+
   it.each([
     ['connection', new APIConnectionError({ cause: new Error(sentinel) }), 'network'],
     ['timeout', new APIConnectionTimeoutError(), 'network'],
