@@ -283,8 +283,14 @@ filesystem behavior and cannot establish provider scheduling or complete context
 The initial preflight found both variables absent. A later preflight at `e0bebf7` found both
 present. The concurrent smoke ran once. The external output filter could not validate the
 report, so the pipeline exited with code 1. The CLI exit status was not captured separately.
-No per-session evidence was recovered and the command was not retried. Hosted verification
-remains open.
+No per-session evidence was recovered from that attempt.
+
+A separately authorized invocation at `a6ec293` used the package script's Node entry point
+once. The CLI exited with code 1 and the collector validated both JSON records. Both probes
+reported `error` with null session IDs, turn IDs and observed markers. Client latencies were
+26 ms and 5,029 ms. The report gives no cause and cannot establish whether either request
+reached the provider, whether execution overlapped or what was spent. The hosted session,
+workspace and conversation checks remain open.
 
 Before the final environment guard, a loopback API fixture exercised the command with two outstanding requests. It accepted
 matching results and rejected duplicate session or turn IDs, swapped markers, unexpected
