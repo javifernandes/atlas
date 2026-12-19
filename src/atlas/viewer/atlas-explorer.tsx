@@ -205,8 +205,15 @@ export const PlanWorkstreamExplorer = ({
   const renderedEdges = useMemo(() => getRenderedEdges(visibleEdges), [visibleEdges]);
   const selectedNode = selectedNodeId ? (nodesById.get(selectedNodeId) ?? null) : null;
   const fullNode = fullNodeId ? nodesById.get(fullNodeId) : null;
+  const contentNode = fullNode ?? selectedNode;
+  const contentNodeHasInlineMarkdown = fullNode
+    ? fullNode.markdown !== undefined
+    : selectedNode?.markdown !== undefined && !workspaceSlug;
   const fetchedNodeContent = useNodeContent(
-    fullNodeId, fullNode?.markdown !== undefined, workspaceSlug, snapshot.generatedAt,
+    contentNode?.id ?? null,
+    contentNodeHasInlineMarkdown,
+    workspaceSlug,
+    snapshot.generatedAt,
   );
   const fullNodeContent = fullNode
     ? fullNode.markdown !== undefined
@@ -230,6 +237,10 @@ export const PlanWorkstreamExplorer = ({
               : fullNode.itemModel,
         }
       : fullNode;
+  const selectedNodeWithContent =
+    selectedNode && !fullNode && fetchedNodeContent?.status === 'loaded'
+      ? { ...selectedNode, markdown: fetchedNodeContent.markdown }
+      : selectedNode;
   const fullNodeNavigationBackNode =
     fullNodeHistoryIds.length > 0
       ? (nodesById.get(fullNodeHistoryIds[fullNodeHistoryIds.length - 1] ?? '') ?? null)
@@ -910,10 +921,10 @@ export const PlanWorkstreamExplorer = ({
         />
       ) : null}
 
-      {atlasView === 'map' && selectedNode && detailOpen ? (
+      {atlasView === 'map' && selectedNodeWithContent && detailOpen ? (
         <SelectionPanel
           incoming={incoming}
-          node={selectedNode}
+          node={selectedNodeWithContent}
           nodesById={nodesById}
           nodesByPath={nodesByPath}
           nodesBySemanticId={nodesBySemanticId}
@@ -922,8 +933,8 @@ export const PlanWorkstreamExplorer = ({
           onSelect={selectNode}
           outgoing={outgoing}
           semanticSignals={
-            selectedNode.semanticId
-              ? (semanticSignalsByTargetId.get(selectedNode.semanticId) ?? [])
+            selectedNodeWithContent.semanticId
+              ? (semanticSignalsByTargetId.get(selectedNodeWithContent.semanticId) ?? [])
               : []
           }
         />

@@ -4,7 +4,9 @@ import {
 } from 'lucide-react';
 import {
   Fragment,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
+  useRef,
 } from 'react';
 import type {
   PlanRelationKind,
@@ -107,6 +109,47 @@ const edgePath = (from: PositionedNode, to: PositionedNode) => {
   return `M ${startX} ${startY} C ${midX} ${startY}, ${midX} ${endY}, ${endX} ${endY}`;
 };
 
+const getDirectionalNode = (
+  nodes: PositionedNode[],
+  currentNodeId: string,
+  direction: 'left' | 'right' | 'up' | 'down',
+) => {
+  const current = nodes.find(node => node.id === currentNodeId);
+
+  if (!current) {
+    return null;
+  }
+
+  const horizontal = direction === 'left' || direction === 'right';
+  const candidates = nodes.filter(node => {
+    if (node.id === current.id) {
+      return false;
+    }
+
+    if (direction === 'left') return node.x < current.x;
+    if (direction === 'right') return node.x > current.x;
+    if (direction === 'up') return node.x === current.x && node.y < current.y;
+    return node.x === current.x && node.y > current.y;
+  });
+
+  return candidates.toSorted((first, second) => {
+    const firstPrimary = horizontal
+      ? Math.abs(first.x - current.x)
+      : Math.abs(first.y - current.y);
+    const secondPrimary = horizontal
+      ? Math.abs(second.x - current.x)
+      : Math.abs(second.y - current.y);
+    const firstSecondary = horizontal
+      ? Math.abs(first.y - current.y)
+      : Math.abs(first.x - current.x);
+    const secondSecondary = horizontal
+      ? Math.abs(second.y - current.y)
+      : Math.abs(second.x - current.x);
+
+    return firstPrimary - secondPrimary || firstSecondary - secondSecondary;
+  })[0] ?? null;
+};
+
 const BranchSproutToggle = ({
   directChildCount,
   expanded,
@@ -193,19 +236,27 @@ const NodeCard = ({
   focusLevel,
   node,
   onDoubleClick,
+  onKeyDown,
   onSelect,
   selected,
+  setElement,
+  tabbable,
 }: {
   focusLevel: NodeFocusLevel;
   node: PlanWorkstreamNode;
   onDoubleClick: () => void;
+  onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => void;
   onSelect: () => void;
   selected: boolean;
+  setElement: (element: HTMLDivElement | null) => void;
+  tabbable: boolean;
 }) => (
   <div
+    ref={setElement}
     role='button'
-    tabIndex={0}
+    tabIndex={tabbable ? 0 : -1}
     aria-label={node.shortTitle}
+    aria-keyshortcuts='ArrowUp ArrowDown ArrowLeft ArrowRight Enter Space'
     data-node-id={node.id}
     className={nodeClassName(node, selected, focusLevel)}
     onDoubleClick={event => {
@@ -213,12 +264,13 @@ const NodeCard = ({
       onDoubleClick();
     }}
     onKeyDown={event => {
-      if (event.key !== 'Enter' && event.key !== ' ') {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        onSelect();
         return;
       }
 
-      event.preventDefault();
-      onSelect();
+      onKeyDown(event);
     }}
     style={{ height: 70, touchAction: 'none', width: 228 }}
   >
@@ -293,7 +345,49 @@ export const AtlasMapCanvas = ({
   autoFocusEnabled: boolean;
   expandedNodeIds: Set<string>;
   toggleExpandedNode: (nodeId: string) => void;
-}) => (
+}) => {
+  const nodeElementsRef = useRef(new Map<string, HTMLDivElement>());
+  const firstNodeId = graph.nodes.toSorted((first, second) => first.x - second.x || first.y - second.y)[0]?.id;
+  const tabbableNodeId = selectedNode?.id ?? firstNodeId;
+
+  const focusNode = (nodeId: string) => {
+    selectNode(nodeId, { focus: autoFocusEnabled });
+    requestAnimationFrame(() => nodeElementsRef.current.get(nodeId)?.focus());
+  };
+
+  const handleNodeKeyDown = (
+    node: PositionedNode,
+    event: ReactKeyboardEvent<HTMLDivElement>,
+  ) => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    const branchStats = expandableBranchStatsByParent.get(node.id);
+    const hasChildren = (branchStats?.directChildCount ?? 0) > 0;
+
+    if (event.key === 'ArrowRight' && hasChildren && !expandedNodeIds.has(node.id)) {
+      toggleExpandedNode(node.id);
+      return;
+    }
+
+    if (event.key === 'ArrowLeft' && hasChildren && expandedNodeIds.has(node.id)) {
+      toggleExpandedNode(node.id);
+      return;
+    }
+
+    const direction = event.key.replace('Arrow', '').toLowerCase() as 'left' | 'right' | 'up' | 'down';
+    const target = getDirectionalNode(graph.nodes, node.id, direction);
+
+    if (target) {
+      focusNode(target.id);
+    }
+  };
+
+  return (
   <div
     ref={canvasRef}
     className={cn(
@@ -411,8 +505,17 @@ export const AtlasMapCanvas = ({
               focusLevel={focusLevel}
               node={node}
               onDoubleClick={() => openFullNode(node.id)}
+              onKeyDown={event => handleNodeKeyDown(node, event)}
               onSelect={() => selectNode(node.id, { focus: autoFocusEnabled })}
               selected={selected}
+              setElement={element => {
+                if (element) {
+                  nodeElementsRef.current.set(node.id, element);
+                } else {
+                  nodeElementsRef.current.delete(node.id);
+                }
+              }}
+              tabbable={node.id === tabbableNodeId}
             />
             <BranchSproutToggle
               directChildCount={branchStats?.directChildCount ?? 0}
@@ -427,4 +530,5 @@ export const AtlasMapCanvas = ({
       })}
     </div>
   </div>
-);
+  );
+};

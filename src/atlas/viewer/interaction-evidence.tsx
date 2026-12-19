@@ -1,6 +1,6 @@
 'use client';
 
-import { ExternalLink, LoaderCircle, PanelsTopLeft, RotateCcw } from 'lucide-react';
+import { ExternalLink, LoaderCircle, PanelsTopLeft, RotateCcw, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -34,6 +34,8 @@ export const StorybookPreview = ({
 
   useEffect(() => {
     const preview = new URL(src, window.location.href);
+    const previewHostIsLocal = preview.hostname === 'localhost' || preview.hostname === '127.0.0.1';
+    const availabilityController = new AbortController();
     const onMessage = (message: MessageEvent) => {
       if (message.origin !== preview.origin || message.source !== iframe.current?.contentWindow) {
         return;
@@ -56,7 +58,22 @@ export const StorybookPreview = ({
 
     window.addEventListener('message', onMessage);
     setPreviewSrc(src);
-    return () => window.removeEventListener('message', onMessage);
+
+    if (previewHostIsLocal) {
+      void fetch(preview.origin, {
+        mode: 'no-cors',
+        signal: availabilityController.signal,
+      }).catch(() => {
+        if (!availabilityController.signal.aborted) {
+          setStatus(current => current === 'loading' ? 'error' : current);
+        }
+      });
+    }
+
+    return () => {
+      availabilityController.abort();
+      window.removeEventListener('message', onMessage);
+    };
   }, [attempt, src]);
 
   useEffect(() => {
@@ -112,13 +129,28 @@ export const StorybookPreview = ({
         </div>
       ) : null}
       {status === 'error' ? (
-        <div className='absolute inset-0 grid place-content-center justify-items-center gap-3 px-4 text-center'>
-          <p role='status' className='text-sm text-muted-foreground'>Storybook preview could not be loaded.</p>
+        <div className='absolute inset-0 grid place-content-center justify-items-center gap-4 bg-[radial-gradient(circle_at_center,rgba(255,71,133,0.08),transparent_58%)] px-6 text-center'>
+          <span
+            aria-hidden='true'
+            className='relative grid size-14 place-items-center rounded-2xl border border-[#ff4785]/25 bg-[#ff4785]/10 text-[#ff4785] shadow-[0_12px_40px_rgba(255,71,133,0.08)]'
+          >
+            <PanelsTopLeft className='size-6' strokeWidth={1.6} />
+            <span className='absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full border-2 border-[#0a0a0a] bg-[#27272a] text-zinc-300'>
+              <X className='size-3' strokeWidth={2} />
+            </span>
+          </span>
+          <div className='grid gap-1.5'>
+            <p role='status' className='text-sm font-medium text-foreground'>Storybook is unavailable</p>
+            <p className='max-w-xs text-xs leading-5 text-muted-foreground'>
+              The UI evidence server did not respond.
+            </p>
+          </div>
           <button
-            className='rounded-md border border-border/60 px-3 py-1.5 text-sm text-foreground hover:border-primary/50'
+            className='inline-flex items-center gap-2 rounded-full border border-border/60 bg-background/45 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-[#ff4785]/40 hover:bg-[#ff4785]/5'
             onClick={resetPreview}
             type='button'
           >
+            <RotateCcw className='size-3.5' />
             Retry preview
           </button>
         </div>

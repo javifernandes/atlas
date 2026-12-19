@@ -8,12 +8,12 @@ import { createAtlasOntahiApplication } from './atlas-application';
 describe('AtlasWorkspace.askPlans', () => {
   it('supplies bounded Plan context and accepts citations from it', async () => {
     const generate = vi.fn(async request => {
-      const context = JSON.parse(request.context) as { plans: Array<{ id: string; path: string }> };
-      const cited = context.plans[0]!;
+      const context = JSON.parse(request.context) as { documents: Array<{ id: string; path: string }> };
+      const cited = context.documents[0]!;
       return {
         answer: 'Workspace ownership is the authorization boundary.',
         citations: [
-          { planId: cited.id, path: cited.path, title: 'Workspace Ownership' },
+          { documentId: cited.id, path: cited.path, title: 'Workspace Ownership' },
         ],
       };
     });
@@ -90,7 +90,7 @@ describe('AtlasWorkspace.askPlans', () => {
       generate: vi.fn(async () => ({
         answer: 'An unrelated Plan answers this.',
         citations: [{
-          planId: 'plan:atlas://plans/not-supplied',
+          documentId: 'plan:atlas://plans/not-supplied',
           path: 'atlas://plans/not-supplied',
           title: 'Not supplied',
         }],

@@ -657,8 +657,8 @@ const selection: Selection = Selection.references(Book, refs);
     renderExplorer({ value: { ...snapshot, nodes: [...snapshot.nodes, interactionNode] } });
 
     const details = screen.getByRole('region', { name: 'Interaction details' });
-    expect(details).toHaveClass('h-full');
-    expect(details).toHaveClass('overflow-y-auto');
+    expect(details).toHaveClass('min-h-full');
+    expect(details).toHaveClass('overflow-visible');
     expect(within(details).getByText('Decide which observed contributors should receive access.')).toBeInTheDocument();
     expect(within(details).getByText('Workspace Owner')).toBeInTheDocument();
     expect(within(details).getByText('not defined')).toBeInTheDocument();
@@ -1666,6 +1666,93 @@ Second readable paragraph.`,
     ).toBeInTheDocument();
   });
 
+  it('keeps the complete item document and section navigation beside the Map', () => {
+    globalThis.history.replaceState({}, '', '/internal/plans');
+    const value = {
+      ...snapshot,
+      nodes: snapshot.nodes.map(node =>
+        node.id === 'item-a'
+          ? {
+              ...node,
+              markdown: `## Definition
+
+Item A semantic definition. See [[atlas:item-c|Item C]].
+
+## Behaviors
+
+Item A behavior details.`,
+            }
+          : node,
+      ),
+    };
+
+    renderExplorer({ value });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Item A' }), { key: 'Enter' });
+
+    let inspector = screen.getByRole('complementary', { name: 'Item A inspector' });
+    const viewNavigation = within(inspector).getByRole('navigation', {
+      name: 'Inspector views',
+    });
+    const sectionNavigation = within(inspector).getByRole('navigation', {
+      name: 'Description sections',
+    });
+
+    expect(within(viewNavigation).getByRole('button', { name: 'description' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(inspector).getByText(/Item A semantic definition/)).toBeInTheDocument();
+    expect(within(inspector).getByText('Item A behavior details.')).toBeInTheDocument();
+    expect(within(sectionNavigation).getByRole('button', { name: 'Definition' })).toBeInTheDocument();
+    expect(within(sectionNavigation).getByRole('button', { name: 'Behaviors' })).toBeInTheDocument();
+    expect(within(inspector).getByRole('button', { name: 'Open full detail' })).toBeInTheDocument();
+    expect(within(inspector).getByRole('button', { name: 'Back in inspector' })).toBeDisabled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(within(inspector).getByRole('button', { name: 'Item C' }));
+    inspector = screen.getByRole('complementary', { name: 'Item C inspector' });
+    expect(within(inspector).getByText('Item C overview text.')).toBeInTheDocument();
+    expect(within(inspector).getByRole('button', { name: 'Back in inspector' })).toBeEnabled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(within(inspector).getByRole('button', { name: 'Back in inspector' }));
+    inspector = screen.getByRole('complementary', { name: 'Item A inspector' });
+    expect(within(inspector).getByText(/Item A semantic definition/)).toBeInTheDocument();
+
+    fireEvent.keyDown(within(inspector).getByRole('separator', { name: 'Resize inspector' }), {
+      key: 'ArrowLeft',
+    });
+    expect(inspector).toHaveStyle({ width: `${Math.min(820, globalThis.innerWidth * 0.72)}px` });
+
+    fireEvent.click(within(viewNavigation).getByRole('button', { name: 'context' }));
+
+    expect(within(inspector).queryByText('Item A semantic definition.')).not.toBeInTheDocument();
+    expect(within(inspector).getByRole('heading', { name: 'Structure' })).toBeInTheDocument();
+    expect(within(viewNavigation).getByRole('button', { name: 'context' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(
+      within(inspector).queryByRole('navigation', { name: 'Description sections' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('records Map selections in the inspector navigation history', () => {
+    globalThis.history.replaceState({}, '', '/internal/plans');
+    renderExplorer();
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Item A' }), { key: 'Enter' });
+    let inspector = screen.getByRole('complementary', { name: 'Item A inspector' });
+    expect(within(inspector).getByRole('button', { name: 'Back in inspector' })).toBeDisabled();
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Item C' }), { key: 'Enter' });
+    inspector = screen.getByRole('complementary', { name: 'Item C inspector' });
+    expect(within(inspector).getByRole('button', { name: 'Back in inspector' })).toBeEnabled();
+
+    fireEvent.click(within(inspector).getByRole('button', { name: 'Back in inspector' }));
+    expect(screen.getByRole('complementary', { name: 'Item A inspector' })).toBeInTheDocument();
+  });
+
   it('shows direct and total descendant counts on collapsed branches', () => {
     globalThis.history.replaceState({}, '', '/internal/plans');
     const value: PlanWorkstreamSnapshot = {
@@ -1706,6 +1793,46 @@ Second readable paragraph.`,
 
     expect(toggle).toHaveTextContent('1 / 1');
     expect(toggle).toHaveAttribute('title', '1 direct child / 1 total descendant');
+  });
+
+  it('navigates the visible map tree with the arrow keys', async () => {
+    globalThis.history.replaceState({}, '', '/internal/plans');
+    const value: PlanWorkstreamSnapshot = {
+      ...snapshot,
+      edges: [
+        {
+          id: 'parent-item-to-item-a',
+          from: 'parent-item',
+          to: 'item-a',
+          kind: 'contains',
+        },
+        {
+          id: 'parent-item-to-item-c',
+          from: 'parent-item',
+          to: 'item-c',
+          kind: 'contains',
+        },
+      ],
+    };
+
+    renderExplorer({ value });
+
+    const parent = screen.getByRole('button', { name: 'Parent Item' });
+    const firstChild = screen.getByRole('button', { name: 'Item A' });
+    const secondChild = screen.getByRole('button', { name: 'Item C' });
+
+    expect(parent).toHaveAttribute('tabindex', '0');
+    expect(firstChild).toHaveAttribute('tabindex', '-1');
+
+    parent.focus();
+    fireEvent.keyDown(parent, { key: 'ArrowRight' });
+    await waitFor(() => expect(firstChild).toHaveFocus());
+
+    fireEvent.keyDown(firstChild, { key: 'ArrowDown' });
+    await waitFor(() => expect(secondChild).toHaveFocus());
+
+    fireEvent.keyDown(secondChild, { key: 'ArrowLeft' });
+    await waitFor(() => expect(parent).toHaveFocus());
   });
 
   it('opens the search palette with Command-K and renders URI schemes as source badges', async () => {

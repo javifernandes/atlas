@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { InteractionEvidence, StorybookPreview } from './interaction-evidence';
@@ -8,6 +8,7 @@ const previousStorybookUrl = process.env.NEXT_PUBLIC_ATLAS_STORYBOOK_URL;
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   if (previousStorybookUrl === undefined) {
     delete process.env.NEXT_PUBLIC_ATLAS_STORYBOOK_URL;
   } else {
@@ -136,7 +137,7 @@ describe('Storybook preview loading', () => {
     render(<StorybookPreview src={src} title='Review proposal' />);
     const first = screen.getByTitle('Review proposal');
     act(() => vi.advanceTimersByTime(15_000));
-    expect(screen.getByRole('status')).toHaveTextContent('could not be loaded');
+    expect(screen.getByRole('status')).toHaveTextContent('Storybook is unavailable');
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry preview' }));
     const retried = screen.getByTitle('Review proposal');
@@ -146,5 +147,24 @@ describe('Storybook preview loading', () => {
     fireEvent.load(retried);
     act(() => vi.advanceTimersByTime(1_200));
     expect(retried).not.toHaveClass('invisible');
+  });
+
+  it('replaces an unreachable local preview with a dark error surface', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Connection refused')));
+
+    render(
+      <StorybookPreview
+        src='http://localhost:6006/iframe.html?id=todo-list-creation'
+        title='Review proposal'
+      />,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Storybook is unavailable'),
+    );
+    expect(screen.getByText(/The UI evidence server did not respond/)).toBeVisible();
+    expect(screen.queryByText(/semantic model remains available/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry preview' })).toBeVisible();
+    expect(screen.getByTitle('Review proposal')).toHaveClass('invisible');
   });
 });
