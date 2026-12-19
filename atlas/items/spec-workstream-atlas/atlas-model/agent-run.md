@@ -44,6 +44,8 @@ turn ID into `ref.turnId`. Neither identifies a durable Atlas record. Overlappin
 streams verify that one adapter keeps each delegation's request, events and output separate.
 After an inconclusive capture at `e0bebf7`, the hosted smoke at `a6ec293` returned two valid
 records with status `error`. Neither supplied a session ID, root turn ID or observed marker.
+At `ec8cb09` both probes reported `network` errors without IDs or observed markers.
+The earlier errors remain unclassified.
 Distinct hosted sessions and turns, workspace separation and independent conversation
 context remain unverified.
 

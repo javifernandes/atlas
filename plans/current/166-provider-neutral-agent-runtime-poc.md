@@ -292,6 +292,12 @@ reported `error` with null session IDs, turn IDs and observed markers. Client la
 reached the provider, whether execution overlapped or what was spent. The hosted session,
 workspace and conversation checks remain open.
 
+After diagnostics were added, one invocation at `ec8cb09` exited with code 1. Both records
+validated and reported `error` in the `network` category, with null session IDs, turn IDs
+and observed markers. Client latencies were 24 ms and 5,031 ms. This category applies only
+to this invocation. It does not identify the underlying cause, provider receipt, overlap or
+actual spend. Hosted isolation remains unverified.
+
 Before the final environment guard, a loopback API fixture exercised the command with two outstanding requests. It accepted
 matching results and rejected duplicate session or turn IDs, swapped markers, unexpected
 output and API errors. The fixture made no paid request. Queueing ordinary delayed input by default
