@@ -901,6 +901,19 @@ const selection: Selection = Selection.references(Book, refs);
       'aria-selected',
       'true',
     );
+    const stateGraph = await within(behavior).findByRole('region', {
+      name: 'Entity state graph',
+    });
+    expect(stateGraph).toHaveClass('overflow-hidden');
+    expect(within(stateGraph).getByRole('button', {
+      name: 'Zoom out entity state graph',
+    })).toBeInTheDocument();
+    expect(within(stateGraph).getByRole('button', {
+      name: 'Fit entity state graph',
+    })).toBeInTheDocument();
+    expect(within(stateGraph).getByRole('button', {
+      name: 'Zoom in entity state graph',
+    })).toBeInTheDocument();
 
     await user.click(await within(behavior).findByRole('button', { name: 'Accept' }));
 
