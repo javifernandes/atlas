@@ -46,6 +46,9 @@ After an inconclusive capture at `e0bebf7`, the hosted smoke at `a6ec293` return
 records with status `error`. Neither supplied a session ID, root turn ID or observed marker.
 At `ec8cb09` both probes reported `network` errors without IDs or observed markers.
 The earlier errors remain unclassified.
+In a fresh Cloud task at `01bd00f`, two concurrent client starts again returned `network`
+errors (5,065 ms and 51 ms) without IDs or observed markers. Neither result confirms
+provider receipt or overlap. The peer-file checks yielded no evidence for this fixture.
 Distinct hosted sessions and turns, workspace separation and independent conversation
 context remain unverified.
 

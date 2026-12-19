@@ -302,3 +302,23 @@ Before the final environment guard, a loopback API fixture exercised the command
 matching results and rejected duplicate session or turn IDs, swapped markers, unexpected
 output and API errors. The fixture made no paid request. Queueing ordinary delayed input by default
 and explicit steering remain separate future behaviors.
+
+### Fresh Cloud task at `01bd00f`
+
+An unauthenticated GET to the models endpoint returned HTTP 401 with valid TLS. This
+established reachability for that GET alone. The locked SDK was absent from the read-only
+cache. A frozen install with a temporary writable pnpm store restored it. All 42 focused
+tests, formatting, typecheck and offline collector checks passed.
+
+One authorized invocation launched two concurrent starts on the client with a 25-cent
+limit per session and no retries. The CLI exited 1. The collector validated both records.
+
+| Probe | Expected marker | Observed | Session ID | Root turn ID | Status | Category | Client latency |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | `80397c3a-b8c1-4ca5-9a5f-be3573c6957c` | null | null | null | error | network | 5,065 ms |
+| 1 | `8cf315b6-dc0f-4977-8219-4ca57ede20c9` | null | null | null | error | network | 51 ms |
+
+Neither record establishes that the provider received a request or that the hosted turns
+overlapped. The marker and peer-file checks yielded no evidence for this fixture. Workspace
+and conversation isolation remain unverified. The error category does not identify the
+cause, and the configured limits do not establish actual spend.
