@@ -53,9 +53,8 @@ before adding persistence or UI.
    resource evidence; the POC should relate to these rather than duplicate them.
 5. The current Pro subscription provides a monthly API credit grant, allowing a bounded hosted
    experiment without establishing Atlas billing semantics yet.
-6. An Agents API runtime client is not one exclusive agent process. Independent provider sessions
-   can execute concurrently with isolated conversation state and hosted environments; only input
-   sent to the same active session can steer its current root turn.
+6. A runtime client can issue concurrent session requests. Hosted workspace and conversation
+   isolation need separate provider evidence.
 
 ## Scope
 
@@ -159,8 +158,11 @@ new run and provider session. Atlas should default delayed answers and ordinary 
 - [ ] Decide the smallest durable run record needed for recovery and board projection.
 - [ ] Decide how a run is launched from an Atlas Session without equating the two identities.
 - [ ] Shape the first `Implement with an agent` Interaction and its approval boundary.
-- [ ] Prove two concurrently started runs receive distinct provider sessions, turns, hosted
-      environments, and conversation context.
+- [x] Prove overlapping starts on one adapter use separate create requests and keep session IDs,
+      root turns, events and outputs independent with an injected client.
+- [x] Verify distinct hosted sessions and root turns plus workspace isolation through concurrent
+      peer-file checks against the provider.
+- [ ] Verify independent conversation context separately from session and workspace identity.
 - [ ] Define Atlas input intent (`queue`, explicit `steer`, or `fork`) and make delayed participant
       answers default to `queue`.
 - [ ] Define conservative workspace admission and repository concurrency keys before allowing two
@@ -263,3 +265,77 @@ may steer that turn, so Atlas must preserve user intent rather than forward ever
 Delayed Interaction answers and ordinary follow-ups queue by default; steering is explicit, while
 independent work forks into a new Agent Run and provider session. Branches, Pull Requests,
 deployments, and other mutable targets still need admission keys or isolated worktrees.
+
+### Concurrent starts — adapter evidence and hosted check
+
+The injected client in `src/atlas/agents/openai-agents-runtime.test.ts` holds the first stream
+open after its output until the second run returns. Each request contains only its own task
+and the shared definition. Both results retain their own session, root turn and exact event
+sequence. The adapter already keeps these values local to each start.
+
+Run `pnpm agent:smoke:concurrent` explicitly with `OPENAI_API_KEY` and `OPENAI_AGENT_MODEL`
+in the task environment. This command loads no environment file and sets a 25-cent limit
+per session (50 cents combined).
+Each task writes a private random marker to its own file, checks for the peer file and reads
+its own file. Acceptance requires two completed outcomes, distinct session and turn IDs and
+exact marker replies. Latency is measured by the client. A reply is indirect evidence of
+filesystem behavior and cannot establish provider scheduling or complete context isolation.
+
+The initial preflight found both variables absent. A later preflight at `e0bebf7` found both
+present. The concurrent smoke ran once. The external output filter could not validate the
+report, so the pipeline exited with code 1. The CLI exit status was not captured separately.
+No per-session evidence was recovered from that attempt.
+
+A separately authorized invocation at `a6ec293` used the package script's Node entry point
+once. The CLI exited with code 1 and the collector validated both JSON records. Both probes
+reported `error` with null session IDs, turn IDs and observed markers. Client latencies were
+26 ms and 5,029 ms. The report gives no cause and cannot establish whether either request
+reached the provider, whether execution overlapped or what was spent. The hosted session,
+workspace and conversation checks remain open.
+
+After diagnostics were added, one invocation at `ec8cb09` exited with code 1. Both records
+validated and reported `error` in the `network` category, with null session IDs, turn IDs
+and observed markers. Client latencies were 24 ms and 5,031 ms. This category applies only
+to this invocation. It does not identify the underlying cause, provider receipt, overlap or
+actual spend. Hosted isolation remains unverified.
+
+Before the final environment guard, a loopback API fixture exercised the command with two outstanding requests. It accepted
+matching results and rejected duplicate session or turn IDs, swapped markers, unexpected
+output and API errors. The fixture made no paid request. Queueing ordinary delayed input by default
+and explicit steering remain separate future behaviors.
+
+### Fresh Cloud task at `01bd00f`
+
+An unauthenticated GET to the models endpoint returned HTTP 401 with valid TLS. This
+established reachability for that GET alone. The locked SDK was absent from the read-only
+cache. A frozen install with a temporary writable pnpm store restored it. All 42 focused
+tests, formatting, typecheck and offline collector checks passed.
+
+One authorized invocation launched two concurrent starts on the client with a 25-cent
+limit per session and no retries. The CLI exited 1. The collector validated both records.
+
+| Probe | Expected marker | Observed | Session ID | Root turn ID | Status | Category | Client latency |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | `80397c3a-b8c1-4ca5-9a5f-be3573c6957c` | null | null | null | error | network | 5,065 ms |
+| 1 | `8cf315b6-dc0f-4977-8219-4ca57ede20c9` | null | null | null | error | network | 51 ms |
+
+Neither record establishes that the provider received a request or that the hosted turns
+overlapped. The marker and peer-file checks yielded no evidence for this fixture. Workspace
+and conversation isolation remain unverified. The error category does not identify the
+cause, and the configured limits do not establish actual spend.
+
+### Local hosted concurrency proof
+
+The same API key and `gpt-6-luna` first completed the existing single-session smoke locally,
+isolating the earlier Cloud failures to that environment or network path. The first local
+concurrent invocation then exposed a harness false negative: both sessions completed with distinct
+session and root-turn IDs, but one agent emitted a progress message before returning its marker.
+The smoke had compared the complete concatenated output to the marker even though the final output
+line was exact.
+
+The harness now accepts only an exact generated marker on the final non-empty line. It neither
+prints nor searches arbitrary free-form output. A second and final local concurrent invocation
+completed both runs with distinct session and root-turn IDs in 11,538 ms and 11,637 ms. Each run
+returned its own exact marker and reported the peer file absent, providing provider evidence that
+the two hosted workspaces were isolated while the turns overlapped. This does not by itself prove
+complete conversation-context isolation, which remains a separate checkpoint.

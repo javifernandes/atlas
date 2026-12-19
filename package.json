@@ -22,6 +22,7 @@
     "db:reconcile:workspace": "node --env-file-if-exists=.env.local --import tsx scripts/atlas-workspace-reconcile.ts",
     "db:rebuild": "node --env-file-if-exists=.env.local --import tsx scripts/atlas-reconcile.ts rebuild",
     "agent:smoke": "node --env-file-if-exists=.env.local --import tsx scripts/atlas-agent-smoke.ts",
+    "agent:smoke:concurrent": "node --import tsx scripts/atlas-agent-concurrent-smoke.ts",
     "dev:seed:invitation-candidate": "node --env-file-if-exists=.env.local --import tsx scripts/atlas-dev-invitation-fixture.ts seed",
     "dev:cleanup:invitation-candidate": "node --env-file-if-exists=.env.local --import tsx scripts/atlas-dev-invitation-fixture.ts cleanup",
     "dev:seed:invitation-recipient": "node --env-file-if-exists=.env.local --import tsx scripts/atlas-dev-invitation-fixture.ts seed-recipient",
