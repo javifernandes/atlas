@@ -471,6 +471,15 @@ export const PlanWorkstreamExplorer = ({
     [canvasNodeIds, fullNodeId, fullNodeTabsById, revealNodePath, selectedNodeId],
   );
 
+  const openSearchResult = (nodeId: string) => {
+    if (!fullNodeId && atlasView === 'map' && canvasNodeIds.has(nodeId)) {
+      selectNode(nodeId, { focus: true });
+      return;
+    }
+
+    openFullNode(nodeId);
+  };
+
   const closeFullNode = () => {
     setFullNodeId(null);
     setFullNodeHistoryIds([]);
@@ -904,7 +913,7 @@ export const PlanWorkstreamExplorer = ({
         })}
       </div>
 
-      <AtlasSearch nodes={referenceNodes} onOpenNode={openFullNode} />
+      <AtlasSearch nodes={referenceNodes} onOpenNode={openSearchResult} />
 
       {atlasView === 'map' ? (
         <AtlasMapControls
