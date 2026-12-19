@@ -948,6 +948,7 @@ export const PlanWorkstreamExplorer = ({
               ? (semanticSignalsByTargetId.get(selectedNodeWithContent.semanticId) ?? [])
               : []
           }
+          workspaceId={workspaceId}
         />
       ) : null}
 
