@@ -171,6 +171,23 @@ new run and provider session. Atlas should default delayed answers and ordinary 
 - [ ] Move or reimplement the runtime seam in Ontahí only after its cross-runtime contract is
       evidenced; keep Atlas-specific launch, board, Pull Request and acceptance behavior here.
 
+### Slice 4 — first durable Plan delegation
+
+- [x] Expose one authorized `AtlasWorkspace.startPlanAgent` bridge Operation with the Plan as its
+      durable Task subject.
+- [x] Reuse Ontahí Task Run storage for queued, running, and terminal lifecycle instead of adding
+      an Atlas-specific Agent Run table.
+- [x] Keep provider session and turn IDs inside the terminal normalized result as opaque evidence.
+- [x] Compose the OpenAI Agents adapter from server-only environment configuration with a bounded
+      per-session spend limit.
+- [x] Bound the provider task with the selected Plan source and caller task while treating Plan
+      Markdown as untrusted context.
+- [ ] Replace the in-process Task Runtime with a recoverable worker before claiming execution
+      survives host termination.
+- [ ] Project Plan-subject Task Runs into the first Atlas Plan status surface.
+- [ ] Move agent credentials from the server-wide POC configuration to a governed Workspace Agent
+      Connection.
+
 ## Verification
 
 1. Runtime contract and tests contain no OpenAI-specific vocabulary outside the adapter.
@@ -198,6 +215,10 @@ new run and provider session. Atlas should default delayed answers and ordinary 
    requires an explicit provider session locator owned by the Agent Run.
 9. Ordinary participant replies queue behind an active root turn. Steering is an explicit control
    action because it changes work already in progress.
+10. Reuse Ontahí Task Run as the first durable operational identity. Atlas Agent Run remains a
+    product projection over that run plus opaque provider evidence, not a second job table.
+11. The first bridge uses the in-process Task Runtime: it persists lifecycle and returns `queued`
+    immediately, but it does not yet promise recovery after host termination.
 
 ## Open Questions
 
@@ -339,3 +360,18 @@ completed both runs with distinct session and root-turn IDs in 11,538 ms and 11,
 returned its own exact marker and reported the peer file absent, providing provider evidence that
 the two hosted workspaces were isolated while the turns overlapped. This does not by itself prove
 complete conversation-context isolation, which remains a separate checkpoint.
+
+### First durable Plan delegation
+
+`AtlasWorkspace.startPlanAgent` now launches as an Ontahí durable Operation with the selected Plan
+as Task subject. Invocation returns a queued Task Run immediately; the in-process Task Runtime
+persists running and terminal snapshots through the existing in-memory or PostgreSQL Task Storage.
+The terminal result retains the normalized provider, opaque session and turn IDs, status, and
+bounded output. No `atlas_agent_runs` table was introduced.
+
+The server composes the OpenAI adapter only when `OPENAI_API_KEY` and `OPENAI_AGENT_MODEL` exist and
+applies `OPENAI_AGENT_MAX_SPEND_CENTS`, defaulting to 25 cents. The Operation authorizes Workspace
+owners and collaborators, verifies that the Plan's Source is active in that Workspace, and supplies
+the Plan Markdown as explicitly untrusted context. This checkpoint establishes durable identity
+and asynchronous launch, not recoverable execution, UI monitoring, continuation, repository
+checkout, or Pull Request automation.

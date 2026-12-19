@@ -12,6 +12,7 @@ import {
 } from '@ontahi/core/runtime/server';
 import { createPostgresDataGraphStorage } from '@ontahi/postgres/data-graph';
 import { createPostgresTaskStorage } from '@ontahi/postgres/tasks';
+import type { AgentRuntime } from '../agents/agent-runtime';
 import { Effect } from 'effect';
 import type { Pool } from 'pg';
 
@@ -296,6 +297,7 @@ const retainEvidenceFromFailedSources = (input: {
 };
 
 export const createAtlasPostgresApplication = (input: {
+  agentRuntime?: AgentRuntime;
   assistantProvider?: NonNullable<AtlasWorkspaceCapabilities['runtime']['assistant']>['provider'];
   invalidatePresentation?: () => void;
   loadProjection: (
@@ -320,6 +322,7 @@ export const createAtlasPostgresApplication = (input: {
 
   const capabilities: AtlasCapabilities = {
     runtime: {
+      ...(input.agentRuntime ? { agent: { runtime: input.agentRuntime } } : {}),
       ...(input.assistantProvider ? { assistant: {
         provider: input.assistantProvider,
         authorize: (userId, workspaceId) =>

@@ -5,6 +5,7 @@ import { githubRepositoryCacheTag } from '../github/repository';
 import { createAtlasPostgresComposition, getAtlasRepoRoot } from './atlas-postgres-composition';
 import { loadAtlasProjectionInput } from './load-atlas-projection';
 import { createAtlasModelProvider } from './model-provider';
+import { createAtlasAgentRuntime } from './agent-provider';
 import {
   registerLocalWorkspace,
   unregisterLocalWorkspace,
@@ -50,6 +51,7 @@ const createMemoryComposition = async () => {
   const projection = await loadAtlasProjectionInput({ repoRoot: getAtlasRepoRoot() });
 
   return createAtlasOntahiApplication(projection.records, {
+    agentRuntime: createAtlasAgentRuntime() ?? undefined,
     assistantProvider: createAtlasModelProvider() ?? undefined,
     loadedSourceRevisions: projection.sourceRevisions,
     observedPullRequests: projection.observedPullRequests,
