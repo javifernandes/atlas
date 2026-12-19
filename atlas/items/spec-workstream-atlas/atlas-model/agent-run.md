@@ -63,3 +63,8 @@ the delegated Atlas Plan. The durable Operation returns a queued run immediately
 records its lifecycle. Its terminal result carries opaque provider session and turn references.
 Atlas does not introduce a parallel Agent Run table. The current in-process Task Runtime persists
 observation but is not yet a claim of recovery after host termination.
+
+Atlas first projects this lifecycle inside the Plan detail that launched it: an `Implement with
+agent` affordance starts the durable Operation and observes the returned Task Run through Ontahí's
+runtime transport. Cross-navigation and cross-client rehydration require a separate Plan-subject
+monitoring query; the launch-local projection is not the eventual Agent dashboard.

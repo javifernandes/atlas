@@ -191,6 +191,7 @@ const WorkspacePage = async ({ params, searchParams }: WorkspacePageProps) => {
           ),
         }}
         workspaceSlug={workspace.slug}
+        workspaceId={workspace.id}
       />
       <AuthControl
         authAvailable={access.authAvailable}

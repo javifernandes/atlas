@@ -184,7 +184,9 @@ new run and provider session. Atlas should default delayed answers and ordinary 
       Markdown as untrusted context.
 - [ ] Replace the in-process Task Runtime with a recoverable worker before claiming execution
       survives host termination.
-- [ ] Project Plan-subject Task Runs into the first Atlas Plan status surface.
+- [x] Add the first Plan-local `Implement with agent` control and live status/result projection for
+      the run launched in the current client.
+- [ ] Rehydrate existing Plan-subject Task Runs after navigation, reload, or another client launch.
 - [ ] Move agent credentials from the server-wide POC configuration to a governed Workspace Agent
       Connection.
 
@@ -375,3 +377,9 @@ owners and collaborators, verifies that the Plan's Source is active in that Work
 the Plan Markdown as explicitly untrusted context. This checkpoint establishes durable identity
 and asynchronous launch, not recoverable execution, UI monitoring, continuation, repository
 checkout, or Pull Request automation.
+
+The Plan detail header now exposes `Implement with agent` for authenticated Workspace views. A
+bounded task editor launches the durable Operation and Ontahí's client hook observes queued,
+running, waiting, failed, cancelled, and completed state without application-owned polling. The
+surface shows the normalized terminal output for the run it launched. It does not yet rehydrate an
+older or separately launched Plan run after reload; that monitoring query remains the next slice.
