@@ -280,8 +280,13 @@ its own file. Acceptance requires two completed outcomes, distinct session and t
 exact marker replies. Latency is measured by the client. A reply is indirect evidence of
 filesystem behavior and cannot establish provider scheduling or complete context isolation.
 
-Hosted verification is blocked. Both `OPENAI_API_KEY` and `OPENAI_AGENT_MODEL` were absent.
+The initial preflight found both variables absent. A later preflight at `e0bebf7` found both
+present. The concurrent smoke ran once. The external output filter could not validate the
+report, so the pipeline exited with code 1. The CLI exit status was not captured separately.
+No per-session evidence was recovered and the command was not retried. Hosted verification
+remains open.
+
 Before the final environment guard, a loopback API fixture exercised the command with two outstanding requests. It accepted
 matching results and rejected duplicate session or turn IDs, swapped markers, unexpected
-output and API errors. No paid request was made. Queueing ordinary delayed input by default
+output and API errors. The fixture made no paid request. Queueing ordinary delayed input by default
 and explicit steering remain separate future behaviors.
