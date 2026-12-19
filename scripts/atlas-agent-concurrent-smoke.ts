@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { createOpenAIAgentsRuntime } from '../src/atlas/agents/openai-agents-runtime';
+import { smokeError } from './atlas-agent-smoke-error';
 
 const model = process.env.OPENAI_AGENT_MODEL?.trim();
 if (!model || !process.env.OPENAI_API_KEY?.trim()) {
@@ -30,19 +31,13 @@ printf '%s' '${expected}' > proof-${index}.txt && sleep 2 && if test -e proof-${
       sessionId: opaqueId(ref.runId),
       turnId: opaqueId(ref.turnId),
       status: outcome.status,
+      ...(outcome.status === 'failed' ? { errorCategory: 'unknown' } : {}),
       expected,
       observed,
       latencyMs: Math.round(performance.now() - started),
     };
-  } catch {
-    return {
-      sessionId: null,
-      turnId: null,
-      status: 'error',
-      expected,
-      observed: null,
-      latencyMs: Math.round(performance.now() - started),
-    };
+  } catch (error) {
+    return smokeError(error, expected, Math.round(performance.now() - started));
   }
 };
 
