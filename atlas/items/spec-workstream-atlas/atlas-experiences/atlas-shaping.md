@@ -10,6 +10,7 @@ supports:
   - spec-workstream-atlas.semantic-source
   - spec-workstream-atlas.assisted-editing
   - spec-workstream-atlas.atlas-experiences.history-and-evolution
+  - spec-workstream-atlas.atlas-experiences.theory-building.reconstruction
   - spec-workstream-atlas.operating-practice.archaeological-reading
 relatedPlans:
   - plans/backlog/105-atlas-shaping.md
@@ -26,3 +27,7 @@ Re-shaping is one mode of Atlas Shaping: revisiting an atlas item after code, pl
 The first useful slice should focus on reconstructing the evolution of one selected atlas item from plans and atlas source. Later slices can run automatically from GitHub pushes and PR merges.
 
 The same relationship data should support item-scoped planning boards: when a user enters one atlas item, Atlas can show past materialized work, current branches, next/backlog branches, and future signals for that local sphere instead of forcing every project into one global board.
+
+Atlas Shaping can materialize the reviewable model changes produced through
+[[spec-workstream-atlas.atlas-experiences.theory-building|Theory Building]]. It does not own the
+epistemic process that produced them.

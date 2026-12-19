@@ -128,7 +128,7 @@ export const createAtlasWorkspaceModelProviderResolver = (input: {
       if (input.fallback) return input.fallback;
       return yield* Effect.fail({
         reason: 'assistant_unavailable',
-        message: 'The Atlas Plan assistant is not configured.',
+        message: 'The Atlas assistant is not configured.',
       });
     }
     if (!input.secretStore) {

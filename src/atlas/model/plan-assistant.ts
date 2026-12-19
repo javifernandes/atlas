@@ -13,7 +13,7 @@ export const AtlasPlanAssistantInputSchema = graphSchema.object({
 });
 
 export const AtlasPlanAssistantCitationSchema = graphSchema.object({
-  planId: field.id(),
+  documentId: field.id(),
   path: field.nonEmptyString({ trim: true }),
   title: field.nonEmptyString({ trim: true }),
 });
@@ -59,7 +59,7 @@ const searchTerms = (question: string) =>
     term => !['about', 'como', 'con', 'del', 'los', 'para', 'que', 'the', 'una', 'what'].includes(term),
   );
 
-export const retrieveRelevantPlanDocuments = (
+export const retrieveRelevantAssistantDocuments = (
   question: string,
   documents: AtlasPlanAssistantDocument[],
 ) => {

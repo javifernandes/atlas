@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { boundAssistantDocuments, retrieveRelevantPlanDocuments } from './plan-assistant';
+import { boundAssistantDocuments, retrieveRelevantAssistantDocuments } from './plan-assistant';
 
 const document = (id: string, title: string, markdown: string) => ({
   id,
@@ -10,9 +10,9 @@ const document = (id: string, title: string, markdown: string) => ({
   markdown,
 });
 
-describe('Atlas Plan assistant context', () => {
+describe('Atlas assistant context', () => {
   it('retrieves lexical matches and bounds documents and total characters', () => {
-    const retrieved = retrieveRelevantPlanDocuments('workspace security', [
+    const retrieved = retrieveRelevantAssistantDocuments('workspace security', [
       document('unrelated', 'Viewer polish', 'Colors and layout'),
       document('workspace', 'Workspace ownership', 'Membership security boundary'),
       document('security', 'Security follow-up', 'Workspace authorization'),

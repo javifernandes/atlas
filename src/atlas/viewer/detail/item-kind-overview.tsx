@@ -1,5 +1,7 @@
 import {
   ArrowRight,
+  Check,
+  ChevronDown,
   CircleDashed,
   ExternalLink,
   X,
@@ -8,6 +10,7 @@ import {
   Fragment,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -404,8 +407,10 @@ const ActivityNodeInspector = ({
   node: ActivityGraphLensNode;
   onClose?: () => void;
 }) => {
+  const storyPickerRef = useRef<HTMLDivElement>(null);
   const references = [...node.reads, ...node.presents];
   const [selectedStoryId, setSelectedStoryId] = useState<string>();
+  const [storyPickerOpen, setStoryPickerOpen] = useState(false);
   const stories = getStorybookEvidenceForItem(context.sourceNode.semanticId ?? '')
     .filter(story => story.activity === node.id)
     .flatMap(story => {
@@ -413,6 +418,26 @@ const ActivityNodeInspector = ({
       return src ? [{ ...story, src }] : [];
     });
   const story = stories.find(candidate => candidate.id === selectedStoryId) ?? stories[0];
+
+  useEffect(() => {
+    if (!storyPickerOpen) return;
+
+    const closePicker = (event: PointerEvent) => {
+      if (!storyPickerRef.current?.contains(event.target as Node)) {
+        setStoryPickerOpen(false);
+      }
+    };
+    const closePickerWithEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setStoryPickerOpen(false);
+    };
+
+    globalThis.addEventListener('pointerdown', closePicker);
+    globalThis.addEventListener('keydown', closePickerWithEscape);
+    return () => {
+      globalThis.removeEventListener('pointerdown', closePicker);
+      globalThis.removeEventListener('keydown', closePickerWithEscape);
+    };
+  }, [storyPickerOpen]);
 
   return (
     <section
@@ -441,18 +466,57 @@ const ActivityNodeInspector = ({
         {story ? (
           <div className='mt-5 grid gap-2'>
             {stories.length > 1 ? (
-              <label className='grid gap-1 text-xs text-muted-foreground'>
-                Storybook story
-                <select
-                  className='rounded-md border border-border/60 bg-background px-2 py-1.5 text-sm text-foreground'
-                  onChange={event => setSelectedStoryId(event.target.value)}
-                  value={story.id}
+              <div ref={storyPickerRef} className='relative grid gap-1.5 text-xs text-muted-foreground'>
+                <span>Storybook story</span>
+                <button
+                  type='button'
+                  aria-expanded={storyPickerOpen}
+                  aria-haspopup='listbox'
+                  className='flex w-full items-center justify-between gap-3 rounded-lg border border-border/55 bg-background/55 px-3 py-2.5 text-left text-sm font-medium text-foreground shadow-sm transition-colors hover:border-primary/35 hover:bg-muted/25'
+                  onClick={() => setStoryPickerOpen(open => !open)}
                 >
-                  {stories.map(candidate => (
-                    <option key={candidate.id} value={candidate.id}>{candidate.title}</option>
-                  ))}
-                </select>
-              </label>
+                  <span className='truncate'>{story.title}</span>
+                  <ChevronDown
+                    className={cn(
+                      'size-4 shrink-0 text-muted-foreground transition-transform',
+                      storyPickerOpen && 'rotate-180',
+                    )}
+                  />
+                </button>
+                {storyPickerOpen ? (
+                  <div
+                    role='listbox'
+                    aria-label='Storybook story'
+                    className='absolute left-0 right-0 top-full z-50 mt-1.5 grid gap-1 rounded-xl border border-border/60 bg-popover/95 p-1.5 text-popover-foreground shadow-2xl backdrop-blur-xl'
+                  >
+                    {stories.map(candidate => {
+                      const selected = candidate.id === story.id;
+
+                      return (
+                        <button
+                          key={candidate.id}
+                          type='button'
+                          role='option'
+                          aria-selected={selected}
+                          className={cn(
+                            'flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors',
+                            selected
+                              ? 'bg-primary/10 text-foreground'
+                              : 'text-muted-foreground hover:bg-muted/55 hover:text-foreground',
+                          )}
+                          onClick={() => {
+                            setSelectedStoryId(candidate.id);
+                            setStoryPickerOpen(false);
+                          }}
+                        >
+                          <span className='truncate'>{candidate.title}</span>
+                          {selected ? <Check className='size-4 shrink-0 text-primary' /> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </div>
             ) : null}
             <StorybookPreview
               key={story.id}
@@ -655,12 +719,21 @@ const InteractionOverview = ({ context }: { context: MarkdownRenderContext }) =>
     <section
       aria-label='Interaction details'
       className={cn(
-        'relative h-full min-h-[30rem]',
-        view === 'graph' || view === 'evidence' ? 'overflow-hidden' : 'overflow-y-auto',
+        'relative min-h-[30rem]',
+        view === 'graph' || view === 'evidence'
+          ? 'h-full overflow-hidden'
+          : 'min-h-full overflow-visible',
       )}
     >
       {hasFlow || hasEvidence ? (
-        <div className='absolute left-1/2 top-0 z-20 -translate-x-1/2'>
+        <div
+          className={cn(
+            'z-20 flex justify-center',
+            view === 'graph' || view === 'evidence'
+              ? 'absolute left-1/2 top-0 -translate-x-1/2'
+              : 'sticky top-0 h-12',
+          )}
+        >
           <div className='inline-flex rounded-b-xl border border-t-0 border-border/55 bg-background/80 p-1 shadow-lg backdrop-blur-xl'>
             {viewOptions.map(option => (
               <button className={cn('rounded-lg px-3 py-1.5 text-xs font-medium transition-colors', view === option ? 'bg-primary/12 text-primary' : 'text-muted-foreground hover:text-foreground')} key={option} onClick={() => setView(option)} type='button'>
@@ -679,8 +752,8 @@ const InteractionOverview = ({ context }: { context: MarkdownRenderContext }) =>
       {view === 'graph' && activityProjection ? <InteractionActivityGraphLens onSelect={nodeId => { setSelectedActivityNodeId(nodeId); setActivityInspectorOpen(true); }} projection={activityProjection} rightOcclusion={activityInspectorOpen ? 448 : 0} selectedNodeId={selectedActivityNodeId} /> : null}
       {view === 'graph' && !model.activity && hasFlow ? <div className='px-6 pb-6 pt-20 sm:px-8 lg:px-10'><InteractionGraphLens model={model} onSelect={setSelectedStep} selectedStep={selectedStep} /></div> : null}
       {view === 'evidence' && hasEvidence ? <InteractionEvidence itemId={itemId} /> : null}
-      {view === 'blueprint' && hasFlow ? <div className='px-6 pb-6 pt-20 sm:px-8 lg:px-10'><InteractionBlueprintLens model={model} onSelect={setSelectedStep} selectedStep={selectedStep} /></div> : null}
-      {view === 'anatomy' || (!hasFlow && !hasEvidence) ? <div className='px-6 pb-6 pt-20 sm:px-8 lg:px-10'><InteractionAnatomy context={context} /></div> : null}
+      {view === 'blueprint' && hasFlow ? <div className='px-6 pb-6 pt-8 sm:px-8 lg:px-10'><InteractionBlueprintLens model={model} onSelect={setSelectedStep} selectedStep={selectedStep} /></div> : null}
+      {view === 'anatomy' || (!hasFlow && !hasEvidence) ? <div className={cn('px-6 pb-6 sm:px-8 lg:px-10', hasFlow || hasEvidence ? 'pt-8' : 'pt-6')}><InteractionAnatomy context={context} /></div> : null}
       {view === 'graph' && activityProjection && selectedActivityNode && activityInspectorOpen ? (
         <aside
           aria-label='Activity node details panel'

@@ -68,12 +68,20 @@ export const useMapViewport = (graph: ReturnType<typeof getGraphLayout>, enabled
     (target: Viewport) => {
       cancelViewportAnimation();
       const start = viewportRef.current;
+
+      if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        viewportRef.current = target;
+        setViewport(target);
+        return;
+      }
+
       const startedAt = performance.now();
-      const durationMs = 420;
+      const travelDistance = Math.hypot(target.x - start.x, target.y - start.y);
+      const durationMs = Math.min(720, Math.max(480, 420 + travelDistance * 0.18));
 
       const step = (time: number) => {
         const progress = Math.min(1, (time - startedAt) / durationMs);
-        const eased = 1 - (1 - progress) ** 3;
+        const eased = progress ** 3 * (progress * (progress * 6 - 15) + 10);
         const next = {
           scale: start.scale + (target.scale - start.scale) * eased,
           x: start.x + (target.x - start.x) * eased,

@@ -17,7 +17,7 @@ import { Effect } from 'effect';
 import { parseAtlasSourceRecords } from '../markdown/build-snapshot';
 import type { AtlasObservedPullRequest } from '../github/pull-request-evidence';
 import type { PlanWorkstreamSnapshot } from '../model/snapshot';
-import { retrieveRelevantPlanDocuments } from '../model/plan-assistant';
+import { retrieveRelevantAssistantDocuments } from '../model/plan-assistant';
 import type {
   AtlasExecutionStreamProjection,
 } from '../model/execution-stream';
@@ -477,25 +477,35 @@ export const createAtlasOntahiApplication = (
             Effect.succeed(
               workspaceId === '00000000-0000-4000-8000-000000000137',
             ),
-          retrievePlans: question =>
+          retrieveDocuments: question =>
             Effect.sync(() => {
               const recordsById = new Map(
                 dataset.AtlasSourceRecord.map(record => [record.id, record]),
               );
-              return retrieveRelevantPlanDocuments(
+              return retrieveRelevantAssistantDocuments(
                 question,
-                dataset.AtlasPlan.flatMap(plan => {
-                  const record = recordsById.get(plan.sourceRecordId);
-                  return record
-                    ? [{
-                        id: plan.id,
-                        path: plan.path,
-                        title: plan.title,
-                        status: plan.status,
-                        markdown: record.content,
-                      }]
-                    : [];
-                }),
+                [
+                  ...dataset.AtlasItem.flatMap(item => {
+                    const record = recordsById.get(item.sourceRecordId);
+                    return record ? [{
+                      id: item.id,
+                      path: record.sourcePath,
+                      title: item.title,
+                      status: item.status,
+                      markdown: record.content,
+                    }] : [];
+                  }),
+                  ...dataset.AtlasPlan.flatMap(plan => {
+                    const record = recordsById.get(plan.sourceRecordId);
+                    return record ? [{
+                      id: plan.id,
+                      path: plan.path,
+                      title: plan.title,
+                      status: plan.status,
+                      markdown: record.content,
+                    }] : [];
+                  }),
+                ],
               );
             }),
         } } : {}),

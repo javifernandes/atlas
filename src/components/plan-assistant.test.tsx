@@ -19,14 +19,14 @@ describe('PlanAssistant', () => {
       value: {
         answer: '[Plan 137, Workspace Ownership V0](plan-137) is the authorization boundary.',
         citations: [
-          { planId: 'plan-137', path: 'plans/done/137.md', title: 'Workspace Ownership V0' },
+          { documentId: 'plan-137', path: 'plans/done/137.md', title: 'Workspace Ownership V0' },
         ],
       },
     });
     render(<PlanAssistant workspaceId='workspace-1' />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ask Atlas about Plans' }));
-    fireEvent.change(screen.getByLabelText('Question about Atlas Plans'), {
+    fireEvent.click(screen.getByRole('button', { name: 'Ask Atlas' }));
+    fireEvent.change(screen.getByLabelText('Question about this Atlas Workspace'), {
       target: { value: 'What owns authorization?' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send question' }));
@@ -43,7 +43,7 @@ describe('PlanAssistant', () => {
     );
     fireEvent.click(screen.getByRole('link', { name: 'Plan 137, Workspace Ownership V0' }));
     expect(globalThis.location.search).toBe('?node=plan-137&full=plan-137');
-    expect(screen.getByRole('region', { name: 'Atlas Plan assistant' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Atlas assistant' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Plan 137, Workspace Ownership V0' })).toBeInTheDocument();
   });
 
@@ -54,8 +54,8 @@ describe('PlanAssistant', () => {
     });
     render(<PlanAssistant workspaceId='workspace-1' />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ask Atlas about Plans' }));
-    const composer = screen.getByLabelText('Question about Atlas Plans');
+    fireEvent.click(screen.getByRole('button', { name: 'Ask Atlas' }));
+    const composer = screen.getByLabelText('Question about this Atlas Workspace');
     fireEvent.change(composer, { target: { value: 'What is bounded?' } });
     fireEvent.keyDown(composer, { key: 'Enter', metaKey: true });
 

@@ -338,7 +338,7 @@ export const createAtlasPostgresApplication = (input: {
             );
             return result.rows[0]?.authorized === true;
           }),
-        retrievePlans: question =>
+        retrieveDocuments: (question, workspaceId) =>
           Effect.promise(async () => {
             const result = await input.pool.query<{
               id: string;
@@ -347,26 +347,61 @@ export const createAtlasPostgresApplication = (input: {
               status: string;
               markdown: string;
             }>(
-              `
+              `WITH query_terms AS (
+                SELECT DISTINCT term
+                FROM regexp_split_to_table(lower($1), '[^[:alnum:]-]+') AS term
+                WHERE length(term) >= 3
+                  AND term NOT IN ('about', 'como', 'con', 'del', 'los', 'para', 'que', 'the', 'una', 'what')
+              ), latest AS (
+                SELECT revision.snapshot_json::jsonb AS snapshot
+                FROM atlas_workspace_projection_revisions AS revision
+                WHERE revision.workspace_id = $2
+                ORDER BY revision.started_at DESC, revision.id DESC
+                LIMIT 1
+              ), projected_documents AS (
                 SELECT
-                  plan.id,
-                  plan.path,
-                  plan.title,
-                  plan.status,
-                  record.content AS markdown
-                FROM atlas_plans AS plan
-                JOIN atlas_source_records AS record ON record.id = plan.source_record_id
-                WHERE to_tsvector('simple', plan.title || ' ' || plan.path || ' ' || record.content)
-                  @@ plainto_tsquery('simple', $1)
-                ORDER BY
-                  ts_rank(
-                    to_tsvector('simple', plan.title || ' ' || plan.path || ' ' || record.content),
-                    plainto_tsquery('simple', $1)
-                  ) DESC,
-                  plan.path ASC
+                  node
+                FROM latest
+                CROSS JOIN LATERAL jsonb_array_elements(
+                  COALESCE(latest.snapshot -> 'nodes', '[]'::jsonb)
+                ) AS node
+                UNION ALL
+                SELECT
+                  document
+                FROM latest
+                CROSS JOIN LATERAL jsonb_array_elements(
+                  COALESCE(latest.snapshot -> 'documents', '[]'::jsonb)
+                ) AS document
+              ), documents AS (
+                SELECT
+                  node ->> 'id' AS id,
+                  COALESCE(node ->> 'sourcePath', node ->> 'path', node ->> 'id') AS path,
+                  node ->> 'title' AS title,
+                  node ->> 'status' AS status,
+                  node ->> 'markdown' AS markdown
+                FROM projected_documents
+                WHERE node ? 'markdown'
+                  AND node ->> 'markdown' <> ''
+              ), scored AS (
+                SELECT
+                  document.*,
+                  (
+                    SELECT count(*)
+                    FROM query_terms
+                    WHERE to_tsvector(
+                      'simple',
+                      document.title || ' ' || document.path || ' ' || document.markdown
+                    ) @@ plainto_tsquery('simple', query_terms.term)
+                  ) AS score
+                FROM documents AS document
+              )
+                SELECT id, path, title, status, markdown
+                FROM scored
+                WHERE score > 0 OR NOT EXISTS (SELECT 1 FROM query_terms)
+                ORDER BY score DESC, path ASC
                 LIMIT 8
               `,
-              [question],
+              [question, workspaceId],
             );
             return result.rows;
           }),
