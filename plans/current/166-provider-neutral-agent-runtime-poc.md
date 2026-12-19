@@ -372,8 +372,9 @@ persists running and terminal snapshots through the existing in-memory or Postgr
 The terminal result retains the normalized provider, opaque session and turn IDs, status, and
 structured proposal. No `atlas_agent_runs` table was introduced.
 
-The server composes the OpenAI adapter only when `OPENAI_API_KEY` and `OPENAI_AGENT_MODEL` exist and
-applies `OPENAI_AGENT_MAX_SPEND_CENTS`, defaulting to 25 cents. The Operation authorizes Workspace
+The server composes the OpenAI adapter when `OPENAI_API_KEY` and `ATLAS_AGENT_MODEL` exist (while
+accepting the earlier `OPENAI_AGENT_MODEL` alias) and applies `ATLAS_AGENT_MAX_SPEND_CENTS`,
+defaulting to 25 cents. The Operation authorizes Workspace
 owners and collaborators, verifies that the Item's Source is active in that Workspace, and supplies
 the Item Markdown as explicitly untrusted context. This checkpoint establishes durable identity,
 asynchronous launch, and reviewable content output—not recoverable execution, mutation,

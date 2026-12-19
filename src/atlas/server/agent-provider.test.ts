@@ -18,4 +18,12 @@ describe('Atlas agent provider composition', () => {
       OPENAI_AGENT_MAX_SPEND_CENTS: '17',
     })).toMatchObject({});
   });
+
+  it('accepts the Atlas runtime configuration used by the hosted smoke proof', () => {
+    expect(createAtlasAgentRuntime({
+      OPENAI_API_KEY: 'key',
+      ATLAS_AGENT_MODEL: 'gpt-test',
+      ATLAS_AGENT_MAX_SPEND_CENTS: '17',
+    })).toMatchObject({});
+  });
 });
