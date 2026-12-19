@@ -53,6 +53,9 @@ before adding persistence or UI.
    resource evidence; the POC should relate to these rather than duplicate them.
 5. The current Pro subscription provides a monthly API credit grant, allowing a bounded hosted
    experiment without establishing Atlas billing semantics yet.
+6. An Agents API runtime client is not one exclusive agent process. Independent provider sessions
+   can execute concurrently with isolated conversation state and hosted environments; only input
+   sent to the same active session can steer its current root turn.
 
 ## Scope
 
@@ -64,6 +67,8 @@ before adding persistence or UI.
 5. Add deterministic adapter tests and an opt-in smoke path for one real API run.
 6. Record discoveries that affect Atlas's later Plan/Session/Interaction experience and feed
    reusable runtime discoveries back to Ontahí Plan 182.
+7. Preserve the distinction between runtime adapter, agent definition, provider session, turn, and
+   Atlas Agent Run so concurrency never shares context accidentally.
 
 ## Non-Goals
 
@@ -119,6 +124,16 @@ type AgentRun = {
 The returned event list is acceptable for one bounded POC turn. A later runtime may expose a live
 subscription separately; this plan should not force replayable streaming into the first contract.
 
+`AgentRuntime` is a reusable adapter and may start several isolated runs concurrently. Each
+delegation receives its own provider session locator unless Atlas explicitly continues an existing
+run. Reusing an agent definition shares configuration such as model, instructions, and tools; it
+does not share conversation context.
+
+Input to a running delegation has three distinct intents: **queue** records input for a later turn,
+**steer** intentionally modifies the active provider turn, and **fork** starts isolated work in a
+new run and provider session. Atlas should default delayed answers and ordinary follow-ups to
+`queue`; a reply arriving hours or days later must not steer unrelated active work accidentally.
+
 ## Execution Slices
 
 ### Slice 1 — runtime boundary and deterministic adapter
@@ -144,6 +159,12 @@ subscription separately; this plan should not force replayable streaming into th
 - [ ] Decide the smallest durable run record needed for recovery and board projection.
 - [ ] Decide how a run is launched from an Atlas Session without equating the two identities.
 - [ ] Shape the first `Implement with an agent` Interaction and its approval boundary.
+- [ ] Prove two concurrently started runs receive distinct provider sessions, turns, hosted
+      environments, and conversation context.
+- [ ] Define Atlas input intent (`queue`, explicit `steer`, or `fork`) and make delayed participant
+      answers default to `queue`.
+- [ ] Define conservative workspace admission and repository concurrency keys before allowing two
+      agents to mutate the same checkout, branch, or Pull Request.
 - [x] Create and reference Ontahí Plan 182 for the provider-neutral Agent Run and monitoring need.
 - [ ] Move or reimplement the runtime seam in Ontahí only after its cross-runtime contract is
       evidenced; keep Atlas-specific launch, board, Pull Request and acceptance behavior here.
@@ -168,6 +189,13 @@ subscription separately; this plan should not force replayable streaming into th
    session is only one runtime's continuation identity.
 5. Do not store the full event firehose merely because the provider exposes it.
 6. Agents API usage is API-platform usage and is governed independently from signed-in Codex use.
+7. Treat runtime concurrency separately from repository concurrency: isolated hosted sessions may
+   execute together, while Atlas must still serialize or isolate work that targets the same branch,
+   Pull Request, deployment, or other mutable resource.
+8. Reusing an agent definition shares configuration, not conversation context. Continuing context
+   requires an explicit provider session locator owned by the Agent Run.
+9. Ordinary participant replies queue behind an active root turn. Steering is an explicit control
+   action because it changes work already in progress.
 
 ## Open Questions
 
@@ -180,6 +208,8 @@ subscription separately; this plan should not force replayable streaming into th
 5. Should one Workspace Agent Connection reuse Workspace Model Connection secret infrastructure or
    remain a distinct purpose and capability?
 6. What minimum evidence proves that a coding run actually satisfied its acceptance criteria?
+7. Which workspace concurrency and cost budgets should admit, queue, or reject new Agent Runs, and
+   which mutable resources require exclusive leases?
 
 ## Closure / Evolution
 
@@ -220,3 +250,16 @@ capabilities. Atlas retains this plan as the consumer intervention: launch from 
 supervise work on an Atlas board, request decisions, connect Pull Requests and checks, and evaluate
 application acceptance evidence. The Atlas POC remains intentionally local until the generic seam
 survives richer OpenAI cases and one second runtime.
+
+### 2026-12-18 — concurrency and input-intent checkpoint
+
+The integration must not model one `AgentRuntime` instance as one exclusive agent. The adapter is
+shared; each independent Agent Run starts an isolated provider session with its own context and
+hosted environment. Parallel runs compete only through provider quotas, spend, and application
+resources they deliberately share.
+
+Within one provider session, only one root turn runs at a time. Input submitted while it is active
+may steer that turn, so Atlas must preserve user intent rather than forward every reply directly.
+Delayed Interaction answers and ordinary follow-ups queue by default; steering is explicit, while
+independent work forks into a new Agent Run and provider session. Branches, Pull Requests,
+deployments, and other mutable targets still need admission keys or isolated worktrees.

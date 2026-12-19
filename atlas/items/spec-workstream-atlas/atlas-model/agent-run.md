@@ -34,3 +34,12 @@ and product projection. Provider traces and token deltas remain provider observa
 specific Atlas requirement makes a bounded subset durable. A successful provider turn also does
 not by itself prove that requested work or individual tool calls succeeded; acceptance evidence
 must remain explicit.
+
+One reusable runtime adapter may execute several Agent Runs concurrently. Each independent run owns
+an isolated provider continuation locator; sharing an agent definition shares configuration, not
+conversation history. Atlas must not reuse that locator across unrelated delegations.
+
+Input to an active run carries explicit intent. Ordinary follow-up and delayed Interaction answers
+queue for a later turn, an explicit steer action may alter the active turn, and a fork creates a new
+Agent Run with isolated context. Atlas separately governs contention over branches, Pull Requests,
+deployments, and other mutable resources even when runtime sessions are isolated.
