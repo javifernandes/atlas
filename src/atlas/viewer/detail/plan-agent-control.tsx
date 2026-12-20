@@ -69,7 +69,9 @@ export const ItemChangeProposalControl = ({
   workspaceId: string;
 }) => {
   const run = useDurableOperation(AtlasWorkspaceAgentClient.domain.proposeItemChange);
-  const proposals = useGraphQuery(itemChangeProposalsQuery(itemId));
+  const proposals = useGraphQuery(itemChangeProposalsQuery(itemId), {
+    queryKey: ['AtlasItemChangeProposal', 'item-change-proposals', workspaceId, itemId],
+  });
   const readyProposal = proposals.data?.[0];
   const [open, setOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
@@ -193,6 +195,9 @@ export const ItemChangeProposalControl = ({
     root.addEventListener('mousemove', showBlockPrompt);
     root.addEventListener('mouseout', clearBlockPrompt);
     return () => {
+      root.querySelectorAll<HTMLElement>('[data-atlas-block-id]').forEach(element => {
+        delete element.dataset.agentProposals;
+      });
       root.removeEventListener('mousemove', showBlockPrompt);
       root.removeEventListener('mouseout', clearBlockPrompt);
     };

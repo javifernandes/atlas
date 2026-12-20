@@ -166,6 +166,54 @@ describe('ItemChangeProposalControl', () => {
     expect(screen.getByRole('button', { name: 'Review proposal' })).toHaveTextContent('2');
   });
 
+  it('isolates proposal cache entries by Workspace and Item', () => {
+    useDurableOperation.mockReturnValue(idleRun());
+    const { rerender } = render(
+      <ItemChangeProposalControl itemId='workspace-invitation' workspaceId='workspace-1' />,
+    );
+
+    expect(useGraphQuery).toHaveBeenLastCalledWith(expect.anything(), {
+      queryKey: [
+        'AtlasItemChangeProposal',
+        'item-change-proposals',
+        'workspace-1',
+        'workspace-invitation',
+      ],
+    });
+
+    rerender(<ItemChangeProposalControl itemId='membership' workspaceId='workspace-1' />);
+    expect(useGraphQuery).toHaveBeenLastCalledWith(expect.anything(), {
+      queryKey: [
+        'AtlasItemChangeProposal',
+        'item-change-proposals',
+        'workspace-1',
+        'membership',
+      ],
+    });
+  });
+
+  it('removes proposal anchor decorations when leaving an Item', () => {
+    useDurableOperation.mockReturnValue(idleRun());
+    useGraphQuery.mockReturnValue({
+      data: [{ id: 'proposal-1', anchorKey: 'markdown:paragraph-2' }] as never,
+      refetch: refetchProposals,
+    });
+    const root = document.createElement('div');
+    root.innerHTML = '<p data-atlas-block-id="markdown:paragraph-2">Paragraph</p>';
+    const selectionRootRef = { current: root };
+    const { unmount } = render(
+      <ItemChangeProposalControl
+        itemId='workspace-invitation'
+        selectionRootRef={selectionRootRef}
+        workspaceId='workspace-1'
+      />,
+    );
+
+    expect(root.firstElementChild).toHaveAttribute('data-agent-proposals', '1');
+    unmount();
+    expect(root.firstElementChild).not.toHaveAttribute('data-agent-proposals');
+  });
+
   it('opens a compact inbox and reviews a proposal without leaving the Item', async () => {
     useDurableOperation.mockReturnValue(idleRun());
     useGraphQuery.mockReturnValue({

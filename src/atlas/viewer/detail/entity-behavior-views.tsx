@@ -26,6 +26,12 @@ import {
   type MarkdownRenderContext,
 } from '../markdown/markdown-references';
 
+type TrackpadGestureEvent = Event & {
+  clientX: number;
+  clientY: number;
+  scale: number;
+};
+
 const EntityStatechart = ({ context }: { context: MarkdownRenderContext }) => {
   const { sourceNode: node } = context;
   const model = getEntityItemModel(node)?.entity;
@@ -40,6 +46,11 @@ const EntityStatechart = ({ context }: { context: MarkdownRenderContext }) => {
     startClientY: number;
     startX: number;
     startY: number;
+  } | null>(null);
+  const gestureRef = useRef<{
+    anchorX: number;
+    anchorY: number;
+    viewport: Viewport;
   } | null>(null);
   const [viewport, setViewport] = useState(viewportRef.current);
   const [isPanning, setIsPanning] = useState(false);
@@ -123,7 +134,57 @@ const EntityStatechart = ({ context }: { context: MarkdownRenderContext }) => {
     };
     canvas.addEventListener('wheel', handleWheel, { passive: false });
     return () => canvas.removeEventListener('wheel', handleWheel);
-  }, [applyViewport, zoomStateGraph]);
+  }, [applyViewport, layout, zoomStateGraph]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const handleGestureStart = (event: Event) => {
+      const gesture = event as TrackpadGestureEvent;
+      event.preventDefault();
+      event.stopPropagation();
+      const rect = canvas.getBoundingClientRect();
+      gestureRef.current = {
+        anchorX: Number.isFinite(gesture.clientX)
+          ? gesture.clientX - rect.left
+          : canvas.clientWidth / 2,
+        anchorY: Number.isFinite(gesture.clientY)
+          ? gesture.clientY - rect.top
+          : canvas.clientHeight / 2,
+        viewport: viewportRef.current,
+      };
+    };
+    const handleGestureChange = (event: Event) => {
+      const start = gestureRef.current;
+      if (!start) return;
+      const gesture = event as TrackpadGestureEvent;
+      event.preventDefault();
+      event.stopPropagation();
+      const gestureScale = Number.isFinite(gesture.scale) && gesture.scale > 0 ? gesture.scale : 1;
+      const nextScale = Math.min(1.8, Math.max(0.42, start.viewport.scale * gestureScale));
+      const ratio = nextScale / start.viewport.scale;
+      applyViewport({
+        scale: nextScale,
+        x: start.anchorX - (start.anchorX - start.viewport.x) * ratio,
+        y: start.anchorY - (start.anchorY - start.viewport.y) * ratio,
+      });
+    };
+    const handleGestureEnd = (event: Event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      gestureRef.current = null;
+    };
+
+    canvas.addEventListener('gesturestart', handleGestureStart, { passive: false });
+    canvas.addEventListener('gesturechange', handleGestureChange, { passive: false });
+    canvas.addEventListener('gestureend', handleGestureEnd, { passive: false });
+    return () => {
+      canvas.removeEventListener('gesturestart', handleGestureStart);
+      canvas.removeEventListener('gesturechange', handleGestureChange);
+      canvas.removeEventListener('gestureend', handleGestureEnd);
+    };
+  }, [applyViewport, layout]);
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
