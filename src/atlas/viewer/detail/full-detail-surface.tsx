@@ -76,6 +76,7 @@ import { SourceMetadataValue, normalizeMetadataKey } from './source-metadata';
 import { getDetailEvidence, getDetailReleases } from './detail-evidence-model';
 import { ItemContentLanguage } from './item-content-language';
 import { usePublishedItemTranslations } from './use-published-item-translations';
+import { ItemChangeProposalControl } from './plan-agent-control';
 
 export const FullDetailSurface = ({
   activeTab,
@@ -99,6 +100,7 @@ export const FullDetailSurface = ({
   contentStatus,
   projectionRevision,
   workspaceSlug,
+  workspaceId,
 }: {
   activeTab: FullMarkdownModalTab;
   edges: PlanWorkstreamEdge[];
@@ -121,6 +123,7 @@ export const FullDetailSurface = ({
   contentStatus: NodeContentState['status'];
   projectionRevision: string;
   workspaceSlug?: string;
+  workspaceId?: string;
 }) => {
   const [permalinkCopied, setPermalinkCopied] = useState(false);
   const [sourceFileCopied, setSourceFileCopied] = useState(false);
@@ -490,6 +493,9 @@ export const FullDetailSurface = ({
               </button>
               {node.kind === 'plan' ? (
                 <SubplanProgress body={parsedDocument.body} context={markdownContext} edges={edges} />
+              ) : null}
+              {node.kind !== 'plan' && workspaceId ? (
+                <ItemChangeProposalControl itemId={node.id} workspaceId={workspaceId} />
               ) : null}
             </div>
             <nav aria-label='Detail sections' className='flex min-w-0 gap-1 overflow-x-auto'>

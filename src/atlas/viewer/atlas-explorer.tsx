@@ -72,6 +72,7 @@ type PlanWorkstreamExplorerProps = {
   isAuthenticated?: boolean;
   snapshot: PlanWorkstreamSnapshot;
   workspaceSlug?: string;
+  workspaceId?: string;
 };
 
 
@@ -98,6 +99,7 @@ export const PlanWorkstreamExplorer = ({
   isAuthenticated = false,
   snapshot,
   workspaceSlug,
+  workspaceId,
 }: PlanWorkstreamExplorerProps) => {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [atlasView, setAtlasView] = useState<AtlasView>('map');
@@ -946,6 +948,7 @@ export const PlanWorkstreamExplorer = ({
               ? (semanticSignalsByTargetId.get(selectedNodeWithContent.semanticId) ?? [])
               : []
           }
+          workspaceId={workspaceId}
         />
       ) : null}
 
@@ -953,6 +956,7 @@ export const PlanWorkstreamExplorer = ({
         <FullDetailSurface
           projectionRevision={snapshot.generatedAt}
           workspaceSlug={workspaceSlug}
+          workspaceId={workspaceId}
           activeTab={fullNodeActiveTab}
           edges={fullNodeEdges}
           evidence={snapshot.evidence ?? []}

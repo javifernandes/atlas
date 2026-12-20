@@ -9,6 +9,7 @@ import type { AtlasPlanLinkProposal } from '../plan-link-proposal';
 export type AtlasCapabilities = {
   runtime: {
     assistant?: NonNullable<AtlasWorkspaceCapabilities['runtime']['assistant']>;
+    agent?: NonNullable<AtlasWorkspaceCapabilities['runtime']['agent']>;
     workspaceAdministration?: AtlasWorkspaceCapabilities['runtime']['workspaceAdministration'];
     workspaceAuthorization: AtlasWorkspaceCapabilities['runtime']['workspaceAuthorization'];
     projection: {

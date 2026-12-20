@@ -181,6 +181,24 @@ const composeAtlasOntahiApplication = <TStorage extends DataGraphDefaultStorage>
           limit: options.limit ?? 20,
         }),
       ),
+    listItemChangeProposalTaskRuns: (
+      itemId: string,
+      options: { limit?: number; statuses?: readonly TaskRunListItem['status'][] } = {},
+    ) =>
+      Effect.runPromise(
+        input.taskStorage.listBySubject({
+          subject: { type: 'atlas-item', id: itemId },
+          statuses: options.statuses,
+          limit: options.limit ?? 20,
+        }),
+      ),
+    getItemChangeProposalTaskRun: (runId: string) =>
+      Effect.runPromise(
+        input.taskStorage.getSnapshot({
+          taskId: 'atlas.workspace.propose-item-change',
+          runId,
+        }),
+      ),
     getWorkspaceSourceTaskRun: (ref: { taskId: string; runId: string }) =>
       Effect.runPromise(input.taskStorage.getSnapshot(ref)),
     listWorkspaceSources: (workspaceId: string) =>
@@ -432,6 +450,7 @@ export const createAtlasOntahiApplication = (
   records: NormalizedAtlasSourceRecord[],
   options: {
     assistantProvider?: NonNullable<AtlasWorkspaceCapabilities['runtime']['assistant']>['provider'];
+    agentRuntime?: NonNullable<AtlasWorkspaceCapabilities['runtime']['agent']>['runtime'];
     workspaceRoleFor?: (
       userId: string,
       workspaceId: string,
@@ -471,6 +490,7 @@ export const createAtlasOntahiApplication = (
     tasks: { runtime: createInProcessTaskRuntime({ storage: taskStorage }) },
     capabilities: {
       runtime: {
+        ...(options.agentRuntime ? { agent: { runtime: options.agentRuntime } } : {}),
         ...(options.assistantProvider ? { assistant: {
           provider: options.assistantProvider,
           authorize: (_userId, workspaceId) =>
