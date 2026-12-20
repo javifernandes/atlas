@@ -87,6 +87,10 @@ export const ItemChangeProposalControl = ({
   }, [run.isFailed]);
 
   useEffect(() => {
+    if (run.isCompleted && run.finalValue?.proposalId) void proposals.refetch();
+  }, [proposals.refetch, run.finalValue?.proposalId, run.isCompleted]);
+
+  useEffect(() => {
     const captureSelection = () => {
       const root = selectionRootRef?.current;
       const browserSelection = globalThis.getSelection?.();
@@ -174,7 +178,9 @@ export const ItemChangeProposalControl = ({
           aria-live='polite'
           className='relative grid size-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-amber-500/10 hover:text-amber-200'
           onClick={() => {
-            if (readyProposal && onReviewProposal) onReviewProposal();
+            if ((readyProposal || (run.isCompleted && run.finalValue?.proposalId)) && onReviewProposal) {
+              void proposals.refetch().then(() => onReviewProposal());
+            }
             else {
               setComposerPosition(null);
               setOpen(current => !current);

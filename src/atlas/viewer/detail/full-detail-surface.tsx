@@ -1120,6 +1120,8 @@ const ConnectedFullDetailSurface = (props: FullDetailSurfaceProps) => {
         void discardProposal.executeAsync({
           workspace: atlasWorkspaceRef(props.workspaceId!),
           proposalId: readyProposal.id,
+        }).then(result => {
+          if (result.ok) void proposalQuery.refetch();
         });
       } : undefined}
       readyProposal={readyProposal}

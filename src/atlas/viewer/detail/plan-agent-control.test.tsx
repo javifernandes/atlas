@@ -6,7 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ItemChangeProposalControl } from './plan-agent-control';
 
 const useDurableOperation = vi.hoisted(() => vi.fn());
-const useGraphQuery = vi.hoisted(() => vi.fn(() => ({ data: [] })));
+const refetchProposals = vi.hoisted(() => vi.fn(async () => ({ data: [] })));
+const useGraphQuery = vi.hoisted(() => vi.fn(() => ({ data: [], refetch: refetchProposals })));
 
 vi.mock('@ontahi/react/graph', () => ({ useDurableOperation, useGraphQuery }));
 
@@ -30,7 +31,8 @@ const idleRun = () => ({
 describe('ItemChangeProposalControl', () => {
   beforeEach(() => {
     useDurableOperation.mockReset();
-    useGraphQuery.mockReturnValue({ data: [] });
+    refetchProposals.mockClear();
+    useGraphQuery.mockReturnValue({ data: [], refetch: refetchProposals });
   });
 
   it('starts a durable change proposal with an optional selection', async () => {
@@ -113,13 +115,27 @@ describe('ItemChangeProposalControl', () => {
   it('keeps a completed proposal reachable through the review control', async () => {
     useDurableOperation.mockReturnValue({
       ...idleRun(),
-      finalValue: { baseContent: 'Before', summary: 'Clarified wording.', proposedContent: 'After' },
+      finalValue: {
+        baseContent: 'Before',
+        proposalId: 'proposal-1',
+        summary: 'Clarified wording.',
+        proposedContent: 'After',
+      },
       isCompleted: true,
     });
 
-    render(<ItemChangeProposalControl itemId='atlas-model/agent-run' workspaceId='workspace-1' />);
+    const onReviewProposal = vi.fn();
+    render(
+      <ItemChangeProposalControl
+        itemId='atlas-model/agent-run'
+        onReviewProposal={onReviewProposal}
+        workspaceId='workspace-1'
+      />,
+    );
 
-    expect(screen.getByRole('button', { name: 'Review proposal' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Review proposal' }));
+    expect(refetchProposals).toHaveBeenCalled();
+    expect(onReviewProposal).toHaveBeenCalled();
     expect(screen.queryByText('Clarified wording.')).not.toBeInTheDocument();
   });
 
