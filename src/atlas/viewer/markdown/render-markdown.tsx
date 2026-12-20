@@ -731,7 +731,7 @@ export const renderMarkdownBody = (body: string, context: MarkdownRenderContext)
 
         return (
           <div
-            className='relative rounded-sm border-l-2 border-transparent pl-2 transition-colors data-[agent-proposals]:border-amber-400/45 data-[agent-proposals]:bg-amber-500/[0.025] after:absolute after:-right-2 after:top-1 after:grid after:size-4 after:place-items-center after:rounded-full after:bg-amber-400 after:text-[9px] after:font-semibold after:text-black after:content-[attr(data-agent-proposals)]'
+            className='relative rounded-sm border-l-2 border-transparent pl-2 transition-colors data-[agent-proposals]:border-amber-400/45 data-[agent-proposals]:bg-amber-500/[0.025] after:absolute after:-right-2 after:top-1 after:hidden after:size-4 after:place-items-center after:rounded-full after:bg-amber-400 after:text-[9px] after:font-semibold after:text-black after:content-[attr(data-agent-proposals)] data-[agent-proposals]:after:grid'
             data-atlas-block-id={`markdown:${blockKey}`}
             key={`anchored-${blockKey}`}
           >
