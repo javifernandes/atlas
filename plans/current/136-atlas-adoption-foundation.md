@@ -2,6 +2,8 @@
 
 Status: current
 
+Advances: spec-workstream-atlas.goal.atlas-adapts-to-how-organizations-work
+
 ## Summary
 
 Prepare Atlas for adoption by people and projects beyond its original repositories without turning
