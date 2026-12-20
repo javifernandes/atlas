@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { withInvocationContext } from '@ontahi/core/runtime/server';
+import { Effect } from 'effect';
 
 import type { AgentRuntime } from '../agents/agent-runtime';
 import { atlasWorkspaceRef } from '../model/workspace-administration';
@@ -9,7 +10,12 @@ import { createAtlasOntahiApplication } from './atlas-application';
 const workspaceId = '00000000-0000-4000-8000-000000000137';
 const itemId = 'atlas:atlas-model/agent-run';
 
-const applicationWith = (runtime?: AgentRuntime) =>
+const applicationWith = (
+  runtime?: AgentRuntime,
+  workspaceProjection?: NonNullable<
+    Parameters<typeof createAtlasOntahiApplication>[1]
+  >['workspaceProjection'],
+) =>
   createAtlasOntahiApplication(
     [
       normalizeAtlasSourceRecord({
@@ -21,10 +27,10 @@ const applicationWith = (runtime?: AgentRuntime) =>
         sourceRevisionKind: 'git',
       }),
     ],
-    { agentRuntime: runtime },
+    { agentRuntime: runtime, workspaceProjection },
   );
 
-const invoke = (atlas: ReturnType<typeof applicationWith>) =>
+const invoke = (atlas: ReturnType<typeof applicationWith>, targetItemId = itemId) =>
   withInvocationContext(
     { principal: { issuer: 'atlas', kind: 'user', subject: 'user-1' } } as never,
     () =>
@@ -32,16 +38,16 @@ const invoke = (atlas: ReturnType<typeof applicationWith>) =>
         atlas.application.graph.entities.AtlasWorkspace.domain.proposeItemChange,
         {
           workspace: atlasWorkspaceRef(workspaceId),
-          itemId,
+          itemId: targetItemId,
           instruction: 'Clarify that runs are durable.',
           selection: 'Agent runs execute bounded work.',
         },
       ),
   );
 
-const waitForTerminalRun = async (atlas: ReturnType<typeof applicationWith>) => {
+const waitForTerminalRun = async (atlas: ReturnType<typeof applicationWith>, targetItemId = itemId) => {
   for (let attempt = 0; attempt < 100; attempt += 1) {
-    const [run] = await atlas.listItemChangeProposalTaskRuns(itemId);
+    const [run] = await atlas.listItemChangeProposalTaskRuns(targetItemId);
     if (run && ['cancelled', 'completed', 'failed'].includes(run.status)) return run;
     await new Promise(resolve => setTimeout(resolve, 5));
   }
@@ -94,5 +100,36 @@ describe('AtlasWorkspace.proposeItemChange', () => {
       status: 'failed',
       error: { message: expect.stringContaining('No agent runtime is configured') },
     });
+  });
+
+  it('resolves a federated Item from the authorized Workspace projection', async () => {
+    const federatedItemId = 'atlas:federated/agent-run';
+    const start = vi.fn(async () => ({
+      ref: { runtime: 'fixture-agent', runId: 'session-federated', turnId: 'turn-1' },
+      events: [],
+      outcome: {
+        status: 'completed' as const,
+        output: '<atlas-proposal>{"summary":"Clarified.","proposedContent":"Federated revised source"}</atlas-proposal>',
+      },
+    }));
+    const resolveItem = vi.fn(() => Effect.succeed({
+      id: federatedItemId,
+      title: 'Federated Agent Run',
+      kind: 'concept',
+      sourceId: 'federated',
+      baseRevision: 'federated-revision',
+      content: 'Federated source',
+    }));
+    const atlas = applicationWith({ start }, { resolveItem });
+
+    await invoke(atlas, federatedItemId);
+    const terminal = await waitForTerminalRun(atlas, federatedItemId);
+
+    expect(resolveItem).toHaveBeenCalledWith(workspaceId, federatedItemId);
+    expect(start).toHaveBeenCalled();
+    expect(terminal.status, JSON.stringify(terminal)).toBe('completed');
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({
+      task: expect.stringContaining('Federated source'),
+    }));
   });
 });

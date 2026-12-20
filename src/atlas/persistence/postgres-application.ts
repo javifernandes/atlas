@@ -426,6 +426,60 @@ export const createAtlasPostgresApplication = (input: {
             return result.rows[0]?.role ?? null;
           }),
       },
+      workspaceProjection: {
+        resolveItem: (workspaceId, itemId) =>
+          Effect.promise(async () => {
+            const result = await input.pool.query<{
+              id: string;
+              title: string;
+              kind: string;
+              sourceId: string;
+              sourceRevision: string | null;
+              markdown: string;
+            }>(
+              `
+                WITH latest AS (
+                  SELECT snapshot_json::jsonb AS snapshot
+                  FROM atlas_workspace_projection_revisions
+                  WHERE workspace_id = $1
+                  ORDER BY started_at DESC, id DESC
+                  LIMIT 1
+                ), candidates AS (
+                  SELECT node
+                  FROM latest,
+                    LATERAL jsonb_array_elements(COALESCE(snapshot -> 'nodes', '[]'::jsonb)) AS node
+                  UNION ALL
+                  SELECT document
+                  FROM latest,
+                    LATERAL jsonb_array_elements(COALESCE(snapshot -> 'documents', '[]'::jsonb)) AS document
+                )
+                SELECT
+                  node ->> 'id' AS id,
+                  node ->> 'title' AS title,
+                  node ->> 'kind' AS kind,
+                  COALESCE(node ->> 'sourceId', 'atlas') AS "sourceId",
+                  node ->> 'sourceRevision' AS "sourceRevision",
+                  node ->> 'markdown' AS markdown
+                FROM candidates
+                WHERE node ->> 'id' = $2
+                  AND node ? 'markdown'
+                LIMIT 1
+              `,
+              [workspaceId, itemId],
+            );
+            const item = result.rows[0];
+            if (!item) return null;
+            return {
+              id: item.id,
+              title: item.title,
+              kind: item.kind,
+              sourceId: item.sourceId,
+              baseRevision:
+                item.sourceRevision ?? createHash('sha256').update(item.markdown).digest('hex'),
+              content: item.markdown,
+            };
+          }),
+      },
       projection: {
         reconcile: request => Effect.suspend(() => reconcileProjection(request)),
       },

@@ -248,7 +248,7 @@ export const atlasItemChangeProposalReadPolicy = {
     id: { select: true, order: true },
     workspaceId: { select: true },
     itemId: { select: true, filter: ['eq'] },
-    sourceRecordId: { select: true },
+    baseRevision: { select: true },
     providerRunId: { select: true },
     instruction: { select: true },
     selection: { select: true },

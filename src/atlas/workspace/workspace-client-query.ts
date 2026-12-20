@@ -107,7 +107,7 @@ const AtlasItemChangeProposalSchema = defineEntitySchema('AtlasItemChangeProposa
   id: field.id(),
   workspaceId: field.id(),
   itemId: field.id(),
-  sourceRecordId: field.id(),
+  baseRevision: field.nonEmptyString({ trim: true }),
   providerRunId: field.nonEmptyString({ trim: true }),
   instruction: field.nonEmptyString({ trim: true }),
   selection: field.nullable(field.string()),
