@@ -67,6 +67,34 @@ observation but is not yet a claim of recovery after host termination.
 Atlas first projects this lifecycle inside Item detail: `Propose change` supplies an optional
 selection and instruction, then reviews the structured complete-document proposal beside its base.
 The proposal is review-only. Applying, grouping, reconciling, and publishing proposals belong to a
-versioned Changeset boundary rather than directly to the Agent Run. Cross-navigation and
-cross-client rehydration require a separate Item-subject monitoring query; the launch-local
-projection is not the eventual Agent dashboard.
+versioned Changeset boundary rather than directly to the Agent Run. That initial launch-local
+projection established the runtime path but did not preserve unresolved review across clients.
+
+Completed output is now promoted into a durable Workspace-scoped Item Change Proposal. The Agent
+Run remains execution evidence; the Proposal owns unresolved review state and stays discoverable
+after navigation or reload. Item detail presents the published and proposed shapes through rich
+Current, Proposed, and Compare lenses, with raw diff as a secondary inspection tool. Discarding a
+Proposal resolves review state without changing source. Acceptance remains intentionally absent
+until a versioned Changeset can own base validation, conflicts, grouping, and publication.
+
+Item review now begins contextually as well as globally. Selecting rendered Item text reveals a
+small `Suggest` affordance and opens a compact composer carrying that passage into the same bounded
+Agent Run and durable Proposal lifecycle. The selected string is currently request evidence, not a
+durable semantic anchor. Persistent fragment decoration, stale-selection detection, rebasing, and
+model-initiated suggestions require a later anchor that binds a base revision, rendered block,
+exact text, surrounding context, and approximate position.
+
+An Item may now retain several unresolved Proposals. Each Proposal records an `item`, `block`, or
+`text_range` anchor, and a new Proposal no longer supersedes unrelated ready work. Item affordances
+show the aggregate ready count; rendered Markdown blocks expose a local agent action and display
+their own ready count. The proposal inbox orders work newest-first and permits direct selection;
+bulk resolution remains a later Changeset concern.
+
+The primary review transition preserves Item context. The global affordance opens a compact inbox
+with proposal summaries and instruction previews; selecting one opens a large modal over the
+current Item with rich Proposed and Compare views plus a raw diff. Full-detail review remains an
+explicit expansion path for long documents and complex evidence rather than the default navigation.
+
+Rendered-block keys and exact selected text establish the first durable anchor evidence, but they
+are not yet a safe rebase contract. Prefix, suffix, approximate source position, stale detection,
+and recabling remain required before Atlas can reliably relocate a text range after source edits.

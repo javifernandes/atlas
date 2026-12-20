@@ -12,6 +12,7 @@ export type AtlasCapabilities = {
     agent?: NonNullable<AtlasWorkspaceCapabilities['runtime']['agent']>;
     workspaceAdministration?: AtlasWorkspaceCapabilities['runtime']['workspaceAdministration'];
     workspaceAuthorization: AtlasWorkspaceCapabilities['runtime']['workspaceAuthorization'];
+    workspaceProjection?: AtlasWorkspaceCapabilities['runtime']['workspaceProjection'];
     projection: {
       reconcile(input: AtlasReconciliationRequest): Effect.Effect<AtlasReconciliationResult>;
     };

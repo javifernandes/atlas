@@ -7,9 +7,13 @@ export const AtlasWorkspaceProposeItemChangeInputSchema = graphSchema.object({
   itemId: field.id(),
   instruction: field.nonEmptyString({ trim: true }),
   selection: field.nullable(field.string()),
+  anchorType: field.nullable(field.enum(['item', 'block', 'text_range'])),
+  anchorKey: field.nullable(field.string()),
+  anchorMetadataJson: field.nullable(field.string()),
 });
 
 export const AtlasWorkspaceProposeItemChangeOutputSchema = graphSchema.object({
+  proposalId: field.nullable(field.id()),
   provider: field.nonEmptyString({ trim: true }),
   providerSessionId: field.nonEmptyString({ trim: true }),
   providerTurnId: field.nullable(field.nonEmptyString({ trim: true })),
@@ -17,6 +21,16 @@ export const AtlasWorkspaceProposeItemChangeOutputSchema = graphSchema.object({
   baseContent: field.string(),
   summary: field.string(),
   proposedContent: field.string(),
+});
+
+export const AtlasWorkspaceDiscardItemChangeProposalInputSchema = graphSchema.object({
+  workspace: graphSchema.ref(AtlasWorkspaceReferenceSchema),
+  proposalId: field.id(),
+});
+
+export const AtlasWorkspaceDiscardItemChangeProposalOutputSchema = graphSchema.object({
+  proposalId: field.id(),
+  status: field.enum(['discarded']),
 });
 
 export type AtlasWorkspaceProposeItemChangeInput = GraphSchemaValue<

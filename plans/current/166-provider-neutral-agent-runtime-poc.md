@@ -190,10 +190,46 @@ new run and provider session. Atlas should default delayed answers and ordinary 
       and a closable/reopenable progress surface.
 - [ ] Stream meaningful provider events into durable Task progress instead of synthesizing activity
       labels in the client.
+
+### Slice 5 — durable semantic review
+
+- [x] Persist completed agent output as a Workspace-scoped `AtlasItemChangeProposal` with an
+      explicit review lifecycle independent from its producing Task Run.
+- [x] Preserve multiple ready proposals per Item so independently anchored suggestions remain
+      reviewable instead of superseding one another.
+- [x] Rehydrate pending review after navigation or reload and keep agent presence visible until the
+      proposal is resolved.
+- [x] Integrate `Current`, rich `Proposed`, rich side-by-side `Compare`, and `Raw` diff lenses into
+      Item detail instead of using the launch modal as the review destination.
+- [x] Add an authorized `Discard` transition that resolves the durable proposal without modifying
+      source content.
+- [ ] Introduce Changesets before enabling acceptance, conflict resolution, or publication.
 - [ ] Introduce versioned Changesets before allowing a proposal to modify source or publish a PR.
 - [ ] Rehydrate existing Item-subject Task Runs after navigation, reload, or another client launch.
 - [ ] Move agent credentials from the server-wide POC configuration to a governed Workspace Agent
       Connection.
+
+### Slice 6 — contextual semantic suggestions
+
+- [x] Replace the dominant text CTA and large launch modal with a discreet agent-idea affordance
+      and a compact anchored composer.
+- [x] Launch a suggestion directly from text selected in the rendered Item and preserve the
+      selected passage in the bounded agent request.
+- [x] Keep selection-launched work on the same durable Proposal lifecycle and rich review surface
+      as whole-Item suggestions.
+- [ ] Replace selected-text evidence with a versioned semantic anchor (base revision, rendered
+      block identity, exact text, prefix/suffix context, and approximate position) before claiming
+      selections can be safely rebased or resolved after source changes.
+- [x] Introduce durable Item, rendered-block, and text-range anchor shapes with exact-text evidence
+      for selections; safe rebasing still requires prefix/suffix and position evidence.
+- [x] Decorate rendered blocks with unresolved proposal counts, expose a block-local agent CTA, and
+      show the aggregate unresolved count on the Item affordance.
+- [ ] Project working, waiting, and failed runs onto their anchored fragments; current decorations
+      represent persisted ready proposals only.
+- [x] Add a compact Item proposal inbox with hover previews and open review in a large contextual
+      modal; preserve the full-detail review as an explicit expand action.
+- [ ] Add model-initiated suggestions only after the same anchored lifecycle can explain their
+      scope, provenance, dismissal, and staleness.
 
 ## Verification
 

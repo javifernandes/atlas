@@ -34,6 +34,7 @@ import {
   AtlasWorkspaceSourceImport,
   AtlasWorkspaceProjectionRevision,
   AtlasWorkspaceModelConnection,
+  AtlasItemChangeProposal,
   type AtlasWorkspaceCapabilities,
   type AtlasWorkspaceRole,
 } from '../workspace/workspace-entities';
@@ -123,6 +124,7 @@ export const atlasEntities = [
   AtlasWorkspaceSourceImport,
   AtlasWorkspaceProjectionRevision,
   AtlasWorkspaceModelConnection,
+  AtlasItemChangeProposal,
   AtlasExecutionStream,
   AtlasExecutionStreamActivity,
   AtlasExecutionStreamRoot,
@@ -451,6 +453,7 @@ export const createAtlasOntahiApplication = (
   options: {
     assistantProvider?: NonNullable<AtlasWorkspaceCapabilities['runtime']['assistant']>['provider'];
     agentRuntime?: NonNullable<AtlasWorkspaceCapabilities['runtime']['agent']>['runtime'];
+    workspaceProjection?: AtlasWorkspaceCapabilities['runtime']['workspaceProjection'];
     workspaceRoleFor?: (
       userId: string,
       workspaceId: string,
@@ -491,6 +494,7 @@ export const createAtlasOntahiApplication = (
     capabilities: {
       runtime: {
         ...(options.agentRuntime ? { agent: { runtime: options.agentRuntime } } : {}),
+        ...(options.workspaceProjection ? { workspaceProjection: options.workspaceProjection } : {}),
         ...(options.assistantProvider ? { assistant: {
           provider: options.assistantProvider,
           authorize: (_userId, workspaceId) =>

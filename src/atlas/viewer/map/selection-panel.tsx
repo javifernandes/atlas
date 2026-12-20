@@ -325,7 +325,21 @@ export const SelectionPanel = ({
 
           <div className='ml-auto flex shrink-0 items-center gap-1'>
             {node.kind !== 'plan' && workspaceId ? (
-              <ItemChangeProposalControl itemId={node.id} workspaceId={workspaceId} />
+              <ItemChangeProposalControl
+                itemId={node.id}
+                onReviewProposal={() => onOpenFull(node.id)}
+                renderProposalContent={content => {
+                  const proposalNode = { ...node, markdown: content };
+                  const proposalDocument = parseMarkdownDocument(proposalNode);
+
+                  return renderMarkdownBody(proposalDocument.body, {
+                    ...markdownContext,
+                    sourceNode: proposalNode,
+                  });
+                }}
+                selectionRootRef={contentRef}
+                workspaceId={workspaceId}
+              />
             ) : null}
             <IconButton bare label='Open full detail' onClick={() => onOpenFull(node.id)}>
               <Maximize2 className='size-[1.05rem]' strokeWidth={1.75} />

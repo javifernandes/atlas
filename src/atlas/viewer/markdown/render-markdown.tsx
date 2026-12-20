@@ -2,7 +2,7 @@ import {
   Check,
   Info,
 } from 'lucide-react';
-import { type ReactNode } from 'react';
+import { isValidElement, type ReactNode } from 'react';
 import type { PlanWorkstreamNode } from '@/atlas/model/snapshot';
 import { getItemKindSectionPresentation } from '@/atlas/viewer/item-kind-presentations';
 import { PlanIdBadge } from '@/atlas/viewer/plan-title';
@@ -725,5 +725,19 @@ export const renderMarkdownBody = (body: string, context: MarkdownRenderContext)
     );
   }
 
-  return blocks.length > 0 ? blocks : <p className='text-sm text-muted-foreground'>No content.</p>;
+  return blocks.length > 0
+    ? blocks.map((block, blockIndex) => {
+        const blockKey = String(isValidElement(block) ? block.key : blockIndex);
+
+        return (
+          <div
+            className='relative rounded-sm border-l-2 border-transparent pl-2 transition-colors data-[agent-proposals]:border-amber-400/45 data-[agent-proposals]:bg-amber-500/[0.025] after:absolute after:-right-2 after:top-1 after:grid after:size-4 after:place-items-center after:rounded-full after:bg-amber-400 after:text-[9px] after:font-semibold after:text-black after:content-[attr(data-agent-proposals)]'
+            data-atlas-block-id={`markdown:${blockKey}`}
+            key={`anchored-${blockKey}`}
+          >
+            {block}
+          </div>
+        );
+      })
+    : <p className='text-sm text-muted-foreground'>No content.</p>;
 };

@@ -11,6 +11,7 @@ import {
   AtlasWorkspaceContributor,
   AtlasWorkspaceProjectionRevision,
   AtlasWorkspaceSourceImport,
+  AtlasItemChangeProposal,
 } from './workspace-entities';
 
 export type AtlasRuntimeAuthority = {
@@ -64,6 +65,13 @@ const projectionRevisionScope = ({ authority }: { authority: AtlasRuntimeAuthori
   authority.workspace
     ? Selection.where(AtlasWorkspaceProjectionRevision, revision =>
         revision.workspaceId.eq(authority.workspace!.id),
+      )
+    : noSelection;
+
+const itemChangeProposalScope = ({ authority }: { authority: AtlasRuntimeAuthority }) =>
+  authority.workspace
+    ? Selection.where(AtlasItemChangeProposal, proposal =>
+        proposal.workspaceId.eq(authority.workspace!.id),
       )
     : noSelection;
 
@@ -231,6 +239,32 @@ export const atlasWorkspaceProjectionRevisionReadPolicy = {
   scope: projectionRevisionScope,
 } satisfies GraphReadPolicy<typeof AtlasWorkspaceProjectionRevision, AtlasRuntimeAuthority>;
 
+export const atlasItemChangeProposalReadPolicy = {
+  entity: AtlasItemChangeProposal,
+  modes: ['run'],
+  cardinalities: ['many'],
+  maxLimit: 20,
+  fields: {
+    id: { select: true, order: true },
+    workspaceId: { select: true },
+    itemId: { select: true, filter: ['eq'] },
+    baseRevision: { select: true },
+    providerRunId: { select: true },
+    instruction: { select: true },
+    selection: { select: true },
+    anchorType: { select: true },
+    anchorKey: { select: true },
+    anchorMetadataJson: { select: true },
+    summary: { select: true },
+    baseContent: { select: true },
+    proposedContent: { select: true },
+    status: { select: true, filter: ['eq'] },
+    createdAt: { select: true, order: true },
+    resolvedAt: { select: true },
+  },
+  scope: itemChangeProposalScope,
+} satisfies GraphReadPolicy<typeof AtlasItemChangeProposal, AtlasRuntimeAuthority>;
+
 export const atlasWorkspaceReadPolicies = [
   atlasWorkspaceReadPolicy,
   atlasWorkspaceMembershipReadPolicy,
@@ -240,4 +274,5 @@ export const atlasWorkspaceReadPolicies = [
   atlasWorkspaceContributorReadPolicy,
   atlasWorkspaceSourceImportReadPolicy,
   atlasWorkspaceProjectionRevisionReadPolicy,
+  atlasItemChangeProposalReadPolicy,
 ] as const;

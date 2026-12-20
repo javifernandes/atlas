@@ -13,6 +13,7 @@ export const atlasPostgresMappingOverrides = {
   AtlasWorkspaceSourceImport: { table: 'atlas_workspace_source_imports' },
   AtlasWorkspaceProjectionRevision: { table: 'atlas_workspace_projection_revisions' },
   AtlasWorkspaceModelConnection: { table: 'atlas_workspace_model_connections' },
+  AtlasItemChangeProposal: { table: 'atlas_item_change_proposals' },
   AtlasExecutionStream: { table: 'atlas_execution_streams' },
   AtlasExecutionStreamActivity: { table: 'atlas_execution_stream_activities' },
   AtlasExecutionStreamRoot: { table: 'atlas_execution_stream_roots' },
