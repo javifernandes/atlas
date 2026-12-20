@@ -915,6 +915,19 @@ const selection: Selection = Selection.references(Book, refs);
       name: 'Zoom in entity state graph',
     })).toBeInTheDocument();
 
+    const graphSvg = stateGraph.querySelector('svg');
+    const initialTransform = graphSvg?.style.transform;
+    const gestureStart = new Event('gesturestart', { bubbles: true, cancelable: true });
+    Object.assign(gestureStart, { clientX: 120, clientY: 120, scale: 1 });
+    expect(stateGraph.dispatchEvent(gestureStart)).toBe(false);
+    const gestureChange = new Event('gesturechange', { bubbles: true, cancelable: true });
+    Object.assign(gestureChange, { clientX: 120, clientY: 120, scale: 1.5 });
+    expect(stateGraph.dispatchEvent(gestureChange)).toBe(false);
+    await waitFor(() => expect(graphSvg?.style.transform).not.toBe(initialTransform));
+    const gestureEnd = new Event('gestureend', { bubbles: true, cancelable: true });
+    Object.assign(gestureEnd, { clientX: 120, clientY: 120, scale: 1.5 });
+    expect(stateGraph.dispatchEvent(gestureEnd)).toBe(false);
+
     await user.click(await within(behavior).findByRole('button', { name: 'Accept' }));
 
     expect(

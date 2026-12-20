@@ -1,5 +1,7 @@
 # Atlas
 
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/javifernandes/atlas)
+
 Atlas is a federated viewer for Markdown plans and semantic project models. A workspace may combine
 one or many repositories while each document remains owned by its source repository.
 
