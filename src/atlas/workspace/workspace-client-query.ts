@@ -103,6 +103,22 @@ const AtlasWorkspaceProjectionRevisionSchema = defineEntitySchema(
   },
 );
 
+const AtlasItemChangeProposalSchema = defineEntitySchema('AtlasItemChangeProposal', {
+  id: field.id(),
+  workspaceId: field.id(),
+  itemId: field.id(),
+  sourceRecordId: field.id(),
+  providerRunId: field.nonEmptyString({ trim: true }),
+  instruction: field.nonEmptyString({ trim: true }),
+  selection: field.nullable(field.string()),
+  summary: field.nonEmptyString({ trim: true }),
+  baseContent: field.string(),
+  proposedContent: field.string(),
+  status: field.enum(['ready', 'discarded', 'accepted', 'superseded']),
+  createdAt: field.nonEmptyString({ trim: true }),
+  resolvedAt: field.nullable(field.string()),
+});
+
 const Workspace = defineClientEntity(AtlasWorkspaceSchema);
 const WorkspaceSettings = Workspace.view('AtlasWorkspaceSettings', {
   id: true,
@@ -211,3 +227,24 @@ export const workspaceProjectionRevisionQuery = ProjectionRevision.all()
   .orderBy(revision => revision.startedAt.desc())
   .orderBy(revision => revision.id.desc())
   .limit(1);
+
+const ItemChangeProposal = defineClientEntity(AtlasItemChangeProposalSchema);
+const ItemChangeProposalReview = ItemChangeProposal.view('AtlasItemChangeProposalReview', {
+  id: true,
+  itemId: true,
+  instruction: true,
+  selection: true,
+  summary: true,
+  baseContent: true,
+  proposedContent: true,
+  status: true,
+  createdAt: true,
+});
+
+export const itemChangeProposalsQuery = (itemId: string) =>
+  ItemChangeProposal.all()
+    .as(ItemChangeProposalReview)
+    .where(proposal => proposal.itemId.eq(itemId))
+    .where(proposal => proposal.status.eq('ready'))
+    .orderBy(proposal => proposal.createdAt.desc())
+    .limit(1);

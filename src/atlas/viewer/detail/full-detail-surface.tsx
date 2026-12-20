@@ -77,8 +77,22 @@ import { getDetailEvidence, getDetailReleases } from './detail-evidence-model';
 import { ItemContentLanguage } from './item-content-language';
 import { usePublishedItemTranslations } from './use-published-item-translations';
 import { ItemChangeProposalControl } from './plan-agent-control';
+import { ContentChangeDiff } from './content-change-diff';
+import { useGraphQuery, useOperation } from '@ontahi/react/graph';
+import { itemChangeProposalsQuery } from '@/atlas/workspace/workspace-client-query';
+import { AtlasWorkspaceAgentClient } from '@/atlas/client/workspace-agent-run';
+import { atlasWorkspaceRef } from '@/atlas/model/workspace-administration';
 
-export const FullDetailSurface = ({
+type ProposalReviewMode = 'current' | 'proposed' | 'compare' | 'raw';
+
+type ReadyItemChangeProposal = {
+  id: string;
+  summary: string;
+  baseContent: string;
+  proposedContent: string;
+};
+
+const FullDetailSurfaceContent = ({
   activeTab,
   edges,
   evidence,
@@ -101,6 +115,8 @@ export const FullDetailSurface = ({
   projectionRevision,
   workspaceSlug,
   workspaceId,
+  readyProposal,
+  onDiscardProposal,
 }: {
   activeTab: FullMarkdownModalTab;
   edges: PlanWorkstreamEdge[];
@@ -124,9 +140,12 @@ export const FullDetailSurface = ({
   projectionRevision: string;
   workspaceSlug?: string;
   workspaceId?: string;
+  readyProposal?: ReadyItemChangeProposal;
+  onDiscardProposal?: () => void;
 }) => {
   const [permalinkCopied, setPermalinkCopied] = useState(false);
   const [sourceFileCopied, setSourceFileCopied] = useState(false);
+  const [proposalReviewMode, setProposalReviewMode] = useState<ProposalReviewMode>('current');
   const [contentScroll, setContentScroll] = useState({
     isScrollable: false,
     progress: 0,
@@ -134,6 +153,14 @@ export const FullDetailSurface = ({
   });
   const contentScrollRef = useRef<HTMLDivElement>(null);
   const parsedDocument = useMemo(() => parseMarkdownDocument(node), [node]);
+  const proposedNode = useMemo(
+    () => readyProposal ? { ...node, markdown: readyProposal.proposedContent } : null,
+    [node, readyProposal],
+  );
+  const proposedDocument = useMemo(
+    () => proposedNode ? parseMarkdownDocument(proposedNode) : null,
+    [proposedNode],
+  );
   const sourceMetadata = useMemo(() => {
     const visible = parsedDocument.metadata.filter(
       item => normalizeMetadataKey(item.key) !== 'parent',
@@ -178,6 +205,14 @@ export const FullDetailSurface = ({
     }),
     [node, nodesById, nodesByPath, nodesBySemanticId, onOpenFull],
   );
+  const proposedMarkdownContext = useMemo<MarkdownRenderContext | null>(
+    () => proposedNode ? { ...markdownContext, sourceNode: proposedNode } : null,
+    [markdownContext, proposedNode],
+  );
+
+  useEffect(() => {
+    setProposalReviewMode(readyProposal ? 'proposed' : 'current');
+  }, [node.id, readyProposal?.id]);
   const futureSignals = semanticSignals.filter(
     signal => signal.kind === 'future' || signal.kind === 'question',
   );
@@ -495,7 +530,11 @@ export const FullDetailSurface = ({
                 <SubplanProgress body={parsedDocument.body} context={markdownContext} edges={edges} />
               ) : null}
               {node.kind !== 'plan' && workspaceId ? (
-                <ItemChangeProposalControl itemId={node.id} workspaceId={workspaceId} />
+                <ItemChangeProposalControl
+                  itemId={node.id}
+                  onReviewProposal={() => setProposalReviewMode('proposed')}
+                  workspaceId={workspaceId}
+                />
               ) : null}
             </div>
             <nav aria-label='Detail sections' className='flex min-w-0 gap-1 overflow-x-auto'>
@@ -541,6 +580,37 @@ export const FullDetailSurface = ({
           />
         ) : null}
 
+        {activeTab === 'overview' && readyProposal ? (
+          <div className='flex items-center justify-between gap-3 border-y border-border/60 bg-amber-500/[0.04] px-6 py-2'>
+            <p className='min-w-0 truncate text-xs text-muted-foreground'>
+              <span className='font-medium text-foreground'>Agent proposal:</span> {readyProposal.summary}
+            </p>
+            <div className='flex shrink-0 rounded-md border border-border bg-background p-0.5'>
+              {(['current', 'proposed', 'compare', 'raw'] as const).map(mode => (
+                <button
+                  aria-pressed={proposalReviewMode === mode}
+                  className={cn(
+                    'rounded px-2.5 py-1 text-xs capitalize text-muted-foreground',
+                    proposalReviewMode === mode && 'bg-muted text-foreground',
+                  )}
+                  key={mode}
+                  onClick={() => setProposalReviewMode(mode)}
+                  type='button'
+                >
+                  {mode}
+                </button>
+              ))}
+              <button
+                className='ml-1 rounded px-2.5 py-1 text-xs text-rose-400 hover:bg-rose-500/10'
+                onClick={onDiscardProposal}
+                type='button'
+              >
+                Discard
+              </button>
+            </div>
+          </div>
+        ) : null}
+
         <div className='relative min-h-0 flex-1'>
           <div
             ref={contentScrollRef}
@@ -552,7 +622,29 @@ export const FullDetailSurface = ({
                 : 'overflow-y-auto px-8 py-8 sm:px-12 sm:py-10 lg:px-16 xl:px-20',
             )}
           >
-          {activeTab === 'overview' ? contentStatus === 'loading' ? (
+          {activeTab === 'overview' && readyProposal && proposalReviewMode !== 'current' && proposedDocument && proposedMarkdownContext ? (
+            <div className='grid min-h-full content-start gap-5'>
+              {proposalReviewMode === 'raw' ? (
+                <ContentChangeDiff before={readyProposal.baseContent} after={readyProposal.proposedContent} />
+              ) : proposalReviewMode === 'compare' ? (
+                <div className='grid gap-5 xl:grid-cols-2'>
+                  <section className='min-w-0 rounded-xl border border-border/70 bg-background p-5'>
+                    <h3 className='mb-4 text-xs font-medium uppercase tracking-wide text-muted-foreground'>Current</h3>
+                    {renderMarkdownBody(parsedDocument.body, markdownContext)}
+                  </section>
+                  <section className='min-w-0 rounded-xl border border-amber-400/30 bg-amber-500/[0.03] p-5'>
+                    <h3 className='mb-4 text-xs font-medium uppercase tracking-wide text-muted-foreground'>Proposed</h3>
+                    {renderMarkdownBody(proposedDocument.body, proposedMarkdownContext)}
+                  </section>
+                </div>
+              ) : (
+                <article className='grid min-w-0 content-start gap-5 overflow-hidden break-words'>
+                  <ItemKindOverview context={proposedMarkdownContext} />
+                  {overviewRendersMarkdown ? renderMarkdownBody(proposedDocument.body, proposedMarkdownContext) : null}
+                </article>
+              )}
+            </div>
+          ) : activeTab === 'overview' ? contentStatus === 'loading' ? (
             <DetailContentLoading node={node} />
           ) : contentStatus === 'error' || contentStatus === 'session-expired' ? (
             <DetailContentError node={node} sessionExpired={contentStatus === 'session-expired'} />
@@ -1009,3 +1101,32 @@ export const FullDetailSurface = ({
     </div>
   );
 };
+
+type FullDetailSurfaceProps = Omit<
+  Parameters<typeof FullDetailSurfaceContent>[0],
+  'onDiscardProposal' | 'readyProposal'
+>;
+
+const ConnectedFullDetailSurface = (props: FullDetailSurfaceProps) => {
+  const proposalQuery = useGraphQuery(itemChangeProposalsQuery(props.node.id));
+  const discardProposal = useOperation(AtlasWorkspaceAgentClient.domain.discardItemChangeProposal);
+  const readyProposal = proposalQuery.data?.[0];
+
+  return (
+    <FullDetailSurfaceContent
+      {...props}
+      onDiscardProposal={readyProposal ? () => {
+        void discardProposal.executeAsync({
+          workspace: atlasWorkspaceRef(props.workspaceId!),
+          proposalId: readyProposal.id,
+        });
+      } : undefined}
+      readyProposal={readyProposal}
+    />
+  );
+};
+
+export const FullDetailSurface = (props: FullDetailSurfaceProps) =>
+  props.workspaceId && props.node.kind !== 'plan'
+    ? <ConnectedFullDetailSurface {...props} />
+    : <FullDetailSurfaceContent {...props} />;

@@ -67,6 +67,12 @@ observation but is not yet a claim of recovery after host termination.
 Atlas first projects this lifecycle inside Item detail: `Propose change` supplies an optional
 selection and instruction, then reviews the structured complete-document proposal beside its base.
 The proposal is review-only. Applying, grouping, reconciling, and publishing proposals belong to a
-versioned Changeset boundary rather than directly to the Agent Run. Cross-navigation and
-cross-client rehydration require a separate Item-subject monitoring query; the launch-local
-projection is not the eventual Agent dashboard.
+versioned Changeset boundary rather than directly to the Agent Run. That initial launch-local
+projection established the runtime path but did not preserve unresolved review across clients.
+
+Completed output is now promoted into a durable Workspace-scoped Item Change Proposal. The Agent
+Run remains execution evidence; the Proposal owns unresolved review state and stays discoverable
+after navigation or reload. Item detail presents the published and proposed shapes through rich
+Current, Proposed, and Compare lenses, with raw diff as a secondary inspection tool. Discarding a
+Proposal resolves review state without changing source. Acceptance remains intentionally absent
+until a versioned Changeset can own base validation, conflicts, grouping, and publication.

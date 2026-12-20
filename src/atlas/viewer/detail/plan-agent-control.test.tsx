@@ -5,8 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ItemChangeProposalControl } from './plan-agent-control';
 
 const useDurableOperation = vi.hoisted(() => vi.fn());
+const useGraphQuery = vi.hoisted(() => vi.fn(() => ({ data: [] })));
 
-vi.mock('@ontahi/react/graph', () => ({ useDurableOperation }));
+vi.mock('@ontahi/react/graph', () => ({ useDurableOperation, useGraphQuery }));
 
 const idleRun = () => ({
   executeAsync: vi.fn(async () => ({
@@ -26,7 +27,10 @@ const idleRun = () => ({
 });
 
 describe('ItemChangeProposalControl', () => {
-  beforeEach(() => useDurableOperation.mockReset());
+  beforeEach(() => {
+    useDurableOperation.mockReset();
+    useGraphQuery.mockReturnValue({ data: [] });
+  });
 
   it('starts a durable change proposal with an optional selection', async () => {
     const run = idleRun();

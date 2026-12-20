@@ -190,6 +190,20 @@ new run and provider session. Atlas should default delayed answers and ordinary 
       and a closable/reopenable progress surface.
 - [ ] Stream meaningful provider events into durable Task progress instead of synthesizing activity
       labels in the client.
+
+### Slice 5 — durable semantic review
+
+- [x] Persist completed agent output as a Workspace-scoped `AtlasItemChangeProposal` with an
+      explicit review lifecycle independent from its producing Task Run.
+- [x] Keep one ready proposal per Item and supersede an earlier pending proposal when a new result
+      completes.
+- [x] Rehydrate pending review after navigation or reload and keep agent presence visible until the
+      proposal is resolved.
+- [x] Integrate `Current`, rich `Proposed`, rich side-by-side `Compare`, and `Raw` diff lenses into
+      Item detail instead of using the launch modal as the review destination.
+- [x] Add an authorized `Discard` transition that resolves the durable proposal without modifying
+      source content.
+- [ ] Introduce Changesets before enabling acceptance, conflict resolution, or publication.
 - [ ] Introduce versioned Changesets before allowing a proposal to modify source or publish a PR.
 - [ ] Rehydrate existing Item-subject Task Runs after navigation, reload, or another client launch.
 - [ ] Move agent credentials from the server-wide POC configuration to a governed Workspace Agent

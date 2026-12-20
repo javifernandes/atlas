@@ -62,6 +62,8 @@ import {
 import {
   AtlasWorkspaceProposeItemChangeInputSchema,
   AtlasWorkspaceProposeItemChangeOutputSchema,
+  AtlasWorkspaceDiscardItemChangeProposalInputSchema,
+  AtlasWorkspaceDiscardItemChangeProposalOutputSchema,
 } from '../model/workspace-agent-run';
 import {
   ATLAS_GITHUB_REPOSITORY_DISCOVERY_RESOURCE,
@@ -243,6 +245,22 @@ export const atlasWorkspaceModelConnectionFields = {
   updatedAt: field.nonEmptyString({ trim: true }),
 };
 
+export const atlasItemChangeProposalFields = {
+  id: field.id(),
+  workspaceId: field.id(),
+  itemId: field.id(),
+  sourceRecordId: field.id(),
+  providerRunId: field.nonEmptyString({ trim: true }),
+  instruction: field.nonEmptyString({ trim: true }),
+  selection: field.nullable(field.string()),
+  summary: field.nonEmptyString({ trim: true }),
+  baseContent: field.string(),
+  proposedContent: field.string(),
+  status: field.enum(['ready', 'discarded', 'accepted', 'superseded']),
+  createdAt: field.nonEmptyString({ trim: true }),
+  resolvedAt: field.nullable(field.string()),
+};
+
 const sourceConfigurationRevision = (
   sources: Array<{
     id: string;
@@ -307,6 +325,9 @@ const AtlasItemRef = entity.ref('AtlasItem', {
     sourceId: field.nonEmptyString({ trim: true }),
     sourceRecordId: field.id(),
   },
+});
+const AtlasItemChangeProposalRef = entity.ref('AtlasItemChangeProposal', {
+  fields: atlasItemChangeProposalFields,
 });
 const AtlasSourceRecordRef = entity.ref('AtlasSourceRecord', {
   fields: {
@@ -376,6 +397,7 @@ export const AtlasWorkspace = entity({
       modelConnections: AtlasWorkspaceModelConnectionRef,
       plans: AtlasPlanRef,
       items: AtlasItemRef,
+      changeProposals: AtlasItemChangeProposalRef,
       sourceRecords: AtlasSourceRecordRef,
     },
   },
@@ -460,6 +482,45 @@ export const AtlasWorkspace = entity({
       );
 
     return {
+      discardItemChangeProposal: operation({
+        receiver: { kind: 'input', path: 'workspace' },
+        description: 'Discard one pending Item change proposal.',
+        exposure: 'bridge',
+        bridge: {},
+        input: AtlasWorkspaceDiscardItemChangeProposalInputSchema,
+        output: AtlasWorkspaceDiscardItemChangeProposalOutputSchema,
+        run: input =>
+          Effect.gen(function* () {
+            const workspaceId = String(input.workspace.locator.id);
+            const principal = getCurrentInvocationContext()?.principal;
+            const role = principal?.kind === 'user'
+              ? yield* app.runtime.workspaceAuthorization.roleFor(principal.subject, workspaceId)
+              : null;
+            if (role !== 'owner' && role !== 'collaborator') {
+              return yield* failOperation(
+                'change_proposal_unauthorized',
+                'Only an active Workspace owner or collaborator can discard proposals.',
+              );
+            }
+            const proposal = (yield* entities.changeProposals
+              .where(candidate => candidate.id.eq(input.proposalId))
+              .where(candidate => candidate.workspaceId.eq(workspaceId))
+              .where(candidate => candidate.status.eq('ready'))
+              .limit(1)
+              .run())[0];
+            if (!proposal) {
+              return yield* failOperation(
+                'change_proposal_not_found',
+                'The pending change proposal was not found.',
+              );
+            }
+            yield* entities.changeProposals
+              .where(candidate => candidate.id.eq(proposal.id))
+              .update({ status: 'discarded', resolvedAt: new Date().toISOString() })
+              .run();
+            return { proposalId: proposal.id, status: 'discarded' as const };
+          }),
+      }),
       proposeItemChange: operation({
         receiver: { kind: 'input', path: 'workspace' },
         description: 'Produce a reviewable content change proposal for one Atlas Item.',
@@ -566,7 +627,32 @@ export const AtlasWorkspace = entity({
                 'The agent completed without producing a valid structured change proposal.',
               );
             }
+            const proposalId = randomUUID();
+            if (run.outcome.status === 'completed') {
+              yield* entities.changeProposals
+                .where(candidate => candidate.workspaceId.eq(workspaceId))
+                .where(candidate => candidate.itemId.eq(item.id))
+                .where(candidate => candidate.status.eq('ready'))
+                .update({ status: 'superseded', resolvedAt: new Date().toISOString() })
+                .run();
+              yield* entities.changeProposals.insert({
+                id: proposalId,
+                workspaceId,
+                itemId: item.id,
+                sourceRecordId: item.sourceRecordId,
+                providerRunId: run.ref.runId,
+                instruction: input.instruction,
+                selection: input.selection,
+                summary: proposal.summary as string,
+                baseContent: sourceRecord.content,
+                proposedContent: proposal.proposedContent as string,
+                status: 'ready',
+                createdAt: new Date().toISOString(),
+                resolvedAt: null,
+              }).run();
+            }
             return {
+              proposalId: run.outcome.status === 'completed' ? proposalId : null,
               provider: run.ref.runtime,
               providerSessionId: run.ref.runId,
               providerTurnId: run.ref.turnId ?? null,
@@ -1835,5 +1921,20 @@ export const AtlasWorkspaceModelConnection = entity({
   },
   relations: {
     workspace: relation.belongsTo(AtlasWorkspace, { via: 'workspaceId' }),
+  },
+});
+
+export const AtlasItemChangeProposal = entity({
+  name: 'AtlasItemChangeProposal',
+  fields: atlasItemChangeProposalFields,
+  domainOperationDefaults: {
+    authority: 'server',
+    exposure: 'server-only',
+    layer: 'atlas.workspace',
+  },
+  relations: {
+    workspace: relation.belongsTo(AtlasWorkspace, { via: 'workspaceId' }),
+    item: relation.belongsTo(AtlasItemRef, { via: 'itemId' }),
+    sourceRecord: relation.belongsTo(AtlasSourceRecordRef, { via: 'sourceRecordId' }),
   },
 });

@@ -1,11 +1,12 @@
 'use client';
 
-import { useDurableOperation } from '@ontahi/react/graph';
+import { useDurableOperation, useGraphQuery } from '@ontahi/react/graph';
 import { Bot, LoaderCircle, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 
 import { AtlasWorkspaceAgentClient } from '@/atlas/client/workspace-agent-run';
 import { atlasWorkspaceRef } from '@/atlas/model/workspace-administration';
+import { itemChangeProposalsQuery } from '@/atlas/workspace/workspace-client-query';
 import { ContentChangeDiff } from './content-change-diff';
 
 const runStatus = (run: {
@@ -25,15 +26,25 @@ const runStatus = (run: {
   return null;
 };
 
-export const ItemChangeProposalControl = ({ itemId, workspaceId }: { itemId: string; workspaceId: string }) => {
+export const ItemChangeProposalControl = ({
+  itemId,
+  onReviewProposal,
+  workspaceId,
+}: {
+  itemId: string;
+  onReviewProposal?: () => void;
+  workspaceId: string;
+}) => {
   const run = useDurableOperation(AtlasWorkspaceAgentClient.domain.proposeItemChange);
+  const proposals = useGraphQuery(itemChangeProposalsQuery(itemId));
+  const readyProposal = proposals.data?.[0];
   const [open, setOpen] = useState(false);
   const [instruction, setInstruction] = useState('Improve this Item while preserving its intent and structure.');
   const [selection, setSelection] = useState('');
   const [error, setError] = useState<string | null>(null);
   const status = runStatus(run);
   const isActive = run.isPending || run.isQueued || run.isRunning || run.isWaiting;
-  const buttonLabel = run.isCompleted && run.finalValue?.proposedContent
+  const buttonLabel = readyProposal || (run.isCompleted && run.finalValue?.proposedContent)
     ? 'Review proposal'
     : run.isFailed
       ? 'Proposal failed'
@@ -73,7 +84,10 @@ export const ItemChangeProposalControl = ({ itemId, workspaceId }: { itemId: str
         <button
           aria-live='polite'
           className='inline-flex items-center gap-2 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted'
-          onClick={() => setOpen(current => !current)}
+          onClick={() => {
+            if (readyProposal && onReviewProposal) onReviewProposal();
+            else setOpen(current => !current);
+          }}
           type='button'
         >
           <span className='relative grid size-4 place-items-center'>
@@ -82,7 +96,7 @@ export const ItemChangeProposalControl = ({ itemId, workspaceId }: { itemId: str
               <span className='absolute -right-1 -top-1 size-2 rounded-full bg-emerald-400'>
                 <span className='absolute inset-0 animate-ping rounded-full bg-emerald-400 opacity-60' />
               </span>
-            ) : null}
+            ) : readyProposal ? <span className='absolute -right-1 -top-1 size-2 rounded-full bg-amber-400' /> : null}
           </span>
           {buttonLabel}
         </button>
