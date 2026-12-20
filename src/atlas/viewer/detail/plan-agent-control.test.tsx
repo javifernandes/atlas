@@ -53,6 +53,24 @@ describe('ItemChangeProposalControl', () => {
     });
   });
 
+  it('offers the default instruction as a ghost suggestion accepted with Tab', async () => {
+    const run = idleRun();
+    useDurableOperation.mockReturnValue(run);
+    const user = userEvent.setup();
+    render(<ItemChangeProposalControl itemId='atlas-model/agent-run' workspaceId='workspace-1' />);
+
+    await user.click(screen.getByRole('button', { name: 'Propose change' }));
+    const instruction = screen.getByRole('textbox', { name: 'Change instruction' });
+    expect(instruction).toHaveValue('');
+    expect(instruction).toHaveAttribute(
+      'placeholder',
+      'Improve this Item while preserving its intent and structure.',
+    );
+
+    await user.type(instruction, '{Tab}');
+    expect(instruction).toHaveValue('Improve this Item while preserving its intent and structure.');
+  });
+
   it('opens a contextual suggestion from selected Item text', async () => {
     const run = idleRun();
     useDurableOperation.mockReturnValue(run);
@@ -84,6 +102,7 @@ describe('ItemChangeProposalControl', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Suggest a change to selected text' }));
     expect(screen.getByText('“Current wording”')).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Change instruction' }), '{Tab}');
     await userEvent.click(screen.getByRole('button', { name: 'Suggest' }));
 
     expect(run.executeAsync).toHaveBeenCalledWith(expect.objectContaining({

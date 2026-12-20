@@ -20,6 +20,10 @@ type SelectionPrompt = {
   top: number;
 };
 
+const itemInstructionSuggestion = 'Improve this Item while preserving its intent and structure.';
+const selectionInstructionSuggestion =
+  'Suggest a clearer version of this passage while preserving its meaning.';
+
 const selectionPromptPosition = (rect: DOMRect): Pick<SelectionPrompt, 'left' | 'top'> => ({
   left: Math.min(Math.max(rect.left + rect.width / 2, 72), globalThis.innerWidth - 72),
   top: Math.max(rect.top - 10, 56),
@@ -57,7 +61,7 @@ export const ItemChangeProposalControl = ({
   const proposals = useGraphQuery(itemChangeProposalsQuery(itemId));
   const readyProposal = proposals.data?.[0];
   const [open, setOpen] = useState(false);
-  const [instruction, setInstruction] = useState('Improve this Item while preserving its intent and structure.');
+  const [instruction, setInstruction] = useState('');
   const [selection, setSelection] = useState('');
   const [selectionPrompt, setSelectionPrompt] = useState<SelectionPrompt | null>(null);
   const [composerPosition, setComposerPosition] = useState<Pick<SelectionPrompt, 'left' | 'top'> | null>(null);
@@ -135,7 +139,7 @@ export const ItemChangeProposalControl = ({
   const openComposerForSelection = () => {
     if (!selectionPrompt) return;
     setSelection(selectionPrompt.text);
-    setInstruction('Suggest a clearer version of this passage while preserving its meaning.');
+    setInstruction('');
     setComposerPosition({ left: selectionPrompt.left, top: selectionPrompt.top });
     setSelectionPrompt(null);
     setOpen(true);
@@ -146,6 +150,9 @@ export const ItemChangeProposalControl = ({
     top: composerPosition.top,
     transform: 'translate(-50%, 0.75rem)',
   } : undefined;
+  const instructionSuggestion = selection
+    ? selectionInstructionSuggestion
+    : itemInstructionSuggestion;
 
   return (
     <div className='relative ml-auto flex shrink-0 items-center gap-2'>
@@ -231,7 +238,12 @@ export const ItemChangeProposalControl = ({
             className='min-h-24 resize-y border-0 bg-transparent px-1 py-1 text-sm leading-6 outline-none placeholder:text-muted-foreground/55'
             maxLength={4000}
             onChange={event => setInstruction(event.target.value)}
-            placeholder='What would you improve?'
+            onKeyDown={event => {
+              if (event.key !== 'Tab' || instruction) return;
+              event.preventDefault();
+              setInstruction(instructionSuggestion);
+            }}
+            placeholder={instructionSuggestion}
             value={instruction}
           />
           {error ? <p className='text-sm text-destructive'>{error}</p> : null}
