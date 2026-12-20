@@ -67,6 +67,10 @@ closes the interval in which a webhook handled by the previous deployment can ob
 syntax using old parser semantics. Schema migrations protect physical compatibility; deployment
 reconciliation separately protects semantic compatibility between source declarations and their
 persisted Projection Revision. Preview and local builds do not perform this production mutation.
+Changes limited to `plans/**/*.md` and `atlas/items/**/*.md` do not deploy a new application:
+GitHub webhook ingress observes those authoritative Source changes and reconciles them through the
+already-running runtime. Mixed changes and changes to parsers, migrations, configuration, or other
+application inputs still build, deploy, and perform the post-build reconciliation.
 
 Projection Revision is one revisioned derived Source in the broader Source graph shaped by Plan
 153. Its logical identity and exact input lineage should remain stable across physical strategies:
