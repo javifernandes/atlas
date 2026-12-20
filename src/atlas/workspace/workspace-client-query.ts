@@ -111,6 +111,9 @@ const AtlasItemChangeProposalSchema = defineEntitySchema('AtlasItemChangeProposa
   providerRunId: field.nonEmptyString({ trim: true }),
   instruction: field.nonEmptyString({ trim: true }),
   selection: field.nullable(field.string()),
+  anchorType: field.enum(['item', 'block', 'text_range']),
+  anchorKey: field.nullable(field.string()),
+  anchorMetadataJson: field.string(),
   summary: field.nonEmptyString({ trim: true }),
   baseContent: field.string(),
   proposedContent: field.string(),
@@ -234,6 +237,9 @@ const ItemChangeProposalReview = ItemChangeProposal.view('AtlasItemChangeProposa
   itemId: true,
   instruction: true,
   selection: true,
+  anchorType: true,
+  anchorKey: true,
+  anchorMetadataJson: true,
   summary: true,
   baseContent: true,
   proposedContent: true,
@@ -247,4 +253,4 @@ export const itemChangeProposalsQuery = (itemId: string) =>
     .where(proposal => proposal.itemId.eq(itemId))
     .where(proposal => proposal.status.eq('ready'))
     .orderBy(proposal => proposal.createdAt.desc())
-    .limit(1);
+    .limit(20);

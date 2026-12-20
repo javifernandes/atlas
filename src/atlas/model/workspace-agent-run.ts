@@ -7,6 +7,9 @@ export const AtlasWorkspaceProposeItemChangeInputSchema = graphSchema.object({
   itemId: field.id(),
   instruction: field.nonEmptyString({ trim: true }),
   selection: field.nullable(field.string()),
+  anchorType: field.nullable(field.enum(['item', 'block', 'text_range'])),
+  anchorKey: field.nullable(field.string()),
+  anchorMetadataJson: field.nullable(field.string()),
 });
 
 export const AtlasWorkspaceProposeItemChangeOutputSchema = graphSchema.object({

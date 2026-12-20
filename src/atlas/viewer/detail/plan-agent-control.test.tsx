@@ -52,6 +52,9 @@ describe('ItemChangeProposalControl', () => {
       itemId: 'atlas-model/agent-run',
       instruction: 'Explain the durability boundary.',
       selection: null,
+      anchorType: 'item',
+      anchorKey: null,
+      anchorMetadataJson: '{}',
     });
   });
 
@@ -108,8 +111,59 @@ describe('ItemChangeProposalControl', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Suggest' }));
 
     expect(run.executeAsync).toHaveBeenCalledWith(expect.objectContaining({
+      anchorType: 'text_range',
+      anchorMetadataJson: '{"exact":"Current wording"}',
       selection: 'Current wording',
     }));
+  });
+
+  it('starts a block-anchored suggestion from the inline agent affordance', async () => {
+    const run = idleRun();
+    useDurableOperation.mockReturnValue(run);
+    const BlockControl = () => {
+      const rootRef = useRef<HTMLDivElement>(null);
+
+      return (
+        <div>
+          <div ref={rootRef}>
+            <p data-atlas-block-id='markdown:paragraph-2'>A complete paragraph</p>
+          </div>
+          <ItemChangeProposalControl
+            itemId='atlas-model/agent-run'
+            selectionRootRef={rootRef}
+            workspaceId='workspace-1'
+          />
+        </div>
+      );
+    };
+    render(<BlockControl />);
+    fireEvent.mouseMove(screen.getByText('A complete paragraph'));
+    await userEvent.click(screen.getByRole('button', { name: 'Suggest a change to this block' }));
+    const instruction = screen.getByRole('textbox', { name: 'Change instruction' });
+    await userEvent.type(instruction, '{Tab}');
+    await userEvent.click(screen.getByRole('button', { name: 'Suggest' }));
+
+    expect(run.executeAsync).toHaveBeenCalledWith(expect.objectContaining({
+      anchorKey: 'markdown:paragraph-2',
+      anchorMetadataJson: '{}',
+      anchorType: 'block',
+      selection: null,
+    }));
+  });
+
+  it('shows the number of unresolved proposals on the Item affordance', () => {
+    useDurableOperation.mockReturnValue(idleRun());
+    useGraphQuery.mockReturnValue({
+      data: [
+        { id: 'proposal-1', anchorKey: null },
+        { id: 'proposal-2', anchorKey: 'markdown:paragraph-2' },
+      ] as never,
+      refetch: refetchProposals,
+    });
+
+    render(<ItemChangeProposalControl itemId='atlas-model/agent-run' workspaceId='workspace-1' />);
+
+    expect(screen.getByRole('button', { name: 'Review proposal' })).toHaveTextContent('2');
   });
 
   it('keeps a completed proposal reachable through the review control', async () => {

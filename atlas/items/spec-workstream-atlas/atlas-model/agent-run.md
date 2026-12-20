@@ -83,3 +83,13 @@ Agent Run and durable Proposal lifecycle. The selected string is currently reque
 durable semantic anchor. Persistent fragment decoration, stale-selection detection, rebasing, and
 model-initiated suggestions require a later anchor that binds a base revision, rendered block,
 exact text, surrounding context, and approximate position.
+
+An Item may now retain several unresolved Proposals. Each Proposal records an `item`, `block`, or
+`text_range` anchor, and a new Proposal no longer supersedes unrelated ready work. Item affordances
+show the aggregate ready count; rendered Markdown blocks expose a local agent action and display
+their own ready count. The first review queue is newest-first. A later proposal inbox must make
+selection, comparison, and bulk resolution explicit rather than requiring sequential discard.
+
+Rendered-block keys and exact selected text establish the first durable anchor evidence, but they
+are not yet a safe rebase contract. Prefix, suffix, approximate source position, stale detection,
+and recabling remain required before Atlas can reliably relocate a text range after source edits.

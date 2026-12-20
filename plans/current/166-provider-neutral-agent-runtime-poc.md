@@ -195,8 +195,8 @@ new run and provider session. Atlas should default delayed answers and ordinary 
 
 - [x] Persist completed agent output as a Workspace-scoped `AtlasItemChangeProposal` with an
       explicit review lifecycle independent from its producing Task Run.
-- [x] Keep one ready proposal per Item and supersede an earlier pending proposal when a new result
-      completes.
+- [x] Preserve multiple ready proposals per Item so independently anchored suggestions remain
+      reviewable instead of superseding one another.
 - [x] Rehydrate pending review after navigation or reload and keep agent presence visible until the
       proposal is resolved.
 - [x] Integrate `Current`, rich `Proposed`, rich side-by-side `Compare`, and `Raw` diff lenses into
@@ -220,8 +220,13 @@ new run and provider session. Atlas should default delayed answers and ordinary 
 - [ ] Replace selected-text evidence with a versioned semantic anchor (base revision, rendered
       block identity, exact text, prefix/suffix context, and approximate position) before claiming
       selections can be safely rebased or resolved after source changes.
-- [ ] Decorate the affected block or fragment with persistent working, ready, attention, and
-      resolved agent states once proposals retain a durable semantic anchor.
+- [x] Introduce durable Item, rendered-block, and text-range anchor shapes with exact-text evidence
+      for selections; safe rebasing still requires prefix/suffix and position evidence.
+- [x] Decorate rendered blocks with unresolved proposal counts, expose a block-local agent CTA, and
+      show the aggregate unresolved count on the Item affordance.
+- [ ] Project working, waiting, and failed runs onto their anchored fragments; current decorations
+      represent persisted ready proposals only.
+- [ ] Add a proposal inbox instead of reviewing the newest-first queue solely through discard.
 - [ ] Add model-initiated suggestions only after the same anchored lifecycle can explain their
       scope, provenance, dismissal, and staleness.
 

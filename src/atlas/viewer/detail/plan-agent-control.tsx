@@ -20,6 +20,12 @@ type SelectionPrompt = {
   top: number;
 };
 
+type ProposalAnchor = {
+  type: 'item' | 'block' | 'text_range';
+  key: string | null;
+  metadata: Record<string, unknown>;
+};
+
 const itemInstructionSuggestion = 'Improve this Item while preserving its intent and structure.';
 const selectionInstructionSuggestion =
   'Suggest a clearer version of this passage while preserving its meaning.';
@@ -63,7 +69,9 @@ export const ItemChangeProposalControl = ({
   const [open, setOpen] = useState(false);
   const [instruction, setInstruction] = useState('');
   const [selection, setSelection] = useState('');
+  const [anchor, setAnchor] = useState<ProposalAnchor>({ type: 'item', key: null, metadata: {} });
   const [selectionPrompt, setSelectionPrompt] = useState<SelectionPrompt | null>(null);
+  const [blockPrompt, setBlockPrompt] = useState<SelectionPrompt | null>(null);
   const [composerPosition, setComposerPosition] = useState<Pick<SelectionPrompt, 'left' | 'top'> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const status = runStatus(run);
@@ -112,8 +120,17 @@ export const ItemChangeProposalControl = ({
         return;
       }
 
-      const rect = browserSelection.getRangeAt(0).getBoundingClientRect();
+      const range = browserSelection.getRangeAt(0);
+      const rect = range.getBoundingClientRect();
+      const block = range.commonAncestorContainer instanceof Element
+        ? range.commonAncestorContainer.closest<HTMLElement>('[data-atlas-block-id]')
+        : range.commonAncestorContainer.parentElement?.closest<HTMLElement>('[data-atlas-block-id]');
       setSelectionPrompt({ text: text.slice(0, 4000), ...selectionPromptPosition(rect) });
+      setAnchor({
+        type: 'text_range',
+        key: block?.dataset.atlasBlockId ?? null,
+        metadata: { exact: text.slice(0, 4000) },
+      });
     };
 
     document.addEventListener('mouseup', captureSelection);
@@ -123,6 +140,55 @@ export const ItemChangeProposalControl = ({
       document.removeEventListener('keyup', captureSelection);
     };
   }, [selectionRootRef]);
+
+  useEffect(() => {
+    const root = selectionRootRef?.current;
+    if (!root) return;
+
+    const markAnchors = () => {
+      root.querySelectorAll<HTMLElement>('[data-atlas-block-id]').forEach(element => {
+        delete element.dataset.agentProposals;
+      });
+      const counts = new Map<string, number>();
+      for (const proposal of proposals.data ?? []) {
+        if (proposal.anchorKey) counts.set(proposal.anchorKey, (counts.get(proposal.anchorKey) ?? 0) + 1);
+      }
+      for (const [key, count] of counts) {
+        const element = [...root.querySelectorAll<HTMLElement>('[data-atlas-block-id]')]
+          .find(candidate => candidate.dataset.atlasBlockId === key);
+        if (element) element.dataset.agentProposals = String(count);
+      }
+    };
+
+    const showBlockPrompt = (event: MouseEvent) => {
+      if (globalThis.getSelection?.()?.toString().trim()) return;
+      const target = event.target instanceof Element
+        ? event.target.closest<HTMLElement>('[data-atlas-block-id]')
+        : null;
+      if (!target || !root.contains(target)) {
+        setBlockPrompt(null);
+        return;
+      }
+      const rect = target.getBoundingClientRect();
+      setBlockPrompt({
+        text: target.dataset.atlasBlockId ?? '',
+        left: Math.min(rect.right - 12, globalThis.innerWidth - 40),
+        top: Math.max(rect.top + 18, 56),
+      });
+    };
+    const clearBlockPrompt = (event: MouseEvent) => {
+      if (event.relatedTarget instanceof Node && root.contains(event.relatedTarget)) return;
+      setBlockPrompt(null);
+    };
+
+    markAnchors();
+    root.addEventListener('mousemove', showBlockPrompt);
+    root.addEventListener('mouseout', clearBlockPrompt);
+    return () => {
+      root.removeEventListener('mousemove', showBlockPrompt);
+      root.removeEventListener('mouseout', clearBlockPrompt);
+    };
+  }, [proposals.data, selectionRootRef]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -134,6 +200,9 @@ export const ItemChangeProposalControl = ({
       itemId,
       instruction: boundedInstruction,
       selection: selection.trim() || null,
+      anchorType: anchor.type,
+      anchorKey: anchor.key,
+      anchorMetadataJson: JSON.stringify(anchor.metadata),
     }).then(result => {
       if (!result.ok) setError(result.message);
       else setOpen(false);
@@ -146,6 +215,16 @@ export const ItemChangeProposalControl = ({
     setInstruction('');
     setComposerPosition({ left: selectionPrompt.left, top: selectionPrompt.top });
     setSelectionPrompt(null);
+    setOpen(true);
+  };
+
+  const openComposerForBlock = () => {
+    if (!blockPrompt) return;
+    setSelection('');
+    setInstruction('');
+    setAnchor({ type: 'block', key: blockPrompt.text, metadata: {} });
+    setComposerPosition({ left: blockPrompt.left, top: blockPrompt.top });
+    setBlockPrompt(null);
     setOpen(true);
   };
 
@@ -172,6 +251,19 @@ export const ItemChangeProposalControl = ({
           <Sparkles className='size-3.5 text-amber-300' /> Suggest
         </button>
       ) : null}
+      {blockPrompt && !selectionPrompt ? (
+        <button
+          aria-label='Suggest a change to this block'
+          className='fixed z-[174] grid size-7 -translate-x-full place-items-center rounded-full border border-amber-300/25 bg-popover text-amber-200 shadow-lg opacity-75 transition hover:scale-105 hover:opacity-100'
+          onClick={openComposerForBlock}
+          onMouseDown={event => event.preventDefault()}
+          style={{ left: blockPrompt.left, top: blockPrompt.top }}
+          title='Suggest a change to this block'
+          type='button'
+        >
+          <Bot className='size-3.5' />
+        </button>
+      ) : null}
       <div className='group relative'>
         <button
           aria-label={buttonLabel}
@@ -182,6 +274,8 @@ export const ItemChangeProposalControl = ({
               void proposals.refetch().then(() => onReviewProposal());
             }
             else {
+              setAnchor({ type: 'item', key: null, metadata: {} });
+              setSelection('');
               setComposerPosition(null);
               setOpen(current => !current);
             }
@@ -197,6 +291,11 @@ export const ItemChangeProposalControl = ({
                 <span className='absolute inset-0 animate-ping rounded-full bg-emerald-400 opacity-60' />
               </span>
             ) : readyProposal ? <span className='absolute -right-1 -top-1 size-2 rounded-full bg-amber-400' /> : null}
+            {(proposals.data?.length ?? 0) > 0 ? (
+              <span className='absolute -right-2 -top-2 grid min-w-4 place-items-center rounded-full bg-amber-400 px-1 text-[9px] font-semibold leading-4 text-black'>
+                {proposals.data?.length}
+              </span>
+            ) : null}
           </span>
         </button>
         {isActive ? (

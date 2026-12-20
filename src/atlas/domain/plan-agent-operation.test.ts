@@ -41,6 +41,9 @@ const invoke = (atlas: ReturnType<typeof applicationWith>, targetItemId = itemId
           itemId: targetItemId,
           instruction: 'Clarify that runs are durable.',
           selection: 'Agent runs execute bounded work.',
+          anchorType: 'text_range',
+          anchorKey: 'markdown:paragraph-1',
+          anchorMetadataJson: '{"exact":"Agent runs execute bounded work."}',
         },
       ),
   );

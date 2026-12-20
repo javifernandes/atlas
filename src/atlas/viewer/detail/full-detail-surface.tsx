@@ -116,6 +116,7 @@ const FullDetailSurfaceContent = ({
   workspaceSlug,
   workspaceId,
   readyProposal,
+  readyProposalCount = 0,
   onDiscardProposal,
 }: {
   activeTab: FullMarkdownModalTab;
@@ -141,6 +142,7 @@ const FullDetailSurfaceContent = ({
   workspaceSlug?: string;
   workspaceId?: string;
   readyProposal?: ReadyItemChangeProposal;
+  readyProposalCount?: number;
   onDiscardProposal?: () => void;
 }) => {
   const [permalinkCopied, setPermalinkCopied] = useState(false);
@@ -584,7 +586,7 @@ const FullDetailSurfaceContent = ({
         {activeTab === 'overview' && readyProposal ? (
           <div className='flex items-center justify-between gap-3 border-y border-border/60 bg-amber-500/[0.04] px-6 py-2'>
             <p className='min-w-0 truncate text-xs text-muted-foreground'>
-              <span className='font-medium text-foreground'>Agent proposal:</span> {readyProposal.summary}
+              <span className='font-medium text-foreground'>Agent proposal{readyProposalCount > 1 ? ` · 1 of ${readyProposalCount}` : ''}:</span> {readyProposal.summary}
             </p>
             <div className='flex shrink-0 rounded-md border border-border bg-background p-0.5'>
               {(['current', 'proposed', 'compare', 'raw'] as const).map(mode => (
@@ -1105,7 +1107,7 @@ const FullDetailSurfaceContent = ({
 
 type FullDetailSurfaceProps = Omit<
   Parameters<typeof FullDetailSurfaceContent>[0],
-  'onDiscardProposal' | 'readyProposal'
+  'onDiscardProposal' | 'readyProposal' | 'readyProposalCount'
 >;
 
 const ConnectedFullDetailSurface = (props: FullDetailSurfaceProps) => {
@@ -1125,6 +1127,7 @@ const ConnectedFullDetailSurface = (props: FullDetailSurfaceProps) => {
         });
       } : undefined}
       readyProposal={readyProposal}
+      readyProposalCount={proposalQuery.data?.length ?? 0}
     />
   );
 };

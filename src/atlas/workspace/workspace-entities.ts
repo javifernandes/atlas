@@ -263,6 +263,9 @@ export const atlasItemChangeProposalFields = {
   providerRunId: field.nonEmptyString({ trim: true }),
   instruction: field.nonEmptyString({ trim: true }),
   selection: field.nullable(field.string()),
+  anchorType: field.enum(['item', 'block', 'text_range']),
+  anchorKey: field.nullable(field.string()),
+  anchorMetadataJson: field.string(),
   summary: field.nonEmptyString({ trim: true }),
   baseContent: field.string(),
   proposedContent: field.string(),
@@ -649,12 +652,6 @@ export const AtlasWorkspace = entity({
             }
             const proposalId = randomUUID();
             if (run.outcome.status === 'completed') {
-              yield* entities.changeProposals
-                .where(candidate => candidate.workspaceId.eq(workspaceId))
-                .where(candidate => candidate.itemId.eq(item.id))
-                .where(candidate => candidate.status.eq('ready'))
-                .update({ status: 'superseded', resolvedAt: new Date().toISOString() })
-                .run();
               yield* entities.changeProposals.insert({
                 id: proposalId,
                 workspaceId,
@@ -663,6 +660,9 @@ export const AtlasWorkspace = entity({
                 providerRunId: run.ref.runId,
                 instruction: input.instruction,
                 selection: input.selection,
+                anchorType: input.anchorType ?? (input.selection ? 'text_range' : 'item'),
+                anchorKey: input.anchorKey,
+                anchorMetadataJson: input.anchorMetadataJson ?? '{}',
                 summary: proposal.summary as string,
                 baseContent: item.content,
                 proposedContent: proposal.proposedContent as string,
