@@ -10,6 +10,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 import { AtlasWorkspaceAgentClient } from '@/atlas/client/workspace-agent-run';
 import { atlasWorkspaceRef } from '@/atlas/model/workspace-administration';
@@ -354,7 +355,7 @@ export const ItemChangeProposalControl = ({
           </div>
         </div>
       ) : null}
-      {reviewProposal ? (
+      {reviewProposal && typeof document !== 'undefined' ? createPortal((
         <div aria-label='Review agent proposal' aria-modal='true' className='fixed inset-0 z-[190] grid place-items-center bg-black/60 p-4 backdrop-blur-sm' role='dialog'>
           <section className='flex h-[min(80vh,58rem)] w-[min(76vw,88rem)] min-w-0 flex-col overflow-hidden rounded-2xl border border-border/80 bg-background shadow-2xl max-lg:w-[calc(100vw-2rem)]'>
             <header className='flex items-start gap-4 border-b border-border/60 px-5 py-4'>
@@ -385,7 +386,7 @@ export const ItemChangeProposalControl = ({
             </div>
           </section>
         </div>
-      ) : null}
+      ), document.body) : null}
       {open ? (
         <form
           aria-label='Propose Item change'
