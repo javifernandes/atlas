@@ -10,7 +10,7 @@ import {
 } from './model-provider';
 import { createAtlasSecretStore } from './secret-store';
 import { reconcileAtlasWorkspaceSources } from '../workspace/workspace-source-reconciliation';
-import { createAtlasAgentRuntime } from './agent-provider';
+import { createAtlasAgentRuntime, isAtlasAgentWorkspaceEnabled } from './agent-provider';
 
 export const getAtlasRepoRoot = () => {
   const cwd = process.cwd();
@@ -35,6 +35,7 @@ export const createAtlasPostgresComposition = (input: {
 
   return createAtlasPostgresApplication({
     agentRuntime: createAtlasAgentRuntime() ?? undefined,
+    agentWorkspaceEnabled: workspaceId => isAtlasAgentWorkspaceEnabled(workspaceId),
     assistantProvider: createAtlasWorkspaceModelProviderResolver({
       pool: input.pool,
       secretStore: createAtlasSecretStore(),

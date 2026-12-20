@@ -453,6 +453,7 @@ export const createAtlasOntahiApplication = (
   options: {
     assistantProvider?: NonNullable<AtlasWorkspaceCapabilities['runtime']['assistant']>['provider'];
     agentRuntime?: NonNullable<AtlasWorkspaceCapabilities['runtime']['agent']>['runtime'];
+    agentWorkspaceEnabled?: NonNullable<AtlasWorkspaceCapabilities['runtime']['agent']>['workspaceEnabled'];
     workspaceProjection?: AtlasWorkspaceCapabilities['runtime']['workspaceProjection'];
     workspaceRoleFor?: (
       userId: string,
@@ -493,7 +494,10 @@ export const createAtlasOntahiApplication = (
     tasks: { runtime: createInProcessTaskRuntime({ storage: taskStorage }) },
     capabilities: {
       runtime: {
-        ...(options.agentRuntime ? { agent: { runtime: options.agentRuntime } } : {}),
+        ...(options.agentRuntime ? { agent: {
+          runtime: options.agentRuntime,
+          workspaceEnabled: options.agentWorkspaceEnabled ?? (() => true),
+        } } : {}),
         ...(options.workspaceProjection ? { workspaceProjection: options.workspaceProjection } : {}),
         ...(options.assistantProvider ? { assistant: {
           provider: options.assistantProvider,

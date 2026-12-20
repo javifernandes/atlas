@@ -90,6 +90,7 @@ export type AtlasWorkspaceCapabilities = {
     };
     agent?: {
       runtime: AgentRuntime;
+      workspaceEnabled(workspaceId: string): boolean;
     };
     workspaceAuthorization: {
       roleFor(userId: string, workspaceId: string): Effect.Effect<AtlasWorkspaceRole | null>;
@@ -569,6 +570,12 @@ export const AtlasWorkspace = entity({
               return yield* failOperation(
                 'agent_runtime_unavailable',
                 'No agent runtime is configured on this Atlas server.',
+              );
+            }
+            if (!app.runtime.agent.workspaceEnabled(workspaceId)) {
+              return yield* failOperation(
+                'agent_workspace_disabled',
+                'Agent features are not enabled for this Workspace.',
               );
             }
 

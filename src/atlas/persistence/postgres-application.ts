@@ -298,6 +298,7 @@ const retainEvidenceFromFailedSources = (input: {
 
 export const createAtlasPostgresApplication = (input: {
   agentRuntime?: AgentRuntime;
+  agentWorkspaceEnabled?: NonNullable<AtlasWorkspaceCapabilities['runtime']['agent']>['workspaceEnabled'];
   assistantProvider?: NonNullable<AtlasWorkspaceCapabilities['runtime']['assistant']>['provider'];
   invalidatePresentation?: () => void;
   loadProjection: (
@@ -322,7 +323,10 @@ export const createAtlasPostgresApplication = (input: {
 
   const capabilities: AtlasCapabilities = {
     runtime: {
-      ...(input.agentRuntime ? { agent: { runtime: input.agentRuntime } } : {}),
+      ...(input.agentRuntime ? { agent: {
+        runtime: input.agentRuntime,
+        workspaceEnabled: input.agentWorkspaceEnabled ?? (() => true),
+      } } : {}),
       ...(input.assistantProvider ? { assistant: {
         provider: input.assistantProvider,
         authorize: (userId, workspaceId) =>

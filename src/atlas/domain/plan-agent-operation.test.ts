@@ -15,6 +15,7 @@ const applicationWith = (
   workspaceProjection?: NonNullable<
     Parameters<typeof createAtlasOntahiApplication>[1]
   >['workspaceProjection'],
+  agentWorkspaceEnabled: (workspaceId: string) => boolean = () => true,
 ) =>
   createAtlasOntahiApplication(
     [
@@ -27,7 +28,7 @@ const applicationWith = (
         sourceRevisionKind: 'git',
       }),
     ],
-    { agentRuntime: runtime, workspaceProjection },
+    { agentRuntime: runtime, agentWorkspaceEnabled, workspaceProjection },
   );
 
 const invoke = (atlas: ReturnType<typeof applicationWith>, targetItemId = itemId) =>
@@ -103,6 +104,18 @@ describe('AtlasWorkspace.proposeItemChange', () => {
       status: 'failed',
       error: { message: expect.stringContaining('No agent runtime is configured') },
     });
+  });
+
+  it('rejects a Workspace outside agent admission before calling the provider', async () => {
+    const start = vi.fn();
+    const atlas = applicationWith({ start }, undefined, () => false);
+
+    await expect(invoke(atlas)).resolves.toMatchObject({ ok: true, value: { status: 'queued' } });
+    await expect(waitForTerminalRun(atlas)).resolves.toMatchObject({
+      status: 'failed',
+      error: { message: expect.stringContaining('not enabled for this Workspace') },
+    });
+    expect(start).not.toHaveBeenCalled();
   });
 
   it('resolves a federated Item from the authorized Workspace projection', async () => {

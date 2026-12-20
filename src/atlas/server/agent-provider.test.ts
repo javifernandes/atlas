@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { createAtlasAgentRuntime } from './agent-provider';
+import { createAtlasAgentRuntime, isAtlasAgentWorkspaceEnabled } from './agent-provider';
 
 describe('Atlas agent provider composition', () => {
   it('requires both the API key and model', () => {
@@ -25,5 +25,23 @@ describe('Atlas agent provider composition', () => {
       ATLAS_AGENT_MODEL: 'gpt-test',
       ATLAS_AGENT_MAX_SPEND_CENTS: '17',
     })).toMatchObject({});
+  });
+});
+
+describe('Atlas agent Workspace admission', () => {
+  it('permits every Workspace only in development', () => {
+    expect(isAtlasAgentWorkspaceEnabled('workspace-1', { NODE_ENV: 'development' })).toBe(true);
+  });
+
+  it('defaults closed outside development and matches exact configured Workspace IDs', () => {
+    expect(isAtlasAgentWorkspaceEnabled('workspace-1', { NODE_ENV: 'production' })).toBe(false);
+    expect(isAtlasAgentWorkspaceEnabled('workspace-1', {
+      NODE_ENV: 'production',
+      ATLAS_AGENT_ENABLED_WORKSPACE_IDS: 'workspace-2, workspace-1 ',
+    })).toBe(true);
+    expect(isAtlasAgentWorkspaceEnabled('workspace', {
+      NODE_ENV: 'production',
+      ATLAS_AGENT_ENABLED_WORKSPACE_IDS: 'workspace-1',
+    })).toBe(false);
   });
 });

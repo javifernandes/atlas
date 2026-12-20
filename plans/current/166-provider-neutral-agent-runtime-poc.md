@@ -208,6 +208,8 @@ new run and provider session. Atlas should default delayed answers and ordinary 
 - [ ] Rehydrate existing Item-subject Task Runs after navigation, reload, or another client launch.
 - [ ] Move agent credentials from the server-wide POC configuration to a governed Workspace Agent
       Connection.
+- [x] Keep development frictionless while requiring an explicit Workspace ID allowlist in every
+      non-development environment before a server-wide agent credential may be consumed.
 
 ### Slice 6 — contextual semantic suggestions
 

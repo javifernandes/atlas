@@ -98,3 +98,9 @@ explicit expansion path for long documents and complex evidence rather than the 
 Rendered-block keys and exact selected text establish the first durable anchor evidence, but they
 are not yet a safe rebase contract. Prefix, suffix, approximate source position, stale detection,
 and recabling remain required before Atlas can reliably relocate a text range after source edits.
+
+Server-wide agent credentials do not imply product-wide admission. Development permits agent work
+in every Workspace for local iteration; every other environment defaults closed and requires the
+Workspace ID in `ATLAS_AGENT_ENABLED_WORKSPACE_IDS`. Active owner or collaborator authority remains
+an additional requirement. This deployment allowlist is a temporary guardrail, not the eventual
+Workspace Agent Connection, BYOK, entitlement, quota, or provider-selection model.
