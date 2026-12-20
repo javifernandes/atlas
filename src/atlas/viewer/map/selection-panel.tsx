@@ -328,6 +328,7 @@ export const SelectionPanel = ({
               <ItemChangeProposalControl
                 itemId={node.id}
                 onReviewProposal={() => onOpenFull(node.id)}
+                selectionRootRef={contentRef}
                 workspaceId={workspaceId}
               />
             ) : null}

@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useRef } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ItemChangeProposalControl } from './plan-agent-control';
@@ -39,21 +40,58 @@ describe('ItemChangeProposalControl', () => {
     render(<ItemChangeProposalControl itemId='atlas-model/agent-run' workspaceId='workspace-1' />);
 
     await user.click(screen.getByRole('button', { name: 'Propose change' }));
-    await user.type(screen.getByRole('textbox', { name: 'Selected text' }), 'Current wording');
     const instruction = screen.getByRole('textbox', { name: 'Change instruction' });
     await user.clear(instruction);
     await user.type(instruction, 'Explain the durability boundary.');
-    await user.click(screen.getByRole('button', { name: 'Generate proposal' }));
+    await user.click(screen.getByRole('button', { name: 'Suggest' }));
 
     expect(run.executeAsync).toHaveBeenCalledWith({
       workspace: expect.objectContaining({ locator: { id: 'workspace-1' } }),
       itemId: 'atlas-model/agent-run',
       instruction: 'Explain the durability boundary.',
-      selection: 'Current wording',
+      selection: null,
     });
   });
 
-  it('shows live terminal status and the normalized result', async () => {
+  it('opens a contextual suggestion from selected Item text', async () => {
+    const run = idleRun();
+    useDurableOperation.mockReturnValue(run);
+    const ContextualControl = () => {
+      const rootRef = useRef<HTMLDivElement>(null);
+
+      return (
+        <div>
+          <div ref={rootRef}>Current wording</div>
+          <ItemChangeProposalControl
+            itemId='atlas-model/agent-run'
+            selectionRootRef={rootRef}
+            workspaceId='workspace-1'
+          />
+        </div>
+      );
+    };
+    render(<ContextualControl />);
+    const text = screen.getByText('Current wording').firstChild;
+    const range = document.createRange();
+    range.selectNodeContents(text!);
+    Object.defineProperty(range, 'getBoundingClientRect', {
+      value: () => ({ left: 100, top: 100, width: 120 }),
+    });
+    const selection = globalThis.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    fireEvent.mouseUp(document);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Suggest a change to selected text' }));
+    expect(screen.getByText('“Current wording”')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Suggest' }));
+
+    expect(run.executeAsync).toHaveBeenCalledWith(expect.objectContaining({
+      selection: 'Current wording',
+    }));
+  });
+
+  it('keeps a completed proposal reachable through the review control', async () => {
     useDurableOperation.mockReturnValue({
       ...idleRun(),
       finalValue: { baseContent: 'Before', summary: 'Clarified wording.', proposedContent: 'After' },
@@ -63,9 +101,7 @@ describe('ItemChangeProposalControl', () => {
     render(<ItemChangeProposalControl itemId='atlas-model/agent-run' workspaceId='workspace-1' />);
 
     expect(screen.getByRole('button', { name: 'Review proposal' })).toBeInTheDocument();
-    expect(screen.getByText('Clarified wording.')).toBeInTheDocument();
-    expect(screen.getByText('Before')).toBeInTheDocument();
-    expect(screen.getByText('After')).toBeInTheDocument();
+    expect(screen.queryByText('Clarified wording.')).not.toBeInTheDocument();
   });
 
   it('keeps progress reachable after the task editor closes', async () => {

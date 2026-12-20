@@ -76,3 +76,10 @@ after navigation or reload. Item detail presents the published and proposed shap
 Current, Proposed, and Compare lenses, with raw diff as a secondary inspection tool. Discarding a
 Proposal resolves review state without changing source. Acceptance remains intentionally absent
 until a versioned Changeset can own base validation, conflicts, grouping, and publication.
+
+Item review now begins contextually as well as globally. Selecting rendered Item text reveals a
+small `Suggest` affordance and opens a compact composer carrying that passage into the same bounded
+Agent Run and durable Proposal lifecycle. The selected string is currently request evidence, not a
+durable semantic anchor. Persistent fragment decoration, stale-selection detection, rebasing, and
+model-initiated suggestions require a later anchor that binds a base revision, rendered block,
+exact text, surrounding context, and approximate position.

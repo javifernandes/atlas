@@ -533,6 +533,7 @@ const FullDetailSurfaceContent = ({
                 <ItemChangeProposalControl
                   itemId={node.id}
                   onReviewProposal={() => setProposalReviewMode('proposed')}
+                  selectionRootRef={contentScrollRef}
                   workspaceId={workspaceId}
                 />
               ) : null}

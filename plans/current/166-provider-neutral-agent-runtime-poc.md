@@ -209,6 +209,22 @@ new run and provider session. Atlas should default delayed answers and ordinary 
 - [ ] Move agent credentials from the server-wide POC configuration to a governed Workspace Agent
       Connection.
 
+### Slice 6 — contextual semantic suggestions
+
+- [x] Replace the dominant text CTA and large launch modal with a discreet agent-idea affordance
+      and a compact anchored composer.
+- [x] Launch a suggestion directly from text selected in the rendered Item and preserve the
+      selected passage in the bounded agent request.
+- [x] Keep selection-launched work on the same durable Proposal lifecycle and rich review surface
+      as whole-Item suggestions.
+- [ ] Replace selected-text evidence with a versioned semantic anchor (base revision, rendered
+      block identity, exact text, prefix/suffix context, and approximate position) before claiming
+      selections can be safely rebased or resolved after source changes.
+- [ ] Decorate the affected block or fragment with persistent working, ready, attention, and
+      resolved agent states once proposals retain a durable semantic anchor.
+- [ ] Add model-initiated suggestions only after the same anchored lifecycle can explain their
+      scope, provenance, dismissal, and staleness.
+
 ## Verification
 
 1. Runtime contract and tests contain no OpenAI-specific vocabulary outside the adapter.
