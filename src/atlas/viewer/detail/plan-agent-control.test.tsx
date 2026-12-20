@@ -58,10 +58,25 @@ describe('ItemChangeProposalControl', () => {
 
     render(<ItemChangeProposalControl itemId='atlas-model/agent-run' workspaceId='workspace-1' />);
 
-    expect(screen.getByText('Completed')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Propose change' }));
+    expect(screen.getByRole('button', { name: 'Review proposal' })).toBeInTheDocument();
     expect(screen.getByText('Clarified wording.')).toBeInTheDocument();
     expect(screen.getByText('Before')).toBeInTheDocument();
     expect(screen.getByText('After')).toBeInTheDocument();
+  });
+
+  it('keeps progress reachable after the task editor closes', async () => {
+    useDurableOperation.mockReturnValue({
+      ...idleRun(),
+      isRunning: true,
+    });
+
+    render(<ItemChangeProposalControl itemId='atlas-model/agent-run' workspaceId='workspace-1' />);
+
+    const trigger = screen.getByRole('button', { name: 'Agent working' });
+    await userEvent.click(trigger);
+    expect(screen.getByRole('status')).toHaveTextContent('Working');
+    await userEvent.click(screen.getByRole('button', { name: 'Close agent task' }));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(trigger).toBeInTheDocument();
   });
 });
