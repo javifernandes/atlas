@@ -303,9 +303,7 @@ export const ItemChangeProposalControl = ({
             <Lightbulb className='size-[1.05rem]' strokeWidth={1.7} />
             <Bot className='absolute -bottom-1 -right-1 size-2.5 rounded-full bg-background' strokeWidth={2} />
             {isActive ? (
-              <span className='absolute -right-1 -top-1 size-2 rounded-full bg-emerald-400'>
-                <span className='absolute inset-0 animate-ping rounded-full bg-emerald-400 opacity-60' />
-              </span>
+              <span className='absolute -right-1 -top-1 size-2 animate-[pulse_1.35s_ease-in-out_infinite] rounded-full bg-emerald-400 shadow-[0_0_0.45rem_rgba(52,211,153,0.28)]' />
             ) : readyProposal ? <span className='absolute -right-1 -top-1 size-2 rounded-full bg-amber-400' /> : null}
             {(proposals.data?.length ?? 0) > 0 ? (
               <span className='absolute -right-2 -top-2 grid min-w-4 place-items-center rounded-full bg-amber-400 px-1 text-[9px] font-semibold leading-4 text-black'>
