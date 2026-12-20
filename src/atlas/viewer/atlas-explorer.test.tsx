@@ -1333,9 +1333,12 @@ Second readable paragraph.`,
 
     const dialog = screen.getByRole('dialog');
     const firstParagraph = within(dialog).getByText('First readable paragraph.').closest('p');
+    const proposalAnchor = firstParagraph?.closest('[data-atlas-block-id]');
     const article = firstParagraph?.closest('article');
 
     expect(firstParagraph).toHaveClass('max-w-[76ch]');
+    expect(proposalAnchor).toHaveClass('after:hidden', 'data-[agent-proposals]:after:grid');
+    expect(proposalAnchor).not.toHaveAttribute('data-agent-proposals');
     expect(article).toHaveClass('content-start');
   });
 
