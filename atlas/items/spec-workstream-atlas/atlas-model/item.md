@@ -12,6 +12,7 @@ relatedPlans:
   - plans/done/104-atlas-source-shape-v0.md
   - plans/backlog/105-atlas-shaping.md
   - plans/next/108-atlas-item-type-model.md
+  - plans/next/168-federated-items-as-queryable-entities.md
 exemplars:
   - bookops
   - ontahi
@@ -21,6 +22,12 @@ exemplars:
 ---
 
 An [[spec-workstream-atlas.atlas-model.item|Atlas Item]] is a durable thing the atlas can name, relate, inspect, and keep reshaping over time.
+
+Item identity implies operational addressability. If Atlas presents a federated shape as an Item,
+Operations must be able to resolve it through the same Entity and Query semantics as an
+Atlas-owned Item. Its current physical residence inside a Workspace Projection Revision snapshot
+is an implementation detail, not a second application-level repository contract. Plan 168 tracks
+the removal of the tactical native snapshot resolver that currently violates this invariant.
 
 `node` is a graph/UI implementation word. `Item` is the current product-language noun. `Shape` stays a verb: plans, operations, and practices shape atlas items over time.
 
