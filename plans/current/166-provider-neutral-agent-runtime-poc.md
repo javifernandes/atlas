@@ -186,6 +186,10 @@ new run and provider session. Atlas should default delayed answers and ordinary 
       survives host termination.
 - [x] Add the first Item-local `Propose change` control with a structured, side-by-side review
       preview and live status projection for the run launched in the current client.
+- [x] Replace raw document comparison with a compact inline review diff, persistent run status,
+      and a closable/reopenable progress surface.
+- [ ] Stream meaningful provider events into durable Task progress instead of synthesizing activity
+      labels in the client.
 - [ ] Introduce versioned Changesets before allowing a proposal to modify source or publish a PR.
 - [ ] Rehydrate existing Item-subject Task Runs after navigation, reload, or another client launch.
 - [ ] Move agent credentials from the server-wide POC configuration to a governed Workspace Agent

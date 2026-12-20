@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 
 import { AtlasWorkspaceAgentClient } from '@/atlas/client/workspace-agent-run';
 import { atlasWorkspaceRef } from '@/atlas/model/workspace-administration';
+import { ContentChangeDiff } from './content-change-diff';
 
 const runStatus = (run: {
   isCancelled: boolean;
@@ -68,19 +69,36 @@ export const ItemChangeProposalControl = ({ itemId, workspaceId }: { itemId: str
 
   return (
     <div className='relative ml-auto flex shrink-0 items-center gap-2'>
-      <button
-        aria-live='polite'
-        className='inline-flex items-center gap-2 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted'
-        onClick={() => setOpen(current => !current)}
-        type='button'
-      >
-        {isActive ? <LoaderCircle className='size-3.5 animate-spin' /> : <Bot className='size-3.5' />}
-        {buttonLabel}
-      </button>
+      <div className='group relative'>
+        <button
+          aria-live='polite'
+          className='inline-flex items-center gap-2 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted'
+          onClick={() => setOpen(current => !current)}
+          type='button'
+        >
+          <span className='relative grid size-4 place-items-center'>
+            <Bot className='size-3.5' />
+            {isActive ? (
+              <span className='absolute -right-1 -top-1 size-2 rounded-full bg-emerald-400'>
+                <span className='absolute inset-0 animate-ping rounded-full bg-emerald-400 opacity-60' />
+              </span>
+            ) : null}
+          </span>
+          {buttonLabel}
+        </button>
+        {isActive ? (
+          <div className='pointer-events-none absolute right-0 top-[calc(100%+0.5rem)] z-[170] hidden w-72 rounded-lg border border-border bg-popover p-3 text-left shadow-xl group-hover:block'>
+            <p className='flex items-center gap-2 text-xs font-medium text-foreground'>
+              <LoaderCircle className='size-3 animate-spin' /> Preparing a reviewable proposal
+            </p>
+            <p className='mt-1 line-clamp-3 text-xs leading-5 text-muted-foreground'>{instruction}</p>
+          </div>
+        ) : null}
+      </div>
       {open ? (
         <form
           aria-label='Propose Item change'
-          className='fixed bottom-5 right-5 top-20 z-[160] grid w-[min(72rem,calc(100vw-2.5rem))] content-start gap-3 overflow-y-auto rounded-xl border border-border bg-background p-4 shadow-2xl'
+          className='fixed bottom-8 right-8 top-24 z-[160] grid w-[min(52rem,calc(100vw-4rem))] content-start gap-3 overflow-y-auto rounded-xl border border-border bg-background p-5 shadow-2xl'
           onSubmit={submit}
         >
           <div className='flex items-center justify-between gap-3'>
@@ -121,16 +139,7 @@ export const ItemChangeProposalControl = ({ itemId, workspaceId }: { itemId: str
           {run.finalValue?.proposedContent ? (
             <div className='grid gap-3'>
               <p className='text-sm font-medium'>{run.finalValue.summary}</p>
-              <div className='grid gap-2 md:grid-cols-2'>
-                <section className='rounded-md border border-border p-3'>
-                  <h4 className='mb-2 text-xs font-medium text-muted-foreground'>Current</h4>
-                  <pre className='whitespace-pre-wrap text-xs leading-5'>{run.finalValue.baseContent}</pre>
-                </section>
-                <section className='rounded-md border border-primary/35 bg-primary/5 p-3'>
-                  <h4 className='mb-2 text-xs font-medium text-muted-foreground'>Proposed</h4>
-                  <pre className='whitespace-pre-wrap text-xs leading-5'>{run.finalValue.proposedContent}</pre>
-                </section>
-              </div>
+              <ContentChangeDiff before={run.finalValue.baseContent} after={run.finalValue.proposedContent} />
               <p className='text-xs text-muted-foreground'>Review only — applying proposals will arrive with Changesets.</p>
             </div>
           ) : null}
