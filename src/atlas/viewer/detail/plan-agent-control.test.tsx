@@ -166,6 +166,47 @@ describe('ItemChangeProposalControl', () => {
     expect(screen.getByRole('button', { name: 'Review proposal' })).toHaveTextContent('2');
   });
 
+  it('opens a compact inbox and reviews a proposal without leaving the Item', async () => {
+    useDurableOperation.mockReturnValue(idleRun());
+    useGraphQuery.mockReturnValue({
+      data: [{
+        id: 'proposal-1',
+        anchorKey: 'markdown:paragraph-2',
+        anchorMetadataJson: '{}',
+        anchorType: 'block',
+        baseContent: 'Current content',
+        baseRevision: 'revision-1',
+        createdAt: '2026-12-20T00:00:00.000Z',
+        instruction: 'Clarify this block.',
+        itemId: 'atlas-model/agent-run',
+        proposedContent: 'Proposed content',
+        providerRunId: 'run-1',
+        resolvedAt: null,
+        selection: null,
+        status: 'ready',
+        summary: 'Clarified the block.',
+        workspaceId: 'workspace-1',
+      }] as never,
+      refetch: refetchProposals,
+    });
+    render(
+      <ItemChangeProposalControl
+        itemId='atlas-model/agent-run'
+        renderProposalContent={content => <p>{content}</p>}
+        workspaceId='workspace-1'
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Review proposal' }));
+    expect(screen.getByText('Agent proposals')).toBeInTheDocument();
+    expect(screen.getByText('Clarified the block.')).toBeInTheDocument();
+    await userEvent.click(screen.getByText('Clarified the block.'));
+
+    expect(screen.getByRole('dialog', { name: 'Review agent proposal' })).toBeInTheDocument();
+    expect(screen.getByText('Current content')).toBeInTheDocument();
+    expect(screen.getByText('Proposed content')).toBeInTheDocument();
+  });
+
   it('keeps a completed proposal reachable through the review control', async () => {
     useDurableOperation.mockReturnValue({
       ...idleRun(),

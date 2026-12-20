@@ -226,7 +226,8 @@ new run and provider session. Atlas should default delayed answers and ordinary 
       show the aggregate unresolved count on the Item affordance.
 - [ ] Project working, waiting, and failed runs onto their anchored fragments; current decorations
       represent persisted ready proposals only.
-- [ ] Add a proposal inbox instead of reviewing the newest-first queue solely through discard.
+- [x] Add a compact Item proposal inbox with hover previews and open review in a large contextual
+      modal; preserve the full-detail review as an explicit expand action.
 - [ ] Add model-initiated suggestions only after the same anchored lifecycle can explain their
       scope, provenance, dismissal, and staleness.
 

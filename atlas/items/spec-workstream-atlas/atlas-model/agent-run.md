@@ -87,8 +87,13 @@ exact text, surrounding context, and approximate position.
 An Item may now retain several unresolved Proposals. Each Proposal records an `item`, `block`, or
 `text_range` anchor, and a new Proposal no longer supersedes unrelated ready work. Item affordances
 show the aggregate ready count; rendered Markdown blocks expose a local agent action and display
-their own ready count. The first review queue is newest-first. A later proposal inbox must make
-selection, comparison, and bulk resolution explicit rather than requiring sequential discard.
+their own ready count. The proposal inbox orders work newest-first and permits direct selection;
+bulk resolution remains a later Changeset concern.
+
+The primary review transition preserves Item context. The global affordance opens a compact inbox
+with proposal summaries and instruction previews; selecting one opens a large modal over the
+current Item with rich Proposed and Compare views plus a raw diff. Full-detail review remains an
+explicit expansion path for long documents and complex evidence rather than the default navigation.
 
 Rendered-block keys and exact selected text establish the first durable anchor evidence, but they
 are not yet a safe rebase contract. Prefix, suffix, approximate source position, stale detection,

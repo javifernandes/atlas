@@ -1,18 +1,20 @@
 'use client';
 
 import { useDurableOperation, useGraphQuery } from '@ontahi/react/graph';
-import { Bot, Lightbulb, LoaderCircle, Sparkles, X } from 'lucide-react';
+import { Bot, Lightbulb, LoaderCircle, Maximize2, Sparkles, X } from 'lucide-react';
 import {
   useEffect,
   useState,
   type CSSProperties,
   type FormEvent,
+  type ReactNode,
   type RefObject,
 } from 'react';
 
 import { AtlasWorkspaceAgentClient } from '@/atlas/client/workspace-agent-run';
 import { atlasWorkspaceRef } from '@/atlas/model/workspace-administration';
 import { itemChangeProposalsQuery } from '@/atlas/workspace/workspace-client-query';
+import { ContentChangeDiff } from './content-change-diff';
 
 type SelectionPrompt = {
   text: string;
@@ -55,11 +57,13 @@ const runStatus = (run: {
 export const ItemChangeProposalControl = ({
   itemId,
   onReviewProposal,
+  renderProposalContent,
   selectionRootRef,
   workspaceId,
 }: {
   itemId: string;
   onReviewProposal?: () => void;
+  renderProposalContent?: (content: string) => ReactNode;
   selectionRootRef?: RefObject<HTMLElement | null>;
   workspaceId: string;
 }) => {
@@ -67,6 +71,9 @@ export const ItemChangeProposalControl = ({
   const proposals = useGraphQuery(itemChangeProposalsQuery(itemId));
   const readyProposal = proposals.data?.[0];
   const [open, setOpen] = useState(false);
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const [reviewProposalId, setReviewProposalId] = useState<string | null>(null);
+  const [reviewMode, setReviewMode] = useState<'proposed' | 'compare' | 'raw'>('compare');
   const [instruction, setInstruction] = useState('');
   const [selection, setSelection] = useState('');
   const [anchor, setAnchor] = useState<ProposalAnchor>({ type: 'item', key: null, metadata: {} });
@@ -236,6 +243,7 @@ export const ItemChangeProposalControl = ({
   const instructionSuggestion = selection
     ? selectionInstructionSuggestion
     : itemInstructionSuggestion;
+  const reviewProposal = (proposals.data ?? []).find(proposal => proposal.id === reviewProposalId);
 
   return (
     <div className='relative ml-auto flex shrink-0 items-center gap-2'>
@@ -270,8 +278,16 @@ export const ItemChangeProposalControl = ({
           aria-live='polite'
           className='relative grid size-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-amber-500/10 hover:text-amber-200'
           onClick={() => {
-            if ((readyProposal || (run.isCompleted && run.finalValue?.proposalId)) && onReviewProposal) {
-              void proposals.refetch().then(() => onReviewProposal());
+            if (readyProposal) {
+              setInboxOpen(current => !current);
+              setOpen(false);
+            }
+            else if (run.isCompleted && run.finalValue?.proposalId) {
+              void proposals.refetch().then(result => {
+                const proposal = result.data?.[0];
+                if (proposal) setInboxOpen(true);
+                else onReviewProposal?.();
+              });
             }
             else {
               setAnchor({ type: 'item', key: null, metadata: {} });
@@ -307,6 +323,71 @@ export const ItemChangeProposalControl = ({
           </div>
         ) : null}
       </div>
+      {inboxOpen && readyProposal ? (
+        <div className='absolute right-0 top-[calc(100%+0.65rem)] z-[180] w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-border/80 bg-popover/95 shadow-2xl backdrop-blur'>
+          <div className='flex items-center justify-between border-b border-border/60 px-4 py-3'>
+            <div>
+              <h3 className='text-sm font-medium'>Agent proposals</h3>
+              <p className='text-xs text-muted-foreground'>{proposals.data?.length} ready to review</p>
+            </div>
+            <button aria-label='Close proposal inbox' className='rounded p-1 text-muted-foreground hover:bg-muted' onClick={() => setInboxOpen(false)} type='button'><X className='size-4' /></button>
+          </div>
+          <div className='max-h-[22rem] overflow-y-auto p-2'>
+            {(proposals.data ?? []).map((proposal, index) => (
+              <button
+                className='group/proposal grid w-full gap-1 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-muted/60'
+                key={proposal.id}
+                onClick={() => {
+                  setReviewProposalId(proposal.id);
+                  setReviewMode('compare');
+                  setInboxOpen(false);
+                }}
+                type='button'
+              >
+                <span className='flex items-center gap-2 text-xs font-medium text-foreground'>
+                  <Bot className='size-3.5 text-amber-300' />
+                  {proposal.anchorType === 'item' ? 'Whole Item' : proposal.anchorType === 'block' ? 'Block' : 'Text selection'}
+                  <span className='ml-auto font-mono text-[9px] text-muted-foreground'>{index + 1}</span>
+                </span>
+                <span className='line-clamp-2 text-xs leading-5 text-muted-foreground'>{proposal.summary}</span>
+                <span className='hidden line-clamp-2 rounded-md bg-background/60 px-2 py-1.5 text-[11px] leading-4 text-muted-foreground group-hover/proposal:block'>{proposal.instruction}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {reviewProposal ? (
+        <div aria-label='Review agent proposal' aria-modal='true' className='fixed inset-0 z-[190] grid place-items-center bg-black/60 p-4 backdrop-blur-sm' role='dialog'>
+          <section className='flex h-[min(80vh,58rem)] w-[min(76vw,88rem)] min-w-0 flex-col overflow-hidden rounded-2xl border border-border/80 bg-background shadow-2xl max-lg:w-[calc(100vw-2rem)]'>
+            <header className='flex items-start gap-4 border-b border-border/60 px-5 py-4'>
+              <div className='min-w-0 flex-1'>
+                <p className='font-mono text-[10px] uppercase tracking-wide text-amber-300'>{reviewProposal.anchorType.replace('_', ' ')}</p>
+                <h2 className='mt-1 text-base font-semibold'>{reviewProposal.summary}</h2>
+                <p className='mt-1 line-clamp-1 text-xs text-muted-foreground'>{reviewProposal.instruction}</p>
+              </div>
+              <div className='flex shrink-0 items-center gap-1'>
+                {(['proposed', 'compare', 'raw'] as const).map(mode => (
+                  <button className={reviewMode === mode ? 'rounded-full bg-muted px-3 py-1.5 text-xs text-foreground' : 'rounded-full px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted/50'} key={mode} onClick={() => setReviewMode(mode)} type='button'>{mode}</button>
+                ))}
+                {onReviewProposal ? <button aria-label='Expand proposal review' className='ml-2 rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground' onClick={onReviewProposal} title='Expand review' type='button'><Maximize2 className='size-4' /></button> : null}
+                <button aria-label='Close proposal review' className='rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground' onClick={() => setReviewProposalId(null)} type='button'><X className='size-4' /></button>
+              </div>
+            </header>
+            <div className='min-h-0 flex-1 overflow-y-auto p-5'>
+              {reviewMode === 'raw' ? (
+                <ContentChangeDiff before={reviewProposal.baseContent} after={reviewProposal.proposedContent} />
+              ) : reviewMode === 'compare' ? (
+                <div className='grid min-h-full gap-5 xl:grid-cols-2'>
+                  <section className='min-w-0 rounded-xl border border-border/70 p-5'><h3 className='mb-4 text-xs font-medium uppercase tracking-wide text-muted-foreground'>Current</h3>{renderProposalContent ? renderProposalContent(reviewProposal.baseContent) : <pre className='whitespace-pre-wrap text-sm'>{reviewProposal.baseContent}</pre>}</section>
+                  <section className='min-w-0 rounded-xl border border-amber-400/30 bg-amber-500/[0.03] p-5'><h3 className='mb-4 text-xs font-medium uppercase tracking-wide text-muted-foreground'>Proposed</h3>{renderProposalContent ? renderProposalContent(reviewProposal.proposedContent) : <pre className='whitespace-pre-wrap text-sm'>{reviewProposal.proposedContent}</pre>}</section>
+                </div>
+              ) : (
+                <article className='mx-auto grid max-w-4xl gap-5'>{renderProposalContent ? renderProposalContent(reviewProposal.proposedContent) : <pre className='whitespace-pre-wrap text-sm'>{reviewProposal.proposedContent}</pre>}</article>
+              )}
+            </div>
+          </section>
+        </div>
+      ) : null}
       {open ? (
         <form
           aria-label='Propose Item change'

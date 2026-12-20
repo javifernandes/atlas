@@ -535,6 +535,15 @@ const FullDetailSurfaceContent = ({
                 <ItemChangeProposalControl
                   itemId={node.id}
                   onReviewProposal={() => setProposalReviewMode('proposed')}
+                  renderProposalContent={content => {
+                    const proposalNode = { ...node, markdown: content };
+                    const proposalDocument = parseMarkdownDocument(proposalNode);
+
+                    return renderMarkdownBody(proposalDocument.body, {
+                      ...markdownContext,
+                      sourceNode: proposalNode,
+                    });
+                  }}
                   selectionRootRef={contentScrollRef}
                   workspaceId={workspaceId}
                 />
