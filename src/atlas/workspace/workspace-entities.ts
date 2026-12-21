@@ -60,6 +60,8 @@ import {
   AtlasWorkspaceSelectModelConnectionOutputSchema,
 } from '../model/workspace-model-connection';
 import {
+  AtlasWorkspaceAcceptItemChangeProposalInputSchema,
+  AtlasWorkspaceAcceptItemChangeProposalOutputSchema,
   AtlasWorkspaceProposeItemChangeInputSchema,
   AtlasWorkspaceProposeItemChangeOutputSchema,
   AtlasWorkspaceDiscardItemChangeProposalInputSchema,
@@ -275,6 +277,24 @@ export const atlasItemChangeProposalFields = {
   resolvedAt: field.nullable(field.string()),
 };
 
+export const atlasOutboundChangeFields = {
+  id: field.id(),
+  workspaceId: field.id(),
+  proposalId: field.id(),
+  itemId: field.id(),
+  sourceId: field.nonEmptyString({ trim: true }),
+  sourcePath: field.nonEmptyString({ trim: true }),
+  repository: field.nonEmptyString({ trim: true }),
+  baseSourceRevisionId: field.id(),
+  baseProviderRevision: field.nonEmptyString({ trim: true }),
+  baseContentHash: field.nonEmptyString({ trim: true }),
+  proposedContent: field.string(),
+  status: field.enum(['pending-publication', 'publishing', 'published', 'failed', 'superseded']),
+  acceptedByUserId: field.id(),
+  createdAt: field.nonEmptyString({ trim: true }),
+  updatedAt: field.nonEmptyString({ trim: true }),
+};
+
 const sourceConfigurationRevision = (
   sources: Array<{
     id: string;
@@ -343,10 +363,22 @@ const AtlasItemRef = entity.ref('AtlasItem', {
 const AtlasItemChangeProposalRef = entity.ref('AtlasItemChangeProposal', {
   fields: atlasItemChangeProposalFields,
 });
+const AtlasOutboundChangeRef = entity.ref('AtlasOutboundChange', {
+  fields: atlasOutboundChangeFields,
+});
 const AtlasSourceRecordRef = entity.ref('AtlasSourceRecord', {
   fields: {
     id: field.id(),
-    content: field.nonEmptyString(),
+    sourceRevisionId: field.id(),
+    sourcePath: field.nonEmptyString({ trim: true }),
+    content: field.string(),
+    contentHash: field.nonEmptyString({ trim: true }),
+  },
+});
+const AtlasSourceRevisionRef = entity.ref('AtlasSourceRevision', {
+  fields: {
+    id: field.id(),
+    revision: field.nonEmptyString({ trim: true }),
   },
 });
 
@@ -412,7 +444,9 @@ export const AtlasWorkspace = entity({
       plans: AtlasPlanRef,
       items: AtlasItemRef,
       changeProposals: AtlasItemChangeProposalRef,
+      outboundChanges: AtlasOutboundChangeRef,
       sourceRecords: AtlasSourceRecordRef,
+      sourceRevisions: AtlasSourceRevisionRef,
     },
   },
   operations: ({ operation, app, commands, entities }) => {
@@ -496,6 +530,118 @@ export const AtlasWorkspace = entity({
       );
 
     return {
+      acceptItemChangeProposal: operation.atomic({
+        receiver: { kind: 'input', path: 'workspace' },
+        description: 'Accept one Item change proposal as a pending outbound Source change.',
+        exposure: 'bridge',
+        bridge: {},
+        input: AtlasWorkspaceAcceptItemChangeProposalInputSchema,
+        output: AtlasWorkspaceAcceptItemChangeProposalOutputSchema,
+        run: input =>
+          Effect.gen(function* () {
+            const workspaceId = String(input.workspace.locator.id);
+            const principal = getCurrentInvocationContext()?.principal;
+            const userId = principal?.kind === 'user' ? principal.subject : null;
+            const role = userId
+              ? yield* app.runtime.workspaceAuthorization.roleFor(userId, workspaceId)
+              : null;
+            if (!userId || (role !== 'owner' && role !== 'collaborator')) {
+              return yield* failOperation(
+                'change_proposal_unauthorized',
+                'Only an active Workspace owner or collaborator can accept proposals.',
+              );
+            }
+            const proposal = (yield* entities.changeProposals
+              .where(candidate => candidate.id.eq(input.proposalId))
+              .where(candidate => candidate.workspaceId.eq(workspaceId))
+              .where(candidate => candidate.status.eq('ready'))
+              .limit(1)
+              .run())[0];
+            if (!proposal) {
+              return yield* failOperation(
+                'change_proposal_not_found',
+                'The pending change proposal was not found.',
+              );
+            }
+            const item = (yield* entities.items
+              .where(candidate => candidate.id.eq(proposal.itemId))
+              .limit(1)
+              .run())[0];
+            const sourceRecord = item
+              ? (yield* entities.sourceRecords
+                  .where(record => record.id.eq(item.sourceRecordId))
+                  .limit(1)
+                  .run())[0]
+              : null;
+            const sourceRevision = sourceRecord
+              ? (yield* entities.sourceRevisions
+                  .where(revision => revision.id.eq(sourceRecord.sourceRevisionId))
+                  .limit(1)
+                  .run())[0]
+              : null;
+            const source = item
+              ? (yield* entities.sources
+                  .where(candidate => candidate.workspaceId.eq(workspaceId))
+                  .where(candidate => candidate.sourceId.eq(item.sourceId))
+                  .where(candidate => candidate.status.eq('active'))
+                  .limit(1)
+                  .run())[0]
+              : null;
+            if (!item || !sourceRecord) {
+              return yield* failOperation(
+                'change_proposal_source_unavailable',
+                'The proposal no longer resolves to its source record.',
+              );
+            }
+            if (!sourceRevision) {
+              return yield* failOperation(
+                'change_proposal_revision_unavailable',
+                'The proposal base Source Revision is unavailable.',
+              );
+            }
+            if (!source?.repository) {
+              return yield* failOperation(
+                'change_proposal_repository_unavailable',
+                'The proposal Source is not connected to a writable Git repository.',
+              );
+            }
+            if (sourceRecord.content !== proposal.baseContent) {
+              return yield* failOperation(
+                'change_proposal_base_mismatch',
+                'The Item changed after this proposal was created. Review a fresh proposal before accepting it.',
+              );
+            }
+
+            const now = new Date().toISOString();
+            const outboundChangeId = randomUUID();
+            yield* entities.outboundChanges.insert({
+              id: outboundChangeId,
+              workspaceId,
+              proposalId: proposal.id,
+              itemId: item.id,
+              sourceId: item.sourceId,
+              sourcePath: sourceRecord.sourcePath,
+              repository: source.repository,
+              baseSourceRevisionId: sourceRevision.id,
+              baseProviderRevision: sourceRevision.revision,
+              baseContentHash: sourceRecord.contentHash,
+              proposedContent: proposal.proposedContent,
+              status: 'pending-publication',
+              acceptedByUserId: userId,
+              createdAt: now,
+              updatedAt: now,
+            }).run();
+            yield* entities.changeProposals
+              .where(candidate => candidate.id.eq(proposal.id))
+              .update({ status: 'accepted', resolvedAt: now })
+              .run();
+            return {
+              proposalId: proposal.id,
+              outboundChangeId,
+              status: 'pending-publication' as const,
+            };
+          }),
+      }),
       discardItemChangeProposal: operation({
         receiver: { kind: 'input', path: 'workspace' },
         description: 'Discard one pending Item change proposal.',
@@ -1961,5 +2107,19 @@ export const AtlasItemChangeProposal = entity({
   },
   relations: {
     workspace: relation.belongsTo(AtlasWorkspace, { via: 'workspaceId' }),
+  },
+});
+
+export const AtlasOutboundChange = entity({
+  name: 'AtlasOutboundChange',
+  fields: atlasOutboundChangeFields,
+  domainOperationDefaults: {
+    authority: 'server',
+    exposure: 'server-only',
+    layer: 'atlas.workspace',
+  },
+  relations: {
+    workspace: relation.belongsTo(AtlasWorkspace, { via: 'workspaceId' }),
+    proposal: relation.belongsTo(AtlasItemChangeProposal, { via: 'proposalId' }),
   },
 });

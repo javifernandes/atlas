@@ -12,6 +12,7 @@ import {
   AtlasWorkspaceProjectionRevision,
   AtlasWorkspaceSourceImport,
   AtlasItemChangeProposal,
+  AtlasOutboundChange,
 } from './workspace-entities';
 
 export type AtlasRuntimeAuthority = {
@@ -72,6 +73,13 @@ const itemChangeProposalScope = ({ authority }: { authority: AtlasRuntimeAuthori
   authority.workspace
     ? Selection.where(AtlasItemChangeProposal, proposal =>
         proposal.workspaceId.eq(authority.workspace!.id),
+      )
+    : noSelection;
+
+const outboundChangeScope = ({ authority }: { authority: AtlasRuntimeAuthority }) =>
+  authority.workspace
+    ? Selection.where(AtlasOutboundChange, change =>
+        change.workspaceId.eq(authority.workspace!.id),
       )
     : noSelection;
 
@@ -265,6 +273,27 @@ export const atlasItemChangeProposalReadPolicy = {
   scope: itemChangeProposalScope,
 } satisfies GraphReadPolicy<typeof AtlasItemChangeProposal, AtlasRuntimeAuthority>;
 
+export const atlasOutboundChangeReadPolicy = {
+  entity: AtlasOutboundChange,
+  modes: ['run'],
+  cardinalities: ['many'],
+  maxLimit: 20,
+  fields: {
+    id: { select: true, order: true },
+    workspaceId: { select: true },
+    proposalId: { select: true },
+    itemId: { select: true, filter: ['eq'] },
+    sourceId: { select: true },
+    sourcePath: { select: true },
+    repository: { select: true },
+    baseProviderRevision: { select: true },
+    status: { select: true, filter: ['eq'] },
+    createdAt: { select: true, order: true },
+    updatedAt: { select: true },
+  },
+  scope: outboundChangeScope,
+} satisfies GraphReadPolicy<typeof AtlasOutboundChange, AtlasRuntimeAuthority>;
+
 export const atlasWorkspaceReadPolicies = [
   atlasWorkspaceReadPolicy,
   atlasWorkspaceMembershipReadPolicy,
@@ -275,4 +304,5 @@ export const atlasWorkspaceReadPolicies = [
   atlasWorkspaceSourceImportReadPolicy,
   atlasWorkspaceProjectionRevisionReadPolicy,
   atlasItemChangeProposalReadPolicy,
+  atlasOutboundChangeReadPolicy,
 ] as const;

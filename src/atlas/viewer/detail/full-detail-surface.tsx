@@ -79,7 +79,10 @@ import { usePublishedItemTranslations } from './use-published-item-translations'
 import { ItemChangeProposalControl } from './plan-agent-control';
 import { ContentChangeDiff } from './content-change-diff';
 import { useGraphQuery, useOperation } from '@ontahi/react/graph';
-import { itemChangeProposalsQuery } from '@/atlas/workspace/workspace-client-query';
+import {
+  itemChangeProposalsQuery,
+  pendingOutboundChangesQuery,
+} from '@/atlas/workspace/workspace-client-query';
 import { AtlasWorkspaceAgentClient } from '@/atlas/client/workspace-agent-run';
 import { atlasWorkspaceRef } from '@/atlas/model/workspace-administration';
 
@@ -118,6 +121,9 @@ const FullDetailSurfaceContent = ({
   readyProposal,
   readyProposalCount = 0,
   onDiscardProposal,
+  onAcceptProposal,
+  onProposalResolved,
+  pendingOutboundChangeCount = 0,
 }: {
   activeTab: FullMarkdownModalTab;
   edges: PlanWorkstreamEdge[];
@@ -144,6 +150,9 @@ const FullDetailSurfaceContent = ({
   readyProposal?: ReadyItemChangeProposal;
   readyProposalCount?: number;
   onDiscardProposal?: () => void;
+  onAcceptProposal?: () => void;
+  onProposalResolved?: () => void;
+  pendingOutboundChangeCount?: number;
 }) => {
   const [permalinkCopied, setPermalinkCopied] = useState(false);
   const [sourceFileCopied, setSourceFileCopied] = useState(false);
@@ -534,6 +543,7 @@ const FullDetailSurfaceContent = ({
               {node.kind !== 'plan' && workspaceId ? (
                 <ItemChangeProposalControl
                   itemId={node.id}
+                  onProposalResolved={onProposalResolved}
                   onReviewProposal={() => setProposalReviewMode('proposed')}
                   renderProposalContent={content => {
                     const proposalNode = { ...node, markdown: content };
@@ -613,6 +623,13 @@ const FullDetailSurfaceContent = ({
                 </button>
               ))}
               <button
+                className='ml-1 rounded bg-amber-300 px-2.5 py-1 text-xs font-medium text-black hover:bg-amber-200'
+                onClick={onAcceptProposal}
+                type='button'
+              >
+                Accept
+              </button>
+              <button
                 className='ml-1 rounded px-2.5 py-1 text-xs text-rose-400 hover:bg-rose-500/10'
                 onClick={onDiscardProposal}
                 type='button'
@@ -620,6 +637,13 @@ const FullDetailSurfaceContent = ({
                 Discard
               </button>
             </div>
+          </div>
+        ) : null}
+
+        {activeTab === 'overview' && pendingOutboundChangeCount > 0 ? (
+          <div className='flex items-center gap-2 border-y border-emerald-400/20 bg-emerald-500/[0.05] px-6 py-2 text-xs text-muted-foreground'>
+            <Check className='size-3.5 text-emerald-400' />
+            <span><span className='font-medium text-foreground'>{pendingOutboundChangeCount} accepted change{pendingOutboundChangeCount === 1 ? '' : 's'}</span> pending publication to Git.</span>
           </div>
         ) : null}
 
@@ -1116,17 +1140,38 @@ const FullDetailSurfaceContent = ({
 
 type FullDetailSurfaceProps = Omit<
   Parameters<typeof FullDetailSurfaceContent>[0],
-  'onDiscardProposal' | 'readyProposal' | 'readyProposalCount'
+  'onAcceptProposal' | 'onDiscardProposal' | 'onProposalResolved' | 'pendingOutboundChangeCount' | 'readyProposal' | 'readyProposalCount'
 >;
 
 const ConnectedFullDetailSurface = (props: FullDetailSurfaceProps) => {
-  const proposalQuery = useGraphQuery(itemChangeProposalsQuery(props.node.id));
+  const proposalQuery = useGraphQuery(itemChangeProposalsQuery(props.node.id), {
+    queryKey: ['AtlasItemChangeProposal', 'item-change-proposals', props.workspaceId, props.node.id],
+  });
+  const outboundChangeQuery = useGraphQuery(pendingOutboundChangesQuery(props.node.id), {
+    queryKey: ['AtlasOutboundChange', 'pending-outbound-changes', props.workspaceId, props.node.id],
+  });
+  const acceptProposal = useOperation(AtlasWorkspaceAgentClient.domain.acceptItemChangeProposal);
   const discardProposal = useOperation(AtlasWorkspaceAgentClient.domain.discardItemChangeProposal);
   const readyProposal = proposalQuery.data?.[0];
 
   return (
     <FullDetailSurfaceContent
       {...props}
+      onProposalResolved={() => {
+        void proposalQuery.refetch();
+        void outboundChangeQuery.refetch();
+      }}
+      onAcceptProposal={readyProposal ? () => {
+        void acceptProposal.executeAsync({
+          workspace: atlasWorkspaceRef(props.workspaceId!),
+          proposalId: readyProposal.id,
+        }).then(result => {
+          if (result.ok) {
+            void proposalQuery.refetch();
+            void outboundChangeQuery.refetch();
+          }
+        });
+      } : undefined}
       onDiscardProposal={readyProposal ? () => {
         void discardProposal.executeAsync({
           workspace: atlasWorkspaceRef(props.workspaceId!),
@@ -1137,6 +1182,7 @@ const ConnectedFullDetailSurface = (props: FullDetailSurfaceProps) => {
       } : undefined}
       readyProposal={readyProposal}
       readyProposalCount={proposalQuery.data?.length ?? 0}
+      pendingOutboundChangeCount={outboundChangeQuery.data?.length ?? 0}
     />
   );
 };

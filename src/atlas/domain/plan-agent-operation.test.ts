@@ -28,7 +28,20 @@ const applicationWith = (
         sourceRevisionKind: 'git',
       }),
     ],
-    { agentRuntime: runtime, agentWorkspaceEnabled, workspaceProjection },
+    {
+      agentRuntime: runtime,
+      agentWorkspaceEnabled,
+      workspaceProjection,
+      loadedSourceRevisions: [{
+        id: 'atlas:markdown:test-revision',
+        sourceId: 'atlas',
+        repository: 'javifernandes/atlas',
+        authority: 'markdown',
+        revision: 'test-revision',
+        revisionKind: 'git',
+        observedAt: '2026-12-20T00:00:00.000Z',
+      }],
+    },
   );
 
 const invoke = (atlas: ReturnType<typeof applicationWith>, targetItemId = itemId) =>
@@ -57,6 +70,19 @@ const waitForTerminalRun = async (atlas: ReturnType<typeof applicationWith>, tar
   }
   throw new Error('Timed out waiting for the Plan Agent Task Run.');
 };
+
+const acceptProposal = (
+  atlas: ReturnType<typeof applicationWith>,
+  proposalId: string,
+) =>
+  withInvocationContext(
+    { principal: { issuer: 'atlas', kind: 'user', subject: 'user-1' } } as never,
+    () =>
+      atlas.application.invokeOperation(
+        atlas.application.graph.entities.AtlasWorkspace.domain.acceptItemChangeProposal,
+        { workspace: atlasWorkspaceRef(workspaceId), proposalId },
+      ),
+  );
 
 describe('AtlasWorkspace.proposeItemChange', () => {
   it('persists one structured Item change proposal as a durable Task Run', async () => {
@@ -95,6 +121,38 @@ describe('AtlasWorkspace.proposeItemChange', () => {
         taskId: 'atlas.workspace.propose-item-change',
       }),
     ]);
+  });
+
+  it('accepts a reviewed proposal as one pending outbound Source change', async () => {
+    const atlas = applicationWith({
+      start: vi.fn(async () => ({
+        ref: { runtime: 'fixture-agent', runId: 'session-1', turnId: 'turn-1' },
+        events: [],
+        outcome: {
+          status: 'completed' as const,
+          output: '<atlas-proposal>{"summary":"Clarify durability.","proposedContent":"Revised source"}</atlas-proposal>',
+        },
+      })),
+    });
+
+    await invoke(atlas);
+    const terminal = await waitForTerminalRun(atlas);
+    const completed = await atlas.getItemChangeProposalTaskRun(terminal.runId);
+    const proposalId = (completed?.result as { proposalId: string }).proposalId;
+
+    const accepted = await acceptProposal(atlas, proposalId);
+    expect(accepted, JSON.stringify(accepted)).toMatchObject({
+      ok: true,
+      value: {
+        outboundChangeId: expect.any(String),
+        proposalId,
+        status: 'pending-publication',
+      },
+    });
+    await expect(acceptProposal(atlas, proposalId)).resolves.toMatchObject({
+      ok: false,
+      failure: { errorType: 'change_proposal_not_found' },
+    });
   });
 
   it('fails without calling a provider when the runtime is unavailable', async () => {

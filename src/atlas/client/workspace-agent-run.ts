@@ -3,6 +3,8 @@
 import { defineClientDomainOperation, defineClientEntity } from '@ontahi/core';
 
 import {
+  AtlasWorkspaceAcceptItemChangeProposalInputSchema,
+  AtlasWorkspaceAcceptItemChangeProposalOutputSchema,
   AtlasWorkspaceProposeItemChangeInputSchema,
   AtlasWorkspaceProposeItemChangeOutputSchema,
   AtlasWorkspaceDiscardItemChangeProposalInputSchema,
@@ -11,6 +13,21 @@ import {
 
 export const AtlasWorkspaceAgentClient = defineClientEntity('AtlasWorkspace', {
   domainOperations: {
+    acceptItemChangeProposal: defineClientDomainOperation({
+      authority: 'server',
+      exposure: 'bridge',
+      bridge: {},
+      receiver: {
+        kind: 'input',
+        path: 'workspace',
+        entityName: 'AtlasWorkspace',
+        participant: 'ref',
+        requirement: 'portable',
+        source: 'declaration',
+      },
+      input: AtlasWorkspaceAcceptItemChangeProposalInputSchema,
+      output: AtlasWorkspaceAcceptItemChangeProposalOutputSchema,
+    }),
     proposeItemChange: defineClientDomainOperation({
       authority: 'server',
       exposure: 'bridge',

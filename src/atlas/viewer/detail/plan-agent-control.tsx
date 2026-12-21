@@ -1,6 +1,6 @@
 'use client';
 
-import { useDurableOperation, useGraphQuery } from '@ontahi/react/graph';
+import { useDurableOperation, useGraphQuery, useOperation } from '@ontahi/react/graph';
 import { Bot, Lightbulb, LoaderCircle, Maximize2, Sparkles, X } from 'lucide-react';
 import {
   useEffect,
@@ -79,18 +79,22 @@ const runStatus = (run: {
 
 export const ItemChangeProposalControl = ({
   itemId,
+  onProposalResolved,
   onReviewProposal,
   renderProposalContent,
   selectionRootRef,
   workspaceId,
 }: {
   itemId: string;
+  onProposalResolved?: () => void;
   onReviewProposal?: () => void;
   renderProposalContent?: (content: string) => ReactNode;
   selectionRootRef?: RefObject<HTMLElement | null>;
   workspaceId: string;
 }) => {
   const run = useDurableOperation(AtlasWorkspaceAgentClient.domain.proposeItemChange);
+  const acceptProposal = useOperation(AtlasWorkspaceAgentClient.domain.acceptItemChangeProposal);
+  const discardProposal = useOperation(AtlasWorkspaceAgentClient.domain.discardItemChangeProposal);
   const proposals = useGraphQuery(itemChangeProposalsQuery(itemId), {
     queryKey: ['AtlasItemChangeProposal', 'item-change-proposals', workspaceId, itemId],
   });
@@ -210,6 +214,10 @@ export const ItemChangeProposalControl = ({
     };
     const clearBlockPrompt = (event: MouseEvent) => {
       if (event.relatedTarget instanceof Node && root.contains(event.relatedTarget)) return;
+      if (
+        event.relatedTarget instanceof Element &&
+        event.relatedTarget.closest('[data-atlas-block-prompt]')
+      ) return;
       setBlockPrompt(null);
     };
 
@@ -272,6 +280,26 @@ export const ItemChangeProposalControl = ({
     ? selectionInstructionSuggestion
     : itemInstructionSuggestion;
   const reviewProposal = (proposals.data ?? []).find(proposal => proposal.id === reviewProposalId);
+  const resolveReviewProposal = (
+    operation: typeof acceptProposal | typeof discardProposal,
+  ) => {
+    if (!reviewProposal) return;
+    setError(null);
+    void operation.executeAsync({
+      workspace: atlasWorkspaceRef(workspaceId),
+      proposalId: reviewProposal.id,
+    }).then(result => {
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setReviewProposalId(null);
+      void proposals.refetch();
+      onProposalResolved?.();
+    }).catch(cause => {
+      setError(cause instanceof Error ? cause.message : 'The proposal could not be resolved.');
+    });
+  };
 
   return (
     <div className='relative ml-auto flex shrink-0 items-center gap-2'>
@@ -294,7 +322,13 @@ export const ItemChangeProposalControl = ({
           <button
             aria-label='Suggest a change to this block'
             className='fixed z-[174] grid size-7 -translate-x-full place-items-center rounded-full border border-amber-300/25 bg-popover text-amber-200 shadow-lg opacity-75 transition hover:scale-105 hover:opacity-100'
+            data-atlas-block-prompt=''
             onClick={openComposerForBlock}
+            onMouseLeave={event => {
+              const root = selectionRootRef?.current;
+              if (root && event.relatedTarget instanceof Node && root.contains(event.relatedTarget)) return;
+              setBlockPrompt(null);
+            }}
             onMouseDown={event => event.preventDefault()}
             style={{ left: blockPrompt.left, top: blockPrompt.top }}
             title='Suggest a change to this block'
@@ -399,10 +433,13 @@ export const ItemChangeProposalControl = ({
                 {(['proposed', 'compare', 'raw'] as const).map(mode => (
                   <button className={reviewMode === mode ? 'rounded-full bg-muted px-3 py-1.5 text-xs text-foreground' : 'rounded-full px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted/50'} key={mode} onClick={() => setReviewMode(mode)} type='button'>{mode}</button>
                 ))}
+                <button className='ml-2 rounded-full bg-amber-300 px-3 py-1.5 text-xs font-medium text-black hover:bg-amber-200' onClick={() => resolveReviewProposal(acceptProposal)} type='button'>Accept</button>
+                <button className='rounded-full px-3 py-1.5 text-xs text-rose-400 hover:bg-rose-500/10' onClick={() => resolveReviewProposal(discardProposal)} type='button'>Discard</button>
                 {onReviewProposal ? <button aria-label='Expand proposal review' className='ml-2 rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground' onClick={onReviewProposal} title='Expand review' type='button'><Maximize2 className='size-4' /></button> : null}
                 <button aria-label='Close proposal review' className='rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground' onClick={() => setReviewProposalId(null)} type='button'><X className='size-4' /></button>
               </div>
             </header>
+            {error ? <p className='border-b border-rose-500/20 bg-rose-500/10 px-5 py-2 text-sm text-rose-300' role='alert'>{error}</p> : null}
             <div className='min-h-0 flex-1 overflow-y-auto p-5'>
               {reviewMode === 'raw' ? (
                 <ContentChangeDiff before={reviewProposal.baseContent} after={reviewProposal.proposedContent} />

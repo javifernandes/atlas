@@ -33,6 +33,17 @@ export const AtlasWorkspaceDiscardItemChangeProposalOutputSchema = graphSchema.o
   status: field.enum(['discarded']),
 });
 
+export const AtlasWorkspaceAcceptItemChangeProposalInputSchema = graphSchema.object({
+  workspace: graphSchema.ref(AtlasWorkspaceReferenceSchema),
+  proposalId: field.id(),
+});
+
+export const AtlasWorkspaceAcceptItemChangeProposalOutputSchema = graphSchema.object({
+  proposalId: field.id(),
+  outboundChangeId: field.id(),
+  status: field.enum(['pending-publication']),
+});
+
 export type AtlasWorkspaceProposeItemChangeInput = GraphSchemaValue<
   typeof AtlasWorkspaceProposeItemChangeInputSchema
 >;
