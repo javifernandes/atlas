@@ -284,6 +284,7 @@ export const ItemChangeProposalControl = ({
     operation: typeof acceptProposal | typeof discardProposal,
   ) => {
     if (!reviewProposal) return;
+    setError(null);
     void operation.executeAsync({
       workspace: atlasWorkspaceRef(workspaceId),
       proposalId: reviewProposal.id,
@@ -295,6 +296,8 @@ export const ItemChangeProposalControl = ({
       setReviewProposalId(null);
       void proposals.refetch();
       onProposalResolved?.();
+    }).catch(cause => {
+      setError(cause instanceof Error ? cause.message : 'The proposal could not be resolved.');
     });
   };
 
@@ -436,6 +439,7 @@ export const ItemChangeProposalControl = ({
                 <button aria-label='Close proposal review' className='rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground' onClick={() => setReviewProposalId(null)} type='button'><X className='size-4' /></button>
               </div>
             </header>
+            {error ? <p className='border-b border-rose-500/20 bg-rose-500/10 px-5 py-2 text-sm text-rose-300' role='alert'>{error}</p> : null}
             <div className='min-h-0 flex-1 overflow-y-auto p-5'>
               {reviewMode === 'raw' ? (
                 <ContentChangeDiff before={reviewProposal.baseContent} after={reviewProposal.proposedContent} />

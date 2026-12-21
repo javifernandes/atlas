@@ -6,7 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ItemChangeProposalControl } from './plan-agent-control';
 
 const useDurableOperation = vi.hoisted(() => vi.fn());
-const executeOperation = vi.hoisted(() => vi.fn(async () => ({ ok: true })));
+const executeOperation = vi.hoisted(() => vi.fn(
+  async (): Promise<{ message?: string; ok: boolean }> => ({ ok: true }),
+));
 const useOperation = vi.hoisted(() => vi.fn(() => ({ executeAsync: executeOperation })));
 const refetchProposals = vi.hoisted(() => vi.fn(async () => ({ data: [] })));
 const useGraphQuery = vi.hoisted(() => vi.fn(() => ({ data: [], refetch: refetchProposals })));
@@ -297,6 +299,40 @@ describe('ItemChangeProposalControl', () => {
     expect(refetchProposals).toHaveBeenCalled();
     expect(onReviewProposal).toHaveBeenCalled();
     expect(screen.queryByText('Clarified wording.')).not.toBeInTheDocument();
+  });
+
+  it('keeps proposal resolution failures visible in the review dialog', async () => {
+    useDurableOperation.mockReturnValue(idleRun());
+    executeOperation.mockResolvedValueOnce({ ok: false, message: 'The Source changed.' });
+    useGraphQuery.mockReturnValue({
+      data: [{
+        id: 'proposal-1',
+        anchorKey: null,
+        anchorMetadataJson: '{}',
+        anchorType: 'item',
+        baseContent: 'Current content',
+        baseRevision: 'revision-1',
+        createdAt: '2026-12-20T00:00:00.000Z',
+        instruction: 'Clarify this Item.',
+        itemId: 'atlas-model/agent-run',
+        proposedContent: 'Proposed content',
+        providerRunId: 'run-1',
+        resolvedAt: null,
+        selection: null,
+        status: 'ready',
+        summary: 'Clarified the Item.',
+        workspaceId: 'workspace-1',
+      }] as never,
+      refetch: refetchProposals,
+    });
+    render(<ItemChangeProposalControl itemId='atlas-model/agent-run' workspaceId='workspace-1' />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Review proposal' }));
+    await userEvent.click(screen.getByText('Clarified the Item.'));
+    await userEvent.click(screen.getByRole('button', { name: 'Accept' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The Source changed.');
+    expect(screen.getByRole('dialog', { name: 'Review agent proposal' })).toBeInTheDocument();
   });
 
   it('keeps progress reachable after the task editor closes', async () => {
