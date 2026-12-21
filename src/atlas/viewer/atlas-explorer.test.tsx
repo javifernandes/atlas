@@ -557,6 +557,8 @@ const selection: Selection = Selection.references(Book, refs);
     renderExplorer({ value: { ...snapshot, nodes: [...snapshot.nodes, operationNode] } });
 
     const pseudocode = screen.getByLabelText('Semantic pseudocode');
+    expect(pseudocode).toHaveClass('max-w-full', 'whitespace-pre-wrap');
+    expect(pseudocode).not.toHaveClass('overflow-x-auto');
     expect(within(pseudocode).getByText('operation')).toHaveClass('text-primary');
     expect(within(pseudocode).getByText('Invite')).toHaveClass('font-semibold');
     const details = screen.getByRole('region', { name: 'Operation realizations' });

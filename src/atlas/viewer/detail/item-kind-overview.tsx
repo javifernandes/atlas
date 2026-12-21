@@ -194,16 +194,16 @@ const OperationOverview = ({ context }: { context: MarkdownRenderContext }) => {
   const pseudocode = buildOperationPseudocodeLines(node.title, model);
 
   return (
-    <section aria-label='Operation contract lens' className='grid gap-5 pb-5'>
-      <div>
+    <section aria-label='Operation contract lens' className='grid min-w-0 gap-5 pb-5'>
+      <div className='min-w-0'>
         <div className='mb-3 font-mono text-[10px] uppercase tracking-[0.16em] text-primary'>
           Semantic pseudocode
         </div>
         <pre
           aria-label='Semantic pseudocode'
-          className='overflow-x-auto rounded-xl border border-border/45 bg-muted/[0.12] px-4 py-4 font-mono text-[13px] leading-6 text-muted-foreground'
+          className='min-w-0 max-w-full whitespace-pre-wrap rounded-xl border border-border/45 bg-muted/[0.12] px-4 py-4 font-mono text-[13px] leading-6 text-muted-foreground [overflow-wrap:anywhere]'
         >
-          <code className='block'>
+          <code className='block min-w-0 max-w-full'>
             {pseudocode.map((line, index) => (
               <span className='block min-h-6' key={`${index}:${line.keyword ?? ''}:${line.value ?? ''}`}>
                 {'  '.repeat(line.indent)}
