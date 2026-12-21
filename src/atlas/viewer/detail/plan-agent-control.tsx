@@ -214,6 +214,10 @@ export const ItemChangeProposalControl = ({
     };
     const clearBlockPrompt = (event: MouseEvent) => {
       if (event.relatedTarget instanceof Node && root.contains(event.relatedTarget)) return;
+      if (
+        event.relatedTarget instanceof Element &&
+        event.relatedTarget.closest('[data-atlas-block-prompt]')
+      ) return;
       setBlockPrompt(null);
     };
 
@@ -315,7 +319,13 @@ export const ItemChangeProposalControl = ({
           <button
             aria-label='Suggest a change to this block'
             className='fixed z-[174] grid size-7 -translate-x-full place-items-center rounded-full border border-amber-300/25 bg-popover text-amber-200 shadow-lg opacity-75 transition hover:scale-105 hover:opacity-100'
+            data-atlas-block-prompt=''
             onClick={openComposerForBlock}
+            onMouseLeave={event => {
+              const root = selectionRootRef?.current;
+              if (root && event.relatedTarget instanceof Node && root.contains(event.relatedTarget)) return;
+              setBlockPrompt(null);
+            }}
             onMouseDown={event => event.preventDefault()}
             style={{ left: blockPrompt.left, top: blockPrompt.top }}
             title='Suggest a change to this block'

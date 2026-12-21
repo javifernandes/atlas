@@ -143,8 +143,12 @@ describe('ItemChangeProposalControl', () => {
       );
     };
     render(<BlockControl />);
-    fireEvent.mouseMove(screen.getByText('A complete paragraph'));
-    await userEvent.click(screen.getByRole('button', { name: 'Suggest a change to this block' }));
+    const paragraph = screen.getByText('A complete paragraph');
+    fireEvent.mouseMove(paragraph);
+    const contextualTrigger = screen.getByRole('button', { name: 'Suggest a change to this block' });
+    fireEvent.mouseOut(paragraph, { relatedTarget: contextualTrigger });
+    expect(contextualTrigger).toBeInTheDocument();
+    await userEvent.click(contextualTrigger);
     const instruction = screen.getByRole('textbox', { name: 'Change instruction' });
     await userEvent.type(instruction, '{Tab}');
     await userEvent.click(screen.getByRole('button', { name: 'Suggest' }));
