@@ -105,8 +105,11 @@ describe('ItemChangeProposalControl', () => {
     selection?.addRange(range);
     fireEvent.mouseUp(document);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Suggest a change to selected text' }));
+    const contextualTrigger = screen.getByRole('button', { name: 'Suggest a change to selected text' });
+    expect(contextualTrigger.parentElement).toBe(document.body);
+    await userEvent.click(contextualTrigger);
     expect(screen.getByText('“Current wording”')).toBeInTheDocument();
+    expect(screen.getByRole('form', { name: 'Propose Item change' }).parentElement).toBe(document.body);
     await userEvent.type(screen.getByRole('textbox', { name: 'Change instruction' }), '{Tab}');
     await userEvent.click(screen.getByRole('button', { name: 'Suggest' }));
 

@@ -29,6 +29,17 @@ type ProposalAnchor = {
   metadata: Record<string, unknown>;
 };
 
+const OverlayPortal = ({
+  children,
+  enabled = true,
+}: {
+  children: ReactNode;
+  enabled?: boolean;
+}) => {
+  if (!enabled || typeof document === 'undefined') return children;
+  return createPortal(children, document.body);
+};
+
 const itemInstructionSuggestion = 'Improve this Item while preserving its intent and structure.';
 const selectionInstructionSuggestion =
   'Suggest a clearer version of this passage while preserving its meaning.';
@@ -37,6 +48,17 @@ const selectionPromptPosition = (rect: DOMRect): Pick<SelectionPrompt, 'left' | 
   left: Math.min(Math.max(rect.left + rect.width / 2, 72), globalThis.innerWidth - 72),
   top: Math.max(rect.top - 10, 56),
 });
+
+const composerPromptPosition = ({
+  left,
+  top,
+}: Pick<SelectionPrompt, 'left' | 'top'>): Pick<SelectionPrompt, 'left' | 'top'> => {
+  const halfWidth = Math.min(192, Math.max(globalThis.innerWidth - 32, 0) / 2);
+  return {
+    left: Math.min(Math.max(left, halfWidth + 16), globalThis.innerWidth - halfWidth - 16),
+    top: Math.min(Math.max(top, 16), Math.max(globalThis.innerHeight - 320, 16)),
+  };
+};
 
 const runStatus = (run: {
   isCancelled: boolean;
@@ -226,7 +248,7 @@ export const ItemChangeProposalControl = ({
     if (!selectionPrompt) return;
     setSelection(selectionPrompt.text);
     setInstruction('');
-    setComposerPosition({ left: selectionPrompt.left, top: selectionPrompt.top });
+    setComposerPosition(composerPromptPosition(selectionPrompt));
     setSelectionPrompt(null);
     setOpen(true);
   };
@@ -236,7 +258,7 @@ export const ItemChangeProposalControl = ({
     setSelection('');
     setInstruction('');
     setAnchor({ type: 'block', key: blockPrompt.text, metadata: {} });
-    setComposerPosition({ left: blockPrompt.left, top: blockPrompt.top });
+    setComposerPosition(composerPromptPosition(blockPrompt));
     setBlockPrompt(null);
     setOpen(true);
   };
@@ -254,29 +276,33 @@ export const ItemChangeProposalControl = ({
   return (
     <div className='relative ml-auto flex shrink-0 items-center gap-2'>
       {selectionPrompt ? (
-        <button
-          aria-label='Suggest a change to selected text'
-          className='fixed z-[175] inline-flex -translate-x-1/2 -translate-y-full items-center gap-1.5 rounded-full border border-amber-300/30 bg-popover px-3 py-1.5 text-xs font-medium text-foreground shadow-xl backdrop-blur transition-transform hover:scale-[1.03]'
-          onClick={openComposerForSelection}
-          onMouseDown={event => event.preventDefault()}
-          style={{ left: selectionPrompt.left, top: selectionPrompt.top }}
-          type='button'
-        >
-          <Sparkles className='size-3.5 text-amber-300' /> Suggest
-        </button>
+        <OverlayPortal>
+          <button
+            aria-label='Suggest a change to selected text'
+            className='fixed z-[175] inline-flex -translate-x-1/2 -translate-y-full items-center gap-1.5 rounded-full border border-amber-300/30 bg-popover px-3 py-1.5 text-xs font-medium text-foreground shadow-xl backdrop-blur transition-transform hover:scale-[1.03]'
+            onClick={openComposerForSelection}
+            onMouseDown={event => event.preventDefault()}
+            style={{ left: selectionPrompt.left, top: selectionPrompt.top }}
+            type='button'
+          >
+            <Sparkles className='size-3.5 text-amber-300' /> Suggest
+          </button>
+        </OverlayPortal>
       ) : null}
       {blockPrompt && !selectionPrompt ? (
-        <button
-          aria-label='Suggest a change to this block'
-          className='fixed z-[174] grid size-7 -translate-x-full place-items-center rounded-full border border-amber-300/25 bg-popover text-amber-200 shadow-lg opacity-75 transition hover:scale-105 hover:opacity-100'
-          onClick={openComposerForBlock}
-          onMouseDown={event => event.preventDefault()}
-          style={{ left: blockPrompt.left, top: blockPrompt.top }}
-          title='Suggest a change to this block'
-          type='button'
-        >
-          <Bot className='size-3.5' />
-        </button>
+        <OverlayPortal>
+          <button
+            aria-label='Suggest a change to this block'
+            className='fixed z-[174] grid size-7 -translate-x-full place-items-center rounded-full border border-amber-300/25 bg-popover text-amber-200 shadow-lg opacity-75 transition hover:scale-105 hover:opacity-100'
+            onClick={openComposerForBlock}
+            onMouseDown={event => event.preventDefault()}
+            style={{ left: blockPrompt.left, top: blockPrompt.top }}
+            title='Suggest a change to this block'
+            type='button'
+          >
+            <Bot className='size-3.5' />
+          </button>
+        </OverlayPortal>
       ) : null}
       <div className='group relative'>
         <button
@@ -393,7 +419,8 @@ export const ItemChangeProposalControl = ({
         </div>
       ), document.body) : null}
       {open ? (
-        <form
+        <OverlayPortal enabled={Boolean(composerPosition)}>
+          <form
           aria-label='Propose Item change'
           className={composerPosition
             ? 'fixed z-[180] grid w-[min(24rem,calc(100vw-2rem))] content-start gap-3 rounded-2xl border border-border/80 bg-popover/95 p-4 shadow-2xl backdrop-blur'
@@ -440,7 +467,8 @@ export const ItemChangeProposalControl = ({
           <button className='justify-self-end rounded-full bg-foreground px-4 py-1.5 text-xs font-medium text-background disabled:opacity-50' disabled={!instruction.trim() || isActive} type='submit'>
             {isActive ? status ?? 'Starting…' : 'Suggest'}
           </button>
-        </form>
+          </form>
+        </OverlayPortal>
       ) : null}
     </div>
   );
