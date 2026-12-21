@@ -6,10 +6,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ItemChangeProposalControl } from './plan-agent-control';
 
 const useDurableOperation = vi.hoisted(() => vi.fn());
+const executeOperation = vi.hoisted(() => vi.fn(async () => ({ ok: true })));
+const useOperation = vi.hoisted(() => vi.fn(() => ({ executeAsync: executeOperation })));
 const refetchProposals = vi.hoisted(() => vi.fn(async () => ({ data: [] })));
 const useGraphQuery = vi.hoisted(() => vi.fn(() => ({ data: [], refetch: refetchProposals })));
 
-vi.mock('@ontahi/react/graph', () => ({ useDurableOperation, useGraphQuery }));
+vi.mock('@ontahi/react/graph', () => ({ useDurableOperation, useGraphQuery, useOperation }));
 
 const idleRun = () => ({
   executeAsync: vi.fn(async () => ({
@@ -32,6 +34,7 @@ describe('ItemChangeProposalControl', () => {
   beforeEach(() => {
     useDurableOperation.mockReset();
     refetchProposals.mockClear();
+    executeOperation.mockClear();
     useGraphQuery.mockReturnValue({ data: [], refetch: refetchProposals });
   });
 
@@ -256,6 +259,13 @@ describe('ItemChangeProposalControl', () => {
     expect(screen.getByRole('dialog', { name: 'Review agent proposal' })).toBeInTheDocument();
     expect(screen.getByText('Current content')).toBeInTheDocument();
     expect(screen.getByText('Proposed content')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    expect(executeOperation).toHaveBeenCalledWith({
+      workspace: expect.objectContaining({ locator: { id: 'workspace-1' } }),
+      proposalId: 'proposal-1',
+    });
+    expect(refetchProposals).toHaveBeenCalled();
   });
 
   it('keeps a completed proposal reachable through the review control', async () => {

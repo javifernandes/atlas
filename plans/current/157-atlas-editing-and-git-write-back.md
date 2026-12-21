@@ -1,6 +1,6 @@
 # 157. Atlas editing and Git write-back
 
-Status: backlog
+Status: current
 
 ## Summary
 
@@ -47,11 +47,24 @@ the Git Source. Drift from the base revision produces an explicit conflict/rebas
 
 ## Execution Slices
 
-1. Define pending outbound ChangeSet lifecycle and authority semantics.
-2. Implement read-only patch preview for one Entity/source format.
+1. [x] Define the first pending outbound change lifecycle and human acceptance boundary.
+   Accepting an agent proposal creates durable `pending-publication` state against an exact Source
+   record and provider revision; it does not mutate Git or advance accepted Source lineage.
+2. [x] Implement read-only patch preview for one Entity/source format.
 3. Publish a branch and PR through the GitHub App with explicit user confirmation.
 4. Correlate inbound provider observation with the originating Unit of Work.
 5. Add revision-drift and conflict UX.
+
+## Current checkpoint
+
+The first implementation slice connects Proposal Review to outbound work. Owners and collaborators
+can accept a `ready` Item proposal only while its base content still matches the projected Source
+record. Acceptance atomically resolves the proposal and creates an attributable outbound change
+containing repository, path, provider revision, content precondition, and proposed content.
+
+Atlas surfaces accepted changes as pending publication after refresh. Publication remains a
+separate explicit operation so GitHub authorization, branch naming, provider drift, retry, and PR
+identity can be implemented without pretending that local acceptance changed the Git Source.
 
 ## Verification
 

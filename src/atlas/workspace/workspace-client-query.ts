@@ -122,6 +122,20 @@ const AtlasItemChangeProposalSchema = defineEntitySchema('AtlasItemChangeProposa
   resolvedAt: field.nullable(field.string()),
 });
 
+const AtlasOutboundChangeSchema = defineEntitySchema('AtlasOutboundChange', {
+  id: field.id(),
+  workspaceId: field.id(),
+  proposalId: field.id(),
+  itemId: field.id(),
+  sourceId: field.nonEmptyString({ trim: true }),
+  sourcePath: field.nonEmptyString({ trim: true }),
+  repository: field.nonEmptyString({ trim: true }),
+  baseProviderRevision: field.nonEmptyString({ trim: true }),
+  status: field.enum(['pending-publication', 'publishing', 'published', 'failed', 'superseded']),
+  createdAt: field.nonEmptyString({ trim: true }),
+  updatedAt: field.nonEmptyString({ trim: true }),
+});
+
 const Workspace = defineClientEntity(AtlasWorkspaceSchema);
 const WorkspaceSettings = Workspace.view('AtlasWorkspaceSettings', {
   id: true,
@@ -253,4 +267,24 @@ export const itemChangeProposalsQuery = (itemId: string) =>
     .where(proposal => proposal.itemId.eq(itemId))
     .where(proposal => proposal.status.eq('ready'))
     .orderBy(proposal => proposal.createdAt.desc())
+    .limit(20);
+
+const OutboundChange = defineClientEntity(AtlasOutboundChangeSchema);
+const OutboundChangeSummary = OutboundChange.view('AtlasOutboundChangeSummary', {
+  id: true,
+  itemId: true,
+  sourcePath: true,
+  repository: true,
+  baseProviderRevision: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const pendingOutboundChangesQuery = (itemId: string) =>
+  OutboundChange.all()
+    .as(OutboundChangeSummary)
+    .where(change => change.itemId.eq(itemId))
+    .where(change => change.status.eq('pending-publication'))
+    .orderBy(change => change.createdAt.desc())
     .limit(20);

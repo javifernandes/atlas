@@ -11,7 +11,7 @@ supports:
 relatedPlans:
   - plans/current/153-replication-and-adaptive-materialization.md
   - plans/done/155-changeset-and-replica-runtime.md
-  - plans/backlog/157-atlas-editing-and-git-write-back.md
+  - plans/current/157-atlas-editing-and-git-write-back.md
 ---
 
 ChangeSet is the immutable description of accepted operations that advance one
@@ -57,3 +57,13 @@ semantic publication still rebuilds from the complete composed record set.
 This first slice makes source-record convergence incremental and auditable. Parsed semantic
 artifacts and graph publication remain global so equivalence with full reconciliation stays behind
 one existing atomic transaction.
+
+## Pending outbound changes
+
+Assisted editing introduces Atlas-owned pending outbound state before a provider ChangeSet exists.
+It records the accepted proposal, Principal, Workspace, Source path, base Source Revision and record
+hash, and proposed complete content. Its `pending-publication` state is recoverable intent: it is
+neither an accepted Source Revision nor an observed ChangeSet.
+
+Publishing must revalidate the provider revision and content precondition. Successful inbound Git
+observation later supplies the authoritative ChangeSet and advances Source lineage.

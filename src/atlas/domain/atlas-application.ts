@@ -35,6 +35,7 @@ import {
   AtlasWorkspaceProjectionRevision,
   AtlasWorkspaceModelConnection,
   AtlasItemChangeProposal,
+  AtlasOutboundChange,
   type AtlasWorkspaceCapabilities,
   type AtlasWorkspaceRole,
 } from '../workspace/workspace-entities';
@@ -125,6 +126,7 @@ export const atlasEntities = [
   AtlasWorkspaceProjectionRevision,
   AtlasWorkspaceModelConnection,
   AtlasItemChangeProposal,
+  AtlasOutboundChange,
   AtlasExecutionStream,
   AtlasExecutionStreamActivity,
   AtlasExecutionStreamRoot,

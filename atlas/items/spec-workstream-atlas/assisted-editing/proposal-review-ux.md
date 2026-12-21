@@ -9,8 +9,16 @@ supports:
   - spec-workstream-atlas.assisted-editing
 relatedPlans:
   - plans/backlog/103-workstream-atlas-assisted-editing.md
+  - plans/current/157-atlas-editing-and-git-write-back.md
 ---
 
 Proposal Review UX is the human checkpoint around LLM-suggested atlas edits.
 
-It should show intent, affected files, markdown patches, graph preview, risks, and apply controls before any source file changes.
+It should show intent, affected files, markdown patches, graph preview, risks, and acceptance controls
+before any source file changes.
+
+Accepting a proposal is a human semantic decision, not a Git write. It creates a durable outbound
+change against the exact visible Source record and provider revision, then marks the proposal
+accepted. The UI keeps that work visible as pending publication across refreshes. A later explicit
+publish operation may create a branch and Pull Request; only provider observation can advance the
+accepted Git-backed Source lineage.
