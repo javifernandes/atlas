@@ -75,6 +75,9 @@ result as Source confirmation.
 
 Proposal creation and acceptance share the Workspace projection resolver, so federated Items do
 not need a duplicate global `AtlasItem` row merely to cross the human acceptance boundary.
+Connecting an equivalent GitHub repository can promote an existing local development Source in
+place, preserving its stable Source identity while making remote publication available from a
+locally running Atlas server.
 
 ## Verification
 

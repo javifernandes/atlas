@@ -1547,6 +1547,27 @@ export const AtlasWorkspace = entity({
               .limit(1)
               .run();
             if (sourceIdCollision[0]) {
+              if (sourceIdCollision[0].provider === 'local') {
+                const timestamp = new Date().toISOString();
+                yield* entities.sources
+                  .where(source => source.id.eq(sourceIdCollision[0]!.id))
+                  .update({
+                    provider: 'github',
+                    providerInstallationId,
+                    repository: inspected.fullName,
+                    ref: inspected.defaultRef,
+                    status: 'active',
+                    contributorAccess: 'approval-required',
+                    updatedAt: timestamp,
+                  })
+                  .run();
+                return {
+                  id: sourceIdCollision[0].id,
+                  sourceId,
+                  repository: inspected.fullName,
+                  ref: inspected.defaultRef,
+                };
+              }
               return yield* failOperation(
                 'workspace_source_id_taken',
                 `Another connected repository already uses the Source name ${sourceId}.`,
