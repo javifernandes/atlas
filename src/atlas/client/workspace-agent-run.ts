@@ -9,6 +9,8 @@ import {
   AtlasWorkspaceProposeItemChangeOutputSchema,
   AtlasWorkspaceDiscardItemChangeProposalInputSchema,
   AtlasWorkspaceDiscardItemChangeProposalOutputSchema,
+  AtlasWorkspacePublishOutboundChangeInputSchema,
+  AtlasWorkspacePublishOutboundChangeOutputSchema,
 } from '../model/workspace-agent-run';
 
 export const AtlasWorkspaceAgentClient = defineClientEntity('AtlasWorkspace', {
@@ -62,6 +64,21 @@ export const AtlasWorkspaceAgentClient = defineClientEntity('AtlasWorkspace', {
       },
       input: AtlasWorkspaceDiscardItemChangeProposalInputSchema,
       output: AtlasWorkspaceDiscardItemChangeProposalOutputSchema,
+    }),
+    publishOutboundChange: defineClientDomainOperation({
+      authority: 'server',
+      exposure: 'bridge',
+      bridge: {},
+      receiver: {
+        kind: 'input',
+        path: 'workspace',
+        entityName: 'AtlasWorkspace',
+        participant: 'ref',
+        requirement: 'portable',
+        source: 'declaration',
+      },
+      input: AtlasWorkspacePublishOutboundChangeInputSchema,
+      output: AtlasWorkspacePublishOutboundChangeOutputSchema,
     }),
   },
 });

@@ -66,7 +66,10 @@ import {
   AtlasWorkspaceProposeItemChangeOutputSchema,
   AtlasWorkspaceDiscardItemChangeProposalInputSchema,
   AtlasWorkspaceDiscardItemChangeProposalOutputSchema,
+  AtlasWorkspacePublishOutboundChangeInputSchema,
+  AtlasWorkspacePublishOutboundChangeOutputSchema,
 } from '../model/workspace-agent-run';
+import type { AtlasOutboundChangePublisher } from '../sources/outbound-change-publisher';
 import {
   ATLAS_GITHUB_REPOSITORY_DISCOVERY_RESOURCE,
   type AtlasGitHubRepositoryDiscovery,
@@ -94,6 +97,7 @@ export type AtlasWorkspaceCapabilities = {
       runtime: AgentRuntime;
       workspaceEnabled(workspaceId: string): boolean;
     };
+    sourcePublisher?: AtlasOutboundChangePublisher;
     workspaceAuthorization: {
       roleFor(userId: string, workspaceId: string): Effect.Effect<AtlasWorkspaceRole | null>;
     };
@@ -293,6 +297,11 @@ export const atlasOutboundChangeFields = {
   acceptedByUserId: field.id(),
   createdAt: field.nonEmptyString({ trim: true }),
   updatedAt: field.nonEmptyString({ trim: true }),
+  branchName: field.nullable(field.string()),
+  commitSha: field.nullable(field.string()),
+  pullRequestNumber: field.nullable(field.number()),
+  pullRequestUrl: field.nullable(field.string()),
+  publicationError: field.nullable(field.string()),
 };
 
 const sourceConfigurationRevision = (
@@ -630,6 +639,11 @@ export const AtlasWorkspace = entity({
               acceptedByUserId: userId,
               createdAt: now,
               updatedAt: now,
+              branchName: null,
+              commitSha: null,
+              pullRequestNumber: null,
+              pullRequestUrl: null,
+              publicationError: null,
             }).run();
             yield* entities.changeProposals
               .where(candidate => candidate.id.eq(proposal.id))
@@ -679,6 +693,103 @@ export const AtlasWorkspace = entity({
               .update({ status: 'discarded', resolvedAt: new Date().toISOString() })
               .run();
             return { proposalId: proposal.id, status: 'discarded' as const };
+          }),
+      }),
+      publishOutboundChange: operation({
+        receiver: { kind: 'input', path: 'workspace' },
+        description: 'Publish one accepted outbound change as a draft Pull Request.',
+        exposure: 'bridge',
+        bridge: {},
+        input: AtlasWorkspacePublishOutboundChangeInputSchema,
+        output: AtlasWorkspacePublishOutboundChangeOutputSchema,
+        run: input =>
+          Effect.gen(function* () {
+            const workspaceId = String(input.workspace.locator.id);
+            const principal = getCurrentInvocationContext()?.principal;
+            const role = principal?.kind === 'user'
+              ? yield* app.runtime.workspaceAuthorization.roleFor(principal.subject, workspaceId)
+              : null;
+            if (role !== 'owner' && role !== 'collaborator') {
+              return yield* failOperation(
+                'outbound_change_unauthorized',
+                'Only an active Workspace owner or collaborator can publish accepted changes.',
+              );
+            }
+            if (!app.runtime.sourcePublisher) {
+              return yield* failOperation(
+                'outbound_change_publisher_unavailable',
+                'No writable Source publisher is configured on this Atlas server.',
+              );
+            }
+            const change = (yield* entities.outboundChanges
+              .where(candidate => candidate.id.eq(input.outboundChangeId))
+              .where(candidate => candidate.workspaceId.eq(workspaceId))
+              .limit(1)
+              .run())[0];
+            if (!change || !['pending-publication', 'failed'].includes(change.status)) {
+              return yield* failOperation(
+                'outbound_change_not_publishable',
+                'The accepted change is no longer available for publication.',
+              );
+            }
+            const source = (yield* entities.sources
+              .where(candidate => candidate.workspaceId.eq(workspaceId))
+              .where(candidate => candidate.sourceId.eq(change.sourceId))
+              .where(candidate => candidate.status.eq('active'))
+              .limit(1)
+              .run())[0];
+            if (!source || source.provider !== 'github' || !source.repository) {
+              return yield* failOperation(
+                'outbound_change_source_unavailable',
+                'The accepted change no longer resolves to an active writable GitHub Source.',
+              );
+            }
+
+            const now = new Date().toISOString();
+            const branchName = change.branchName ?? `atlas/change-${change.id.slice(0, 8)}`;
+            yield* entities.outboundChanges
+              .where(candidate => candidate.id.eq(change.id))
+              .update({
+                status: 'publishing',
+                branchName,
+                publicationError: null,
+                updatedAt: now,
+              })
+              .run();
+            const publication = yield* Effect.either(app.runtime.sourcePublisher.publish({
+              baseProviderRevision: change.baseProviderRevision,
+              baseRef: source.ref,
+              branchName,
+              content: change.proposedContent,
+              repository: source.repository,
+              sourcePath: change.sourcePath,
+              title: `Update ${change.sourcePath}`,
+            }));
+            if (publication._tag === 'Left') {
+              const message = publication.left.message || 'GitHub publication failed.';
+              yield* entities.outboundChanges
+                .where(candidate => candidate.id.eq(change.id))
+                .update({ status: 'failed', publicationError: message, updatedAt: new Date().toISOString() })
+                .run();
+              return yield* failOperation('outbound_change_publication_failed', message);
+            }
+            yield* entities.outboundChanges
+              .where(candidate => candidate.id.eq(change.id))
+              .update({
+                status: 'published',
+                branchName: publication.right.branchName,
+                commitSha: publication.right.commitSha,
+                pullRequestNumber: publication.right.pullRequestNumber,
+                pullRequestUrl: publication.right.pullRequestUrl,
+                publicationError: null,
+                updatedAt: new Date().toISOString(),
+              })
+              .run();
+            return {
+              outboundChangeId: change.id,
+              status: 'published' as const,
+              ...publication.right,
+            };
           }),
       }),
       proposeItemChange: operation({

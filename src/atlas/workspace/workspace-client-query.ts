@@ -134,6 +134,11 @@ const AtlasOutboundChangeSchema = defineEntitySchema('AtlasOutboundChange', {
   status: field.enum(['pending-publication', 'publishing', 'published', 'failed', 'superseded']),
   createdAt: field.nonEmptyString({ trim: true }),
   updatedAt: field.nonEmptyString({ trim: true }),
+  branchName: field.nullable(field.string()),
+  commitSha: field.nullable(field.string()),
+  pullRequestNumber: field.nullable(field.number()),
+  pullRequestUrl: field.nullable(field.string()),
+  publicationError: field.nullable(field.string()),
 });
 
 const Workspace = defineClientEntity(AtlasWorkspaceSchema);
@@ -279,12 +284,16 @@ const OutboundChangeSummary = OutboundChange.view('AtlasOutboundChangeSummary', 
   status: true,
   createdAt: true,
   updatedAt: true,
+  branchName: true,
+  commitSha: true,
+  pullRequestNumber: true,
+  pullRequestUrl: true,
+  publicationError: true,
 });
 
-export const pendingOutboundChangesQuery = (itemId: string) =>
+export const outboundChangesQuery = (itemId: string) =>
   OutboundChange.all()
     .as(OutboundChangeSummary)
     .where(change => change.itemId.eq(itemId))
-    .where(change => change.status.eq('pending-publication'))
     .orderBy(change => change.createdAt.desc())
     .limit(20);

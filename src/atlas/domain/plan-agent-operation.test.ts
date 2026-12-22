@@ -6,6 +6,7 @@ import type { AgentRuntime } from '../agents/agent-runtime';
 import { atlasWorkspaceRef } from '../model/workspace-administration';
 import { normalizeAtlasSourceRecord } from '../sources/normalized-source';
 import { createAtlasOntahiApplication } from './atlas-application';
+import type { AtlasOutboundChangePublisher } from '../sources/outbound-change-publisher';
 
 const workspaceId = '00000000-0000-4000-8000-000000000137';
 const itemId = 'atlas:atlas-model/agent-run';
@@ -16,6 +17,7 @@ const applicationWith = (
     Parameters<typeof createAtlasOntahiApplication>[1]
   >['workspaceProjection'],
   agentWorkspaceEnabled: (workspaceId: string) => boolean = () => true,
+  sourcePublisher?: AtlasOutboundChangePublisher,
 ) =>
   createAtlasOntahiApplication(
     [
@@ -32,6 +34,7 @@ const applicationWith = (
       agentRuntime: runtime,
       agentWorkspaceEnabled,
       workspaceProjection,
+      sourcePublisher,
       loadedSourceRevisions: [{
         id: 'atlas:markdown:test-revision',
         sourceId: 'atlas',
@@ -83,6 +86,17 @@ const acceptProposal = (
         { workspace: atlasWorkspaceRef(workspaceId), proposalId },
       ),
   );
+
+const publishOutboundChange = (
+  atlas: ReturnType<typeof applicationWith>,
+  outboundChangeId: string,
+) => withInvocationContext(
+  { principal: { issuer: 'atlas', kind: 'user', subject: 'user-1' } } as never,
+  () => atlas.application.invokeOperation(
+    atlas.application.graph.entities.AtlasWorkspace.domain.publishOutboundChange,
+    { workspace: atlasWorkspaceRef(workspaceId), outboundChangeId },
+  ),
+);
 
 describe('AtlasWorkspace.proposeItemChange', () => {
   it('persists one structured Item change proposal as a durable Task Run', async () => {
@@ -153,6 +167,49 @@ describe('AtlasWorkspace.proposeItemChange', () => {
       ok: false,
       failure: { errorType: 'change_proposal_not_found' },
     });
+  });
+
+  it('publishes an accepted change through the configured Source publisher', async () => {
+    const publish = vi.fn(() => Effect.succeed({
+      branchName: 'atlas/change-12345678',
+      commitSha: 'commit-sha',
+      pullRequestNumber: 42,
+      pullRequestUrl: 'https://github.com/javifernandes/atlas/pull/42',
+    }));
+    const atlas = applicationWith({
+      start: vi.fn(async () => ({
+        ref: { runtime: 'fixture-agent', runId: 'session-1', turnId: 'turn-1' },
+        events: [],
+        outcome: {
+          status: 'completed' as const,
+          output: '<atlas-proposal>{"summary":"Clarify durability.","proposedContent":"Revised source"}</atlas-proposal>',
+        },
+      })),
+    }, undefined, () => true, { publish });
+
+    await invoke(atlas);
+    const terminal = await waitForTerminalRun(atlas);
+    const completed = await atlas.getItemChangeProposalTaskRun(terminal.runId);
+    const proposalId = (completed?.result as { proposalId: string }).proposalId;
+    const accepted = await acceptProposal(atlas, proposalId);
+    const outboundChangeId = accepted.ok
+      ? (accepted.value as { outboundChangeId: string }).outboundChangeId
+      : '';
+
+    await expect(publishOutboundChange(atlas, outboundChangeId)).resolves.toMatchObject({
+      ok: true,
+      value: {
+        outboundChangeId,
+        status: 'published',
+        pullRequestUrl: 'https://github.com/javifernandes/atlas/pull/42',
+      },
+    });
+    expect(publish).toHaveBeenCalledWith(expect.objectContaining({
+      baseProviderRevision: 'test-revision',
+      content: 'Revised source',
+      repository: 'javifernandes/atlas',
+      sourcePath: 'atlas/items/agent-run.md',
+    }));
   });
 
   it('fails without calling a provider when the runtime is unavailable', async () => {

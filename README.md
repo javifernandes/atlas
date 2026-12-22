@@ -74,7 +74,8 @@ the ignored local file and deployment environment value retain their documented 
 Hosted environments should use the Atlas GitHub App for private source access and merged-PR
 evidence. The App mints short-lived installation tokens and receives signed events through Ontahi
 HTTP ingress. See [Atlas GitHub App](docs/github-app.md). `ATLAS_GITHUB_TOKEN` remains an optional
-local read fallback and is never exposed to the browser bundle.
+local repository-access fallback and is never exposed to the browser bundle; publishing requires
+Contents and Pull requests write permission.
 
 Human authentication is a separate boundary. Atlas supports stateless GitHub login through Better
 Auth and can gate the deployment viewer as public or private without using the human OAuth token for

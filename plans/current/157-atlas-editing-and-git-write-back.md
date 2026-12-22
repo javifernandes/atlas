@@ -51,7 +51,7 @@ the Git Source. Drift from the base revision produces an explicit conflict/rebas
    Accepting an agent proposal creates durable `pending-publication` state against an exact Source
    record and provider revision; it does not mutate Git or advance accepted Source lineage.
 2. [x] Implement read-only patch preview for one Entity/source format.
-3. Publish a branch and PR through the GitHub App with explicit user confirmation.
+3. [x] Publish a branch and draft PR through the GitHub App with explicit user confirmation.
 4. Correlate inbound provider observation with the originating Unit of Work.
 5. Add revision-drift and conflict UX.
 
@@ -62,9 +62,16 @@ can accept a `ready` Item proposal only while its base content still matches the
 record. Acceptance atomically resolves the proposal and creates an attributable outbound change
 containing repository, path, provider revision, content precondition, and proposed content.
 
-Atlas surfaces accepted changes as pending publication after refresh. Publication remains a
-separate explicit operation so GitHub authorization, branch naming, provider drift, retry, and PR
-identity can be implemented without pretending that local acceptance changed the Git Source.
+Atlas surfaces accepted changes as pending publication after refresh. An owner or collaborator can
+explicitly publish one accepted change through the Source publisher. The GitHub adapter revalidates
+the configured branch against the exact accepted provider revision, creates a deterministic Atlas
+branch, commits the proposed complete file content, and opens a draft Pull Request. Atlas persists
+publication identity and recoverable failures while leaving accepted Source lineage unchanged.
+
+Publication is idempotent around the deterministic branch and an existing open Pull Request. Base
+branch drift fails before mutation and asks for a fresh proposal. The next slice correlates the
+eventual inbound Git observation with this outbound change instead of treating the local publish
+result as Source confirmation.
 
 ## Verification
 
