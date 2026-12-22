@@ -184,7 +184,7 @@ describe('ItemChangeProposalControl', () => {
       <ItemChangeProposalControl itemId='workspace-invitation' workspaceId='workspace-1' />,
     );
 
-    expect(useGraphQuery).toHaveBeenLastCalledWith(expect.anything(), {
+    expect(useGraphQuery).toHaveBeenCalledWith(expect.anything(), {
       queryKey: [
         'AtlasItemChangeProposal',
         'item-change-proposals',
@@ -194,7 +194,7 @@ describe('ItemChangeProposalControl', () => {
     });
 
     rerender(<ItemChangeProposalControl itemId='membership' workspaceId='workspace-1' />);
-    expect(useGraphQuery).toHaveBeenLastCalledWith(expect.anything(), {
+    expect(useGraphQuery).toHaveBeenCalledWith(expect.anything(), {
       queryKey: [
         'AtlasItemChangeProposal',
         'item-change-proposals',
@@ -333,6 +333,39 @@ describe('ItemChangeProposalControl', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The Source changed.');
     expect(screen.getByRole('dialog', { name: 'Review agent proposal' })).toBeInTheDocument();
+  });
+
+  it('keeps accepted changes visible and publishes them from the Item control', async () => {
+    useDurableOperation.mockReturnValue(idleRun());
+    const proposalResult = { data: [], refetch: refetchProposals };
+    const outboundResult = {
+        data: [{
+          id: 'outbound-1',
+          itemId: 'atlas-model/agent-run',
+          repository: 'acme/atlas',
+          sourcePath: 'atlas/items/agent-run.md',
+          status: 'pending-publication',
+          pullRequestUrl: null,
+          publicationError: null,
+          createdAt: '2026-12-22T00:00:00.000Z',
+          updatedAt: '2026-12-22T00:00:00.000Z',
+        }] as never,
+        refetch: refetchProposals,
+      };
+    useGraphQuery.mockImplementation((...args: unknown[]) => {
+      const options = args[1] as { queryKey?: string[] } | undefined;
+      return options?.queryKey?.[0] === 'AtlasOutboundChange' ? outboundResult : proposalResult;
+    });
+    render(<ItemChangeProposalControl itemId='atlas-model/agent-run' workspaceId='workspace-1' />);
+
+    await userEvent.click(screen.getByRole('button', { name: '1 accepted change' }));
+    expect(screen.getByText('Git publication history for this Item')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Publish draft PR' }));
+
+    expect(executeOperation).toHaveBeenLastCalledWith({
+      workspace: expect.objectContaining({ locator: { id: 'workspace-1' } }),
+      outboundChangeId: 'outbound-1',
+    });
   });
 
   it('keeps progress reachable after the task editor closes', async () => {

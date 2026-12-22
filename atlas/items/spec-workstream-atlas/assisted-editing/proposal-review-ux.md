@@ -23,3 +23,7 @@ accepted. The UI keeps that work visible as pending publication across refreshes
 second explicit action to publish it as a draft Pull Request. Publication progress, recoverable
 failure, retry, and the resulting Pull Request link remain attached to the Item. Only provider
 observation can advance the accepted Git-backed Source lineage.
+
+The normal Item inspector and Full Detail share this publication control. Accepting must
+immediately reveal durable accepted-change history and its Publish action; publication state is not
+hidden behind navigation to another Item surface.

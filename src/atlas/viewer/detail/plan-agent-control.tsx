@@ -1,7 +1,7 @@
 'use client';
 
 import { useDurableOperation, useGraphQuery, useOperation } from '@ontahi/react/graph';
-import { Bot, Lightbulb, LoaderCircle, Maximize2, Sparkles, X } from 'lucide-react';
+import { Bot, ExternalLink, GitPullRequest, Lightbulb, LoaderCircle, Maximize2, Sparkles, X } from 'lucide-react';
 import {
   useEffect,
   useState,
@@ -14,7 +14,7 @@ import { createPortal } from 'react-dom';
 
 import { AtlasWorkspaceAgentClient } from '@/atlas/client/workspace-agent-run';
 import { atlasWorkspaceRef } from '@/atlas/model/workspace-administration';
-import { itemChangeProposalsQuery } from '@/atlas/workspace/workspace-client-query';
+import { itemChangeProposalsQuery, outboundChangesQuery } from '@/atlas/workspace/workspace-client-query';
 import { ContentChangeDiff } from './content-change-diff';
 
 type SelectionPrompt = {
@@ -95,12 +95,21 @@ export const ItemChangeProposalControl = ({
   const run = useDurableOperation(AtlasWorkspaceAgentClient.domain.proposeItemChange);
   const acceptProposal = useOperation(AtlasWorkspaceAgentClient.domain.acceptItemChangeProposal);
   const discardProposal = useOperation(AtlasWorkspaceAgentClient.domain.discardItemChangeProposal);
+  const publishOutboundChange = useOperation(AtlasWorkspaceAgentClient.domain.publishOutboundChange);
   const proposals = useGraphQuery(itemChangeProposalsQuery(itemId), {
     queryKey: ['AtlasItemChangeProposal', 'item-change-proposals', workspaceId, itemId],
   });
+  const outboundChanges = useGraphQuery(outboundChangesQuery(itemId), {
+    queryKey: ['AtlasOutboundChange', 'outbound-changes', workspaceId, itemId],
+  });
+  const visibleOutboundChanges = (outboundChanges.data ?? []).filter(change =>
+    ['pending-publication', 'publishing', 'published', 'failed'].includes(change.status),
+  );
   const readyProposal = proposals.data?.[0];
   const [open, setOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
+  const [changesOpen, setChangesOpen] = useState(false);
+  const [publishingChangeId, setPublishingChangeId] = useState<string | null>(null);
   const [reviewProposalId, setReviewProposalId] = useState<string | null>(null);
   const [reviewMode, setReviewMode] = useState<'proposed' | 'compare' | 'raw'>('compare');
   const [instruction, setInstruction] = useState('');
@@ -295,10 +304,25 @@ export const ItemChangeProposalControl = ({
       }
       setReviewProposalId(null);
       void proposals.refetch();
+      void outboundChanges.refetch();
       onProposalResolved?.();
     }).catch(cause => {
       setError(cause instanceof Error ? cause.message : 'The proposal could not be resolved.');
     });
+  };
+
+  const publishChange = (outboundChangeId: string) => {
+    setError(null);
+    setPublishingChangeId(outboundChangeId);
+    void publishOutboundChange.executeAsync({
+      workspace: atlasWorkspaceRef(workspaceId),
+      outboundChangeId,
+    }).then(result => {
+      if (!result.ok) setError(result.message);
+      void outboundChanges.refetch();
+    }).catch(cause => {
+      setError(cause instanceof Error ? cause.message : 'The accepted change could not be published.');
+    }).finally(() => setPublishingChangeId(null));
   };
 
   return (
@@ -337,6 +361,60 @@ export const ItemChangeProposalControl = ({
             <Bot className='size-3.5' />
           </button>
         </OverlayPortal>
+      ) : null}
+      {visibleOutboundChanges.length > 0 ? (
+        <div className='relative'>
+          <button
+            aria-label={`${visibleOutboundChanges.length} accepted ${visibleOutboundChanges.length === 1 ? 'change' : 'changes'}`}
+            className='inline-flex h-8 items-center gap-1.5 rounded-md border border-emerald-400/25 bg-emerald-500/[0.07] px-2.5 text-xs font-medium text-emerald-200 hover:bg-emerald-500/15'
+            onClick={() => {
+              setChangesOpen(current => !current);
+              setInboxOpen(false);
+              setOpen(false);
+            }}
+            type='button'
+          >
+            <GitPullRequest className='size-3.5' />
+            {visibleOutboundChanges.length} accepted
+          </button>
+          {changesOpen ? (
+            <div className='absolute right-0 top-[calc(100%+0.65rem)] z-[180] w-[min(25rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-border/80 bg-popover/95 shadow-2xl backdrop-blur'>
+              <div className='flex items-center justify-between border-b border-border/60 px-4 py-3'>
+                <div>
+                  <h3 className='text-sm font-medium'>Accepted changes</h3>
+                  <p className='text-xs text-muted-foreground'>Git publication history for this Item</p>
+                </div>
+                <button aria-label='Close accepted changes' className='rounded p-1 text-muted-foreground hover:bg-muted' onClick={() => setChangesOpen(false)} type='button'><X className='size-4' /></button>
+              </div>
+              {error ? <p className='border-b border-rose-500/20 bg-rose-500/10 px-4 py-2 text-xs text-rose-300' role='alert'>{error}</p> : null}
+              <div className='max-h-[24rem] space-y-2 overflow-y-auto p-2'>
+                {visibleOutboundChanges.map(change => {
+                  const publishing = publishingChangeId === change.id || change.status === 'publishing';
+                  return (
+                    <div className='grid gap-2 rounded-xl border border-border/60 bg-background/40 p-3' key={change.id}>
+                      <div className='flex items-start gap-2'>
+                        <GitPullRequest className='mt-0.5 size-3.5 text-emerald-300' />
+                        <div className='min-w-0 flex-1'>
+                          <p className='truncate text-xs font-medium text-foreground'>{change.sourcePath}</p>
+                          <p className='truncate text-[11px] text-muted-foreground'>{change.repository} · {publishing ? 'publishing' : change.status.replace('-', ' ')}</p>
+                        </div>
+                      </div>
+                      {change.publicationError ? <p className='text-[11px] leading-4 text-rose-300'>{change.publicationError}</p> : null}
+                      {change.status === 'published' && change.pullRequestUrl ? (
+                        <a className='inline-flex w-fit items-center gap-1 text-xs font-medium text-emerald-300 hover:text-emerald-200' href={change.pullRequestUrl} rel='noreferrer' target='_blank'>Open draft PR <ExternalLink className='size-3' /></a>
+                      ) : change.status === 'pending-publication' || change.status === 'failed' ? (
+                        <button className='inline-flex w-fit items-center gap-1 rounded-md bg-emerald-300 px-2.5 py-1.5 text-xs font-medium text-black hover:bg-emerald-200 disabled:opacity-60' disabled={publishing} onClick={() => publishChange(change.id)} type='button'>
+                          {publishing ? <LoaderCircle className='size-3 animate-spin' /> : <GitPullRequest className='size-3' />}
+                          {change.status === 'failed' ? 'Retry publication' : 'Publish draft PR'}
+                        </button>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+        </div>
       ) : null}
       <div className='group relative'>
         <button
