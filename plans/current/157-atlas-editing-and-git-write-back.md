@@ -73,6 +73,9 @@ branch drift fails before mutation and asks for a fresh proposal. The next slice
 eventual inbound Git observation with this outbound change instead of treating the local publish
 result as Source confirmation.
 
+Proposal creation and acceptance share the Workspace projection resolver, so federated Items do
+not need a duplicate global `AtlasItem` row merely to cross the human acceptance boundary.
+
 ## Verification
 
 - Every outbound change is attributable and previewed before provider mutation.

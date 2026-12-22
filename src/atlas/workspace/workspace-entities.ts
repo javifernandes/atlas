@@ -107,6 +107,7 @@ export type AtlasWorkspaceCapabilities = {
         title: string;
         kind: string;
         sourceId: string;
+        sourcePath: string;
         baseRevision: string;
         content: string;
       } | null>;
@@ -572,13 +573,13 @@ export const AtlasWorkspace = entity({
                 'The pending change proposal was not found.',
               );
             }
-            const item = (yield* entities.items
+            const storedItem = (yield* entities.items
               .where(candidate => candidate.id.eq(proposal.itemId))
               .limit(1)
               .run())[0];
-            const sourceRecord = item
+            const sourceRecord = storedItem
               ? (yield* entities.sourceRecords
-                  .where(record => record.id.eq(item.sourceRecordId))
+                  .where(record => record.id.eq(storedItem.sourceRecordId))
                   .limit(1)
                   .run())[0]
               : null;
@@ -588,6 +589,30 @@ export const AtlasWorkspace = entity({
                   .limit(1)
                   .run())[0]
               : null;
+            const projectedItem = !storedItem && app.runtime.workspaceProjection
+              ? yield* app.runtime.workspaceProjection.resolveItem(workspaceId, proposal.itemId)
+              : null;
+            const item = storedItem && sourceRecord && sourceRevision
+              ? {
+                  id: storedItem.id,
+                  sourceId: storedItem.sourceId,
+                  sourcePath: sourceRecord.sourcePath,
+                  baseSourceRevisionId: sourceRevision.id,
+                  baseProviderRevision: sourceRevision.revision,
+                  baseContentHash: sourceRecord.contentHash,
+                  content: sourceRecord.content,
+                }
+              : projectedItem
+                ? {
+                    id: projectedItem.id,
+                    sourceId: projectedItem.sourceId,
+                    sourcePath: projectedItem.sourcePath,
+                    baseSourceRevisionId: `${projectedItem.sourceId}:projection:${projectedItem.baseRevision}`,
+                    baseProviderRevision: projectedItem.baseRevision,
+                    baseContentHash: createHash('sha256').update(projectedItem.content).digest('hex'),
+                    content: projectedItem.content,
+                  }
+                : null;
             const source = item
               ? (yield* entities.sources
                   .where(candidate => candidate.workspaceId.eq(workspaceId))
@@ -596,16 +621,10 @@ export const AtlasWorkspace = entity({
                   .limit(1)
                   .run())[0]
               : null;
-            if (!item || !sourceRecord) {
+            if (!item) {
               return yield* failOperation(
                 'change_proposal_source_unavailable',
                 'The proposal no longer resolves to its source record.',
-              );
-            }
-            if (!sourceRevision) {
-              return yield* failOperation(
-                'change_proposal_revision_unavailable',
-                'The proposal base Source Revision is unavailable.',
               );
             }
             if (!source?.repository) {
@@ -614,7 +633,7 @@ export const AtlasWorkspace = entity({
                 'The proposal Source is not connected to a writable Git repository.',
               );
             }
-            if (sourceRecord.content !== proposal.baseContent) {
+            if (item.content !== proposal.baseContent) {
               return yield* failOperation(
                 'change_proposal_base_mismatch',
                 'The Item changed after this proposal was created. Review a fresh proposal before accepting it.',
@@ -629,11 +648,11 @@ export const AtlasWorkspace = entity({
               proposalId: proposal.id,
               itemId: item.id,
               sourceId: item.sourceId,
-              sourcePath: sourceRecord.sourcePath,
+              sourcePath: item.sourcePath,
               repository: source.repository,
-              baseSourceRevisionId: sourceRevision.id,
-              baseProviderRevision: sourceRevision.revision,
-              baseContentHash: sourceRecord.contentHash,
+              baseSourceRevisionId: item.baseSourceRevisionId,
+              baseProviderRevision: item.baseProviderRevision,
+              baseContentHash: item.baseContentHash,
               proposedContent: proposal.proposedContent,
               status: 'pending-publication',
               acceptedByUserId: userId,

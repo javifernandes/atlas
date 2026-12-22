@@ -247,7 +247,8 @@ describe('AtlasWorkspace.proposeItemChange', () => {
       id: federatedItemId,
       title: 'Federated Agent Run',
       kind: 'concept',
-      sourceId: 'federated',
+      sourceId: 'atlas',
+      sourcePath: 'atlas/items/federated-agent-run.md',
       baseRevision: 'federated-revision',
       content: 'Federated source',
     }));
@@ -262,5 +263,11 @@ describe('AtlasWorkspace.proposeItemChange', () => {
     expect(start).toHaveBeenCalledWith(expect.objectContaining({
       task: expect.stringContaining('Federated source'),
     }));
+    const completed = await atlas.getItemChangeProposalTaskRun(terminal.runId);
+    const proposalId = (completed?.result as { proposalId: string }).proposalId;
+    await expect(acceptProposal(atlas, proposalId)).resolves.toMatchObject({
+      ok: true,
+      value: { status: 'pending-publication' },
+    });
   });
 });
