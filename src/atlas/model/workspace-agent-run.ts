@@ -1,6 +1,21 @@
-import { field, graphSchema, type GraphSchemaValue } from '@ontahi/core';
+import { createEntityRef, entity, field, graphSchema, type GraphSchemaValue } from '@ontahi/core';
 
 import { AtlasWorkspaceReferenceSchema } from './workspace-administration';
+
+const ProposalReference = entity('AtlasItemChangeProposal', { id: field.id() });
+export const atlasItemChangeProposalRef = (id: string) => createEntityRef(ProposalReference, { id });
+
+export const RequestProposalRevisionInput = graphSchema.object({
+  proposal: graphSchema.ref(ProposalReference),
+  expectedRevisionId: field.id(),
+  feedback: field.nonEmptyString({ trim: true }),
+});
+
+export const RequestProposalRevisionOutput = graphSchema.object({
+  revisionId: field.id(),
+});
+
+export const requestProposalRevisionTaskId = 'atlas.item-change-proposal.request-revision';
 
 export const AtlasWorkspaceProposeItemChangeInputSchema = graphSchema.object({
   workspace: graphSchema.ref(AtlasWorkspaceReferenceSchema),
@@ -26,6 +41,7 @@ export const AtlasWorkspaceProposeItemChangeOutputSchema = graphSchema.object({
 export const AtlasWorkspaceDiscardItemChangeProposalInputSchema = graphSchema.object({
   workspace: graphSchema.ref(AtlasWorkspaceReferenceSchema),
   proposalId: field.id(),
+  expectedRevisionId: graphSchema.optional(field.id()),
 });
 
 export const AtlasWorkspaceDiscardItemChangeProposalOutputSchema = graphSchema.object({
@@ -36,6 +52,7 @@ export const AtlasWorkspaceDiscardItemChangeProposalOutputSchema = graphSchema.o
 export const AtlasWorkspaceAcceptItemChangeProposalInputSchema = graphSchema.object({
   workspace: graphSchema.ref(AtlasWorkspaceReferenceSchema),
   proposalId: field.id(),
+  expectedRevisionId: graphSchema.optional(field.id()),
 });
 
 export const AtlasWorkspaceAcceptItemChangeProposalOutputSchema = graphSchema.object({

@@ -274,6 +274,7 @@ export const atlasItemChangeProposalReadPolicy = {
     itemId: { select: true, filter: ['eq'] },
     baseRevision: { select: true },
     providerRunId: { select: true },
+    currentRevisionId: { select: true },
     instruction: { select: true },
     selection: { select: true },
     anchorType: { select: true },

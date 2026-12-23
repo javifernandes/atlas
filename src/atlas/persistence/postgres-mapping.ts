@@ -14,6 +14,7 @@ export const atlasPostgresMappingOverrides = {
   AtlasWorkspaceProjectionRevision: { table: 'atlas_workspace_projection_revisions' },
   AtlasWorkspaceModelConnection: { table: 'atlas_workspace_model_connections' },
   AtlasItemChangeProposal: { table: 'atlas_item_change_proposals' },
+  AtlasItemChangeProposalRevision: { table: 'atlas_item_change_proposal_revisions' },
   AtlasOutboundChange: { table: 'atlas_outbound_changes' },
   AtlasChangeDelivery: { table: 'atlas_change_deliveries' },
   AtlasChangeDeliveryEvent: { table: 'atlas_change_delivery_events' },

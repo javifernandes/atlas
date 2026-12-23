@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { withInvocationContext } from '@ontahi/core/runtime/server';
+import { query } from '@ontahi/core';
 import { Effect } from 'effect';
 
 import type { AgentRuntime } from '../agents/agent-runtime';
 import { atlasWorkspaceRef } from '../model/workspace-administration';
+import { atlasItemChangeProposalRef } from '../model/workspace-agent-run';
 import { normalizeAtlasSourceRecord } from '../sources/normalized-source';
 import { createAtlasOntahiApplication } from './atlas-application';
 import type { AtlasChangeDeliveryPublisher } from '../sources/change-delivery-publisher';
@@ -99,6 +101,51 @@ const publishOutboundChange = (
 );
 
 describe('AtlasWorkspace.proposeItemChange', () => {
+  it('revises the same proposal while retaining the original revision', async () => {
+    const response = (content: string) => ({
+      ref: { runtime: 'fixture-agent', runId: 'session-1', turnId: 'turn-1' },
+      events: [],
+      outcome: {
+        status: 'completed' as const,
+        output: `<atlas-proposal>${JSON.stringify({ summary: content, proposedContent: content })}</atlas-proposal>`,
+      },
+    });
+    const start = vi.fn().mockResolvedValueOnce(response('First draft'))
+      .mockResolvedValueOnce(response('Revised draft'));
+    const atlas = applicationWith({ start });
+    const { application } = atlas;
+    const { AtlasItemChangeProposal, AtlasItemChangeProposalRevision } = application.graph.entities;
+    const readProposals = () => application.graph.read(query(AtlasItemChangeProposal));
+
+    await invoke(atlas);
+    await waitForTerminalRun(atlas);
+    const [first] = await readProposals();
+    const request = () => withInvocationContext(
+      { principal: { issuer: 'atlas', kind: 'user', subject: 'user-1' } } as never,
+      () => application.invokeOperation(AtlasItemChangeProposal.domain.requestRevision, {
+        proposal: atlasItemChangeProposalRef(first!.id),
+        expectedRevisionId: first!.currentRevisionId,
+        feedback: 'Use the second wording.',
+      }),
+    );
+    expect(await request()).toMatchObject({ ok: true, value: { status: 'queued' } });
+    await vi.waitFor(async () => {
+      expect(await readProposals()).toEqual([
+        expect.objectContaining({ id: first!.id, status: 'ready', proposedContent: 'Revised draft' }),
+      ]);
+    });
+    const revisions = await application.graph.read(query(AtlasItemChangeProposalRevision));
+    expect(revisions).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: first!.currentRevisionId, proposedContent: 'First draft' }),
+      expect.objectContaining({
+        proposalId: first!.id,
+        predecessorId: first!.currentRevisionId,
+        requestedByUserId: 'user-1',
+        feedback: 'Use the second wording.',
+      }),
+    ]));
+  });
+
   it('persists one structured Item change proposal as a durable Task Run', async () => {
     const start = vi.fn(async () => ({
       ref: { runtime: 'fixture-agent', runId: 'session-1', turnId: 'turn-1' },

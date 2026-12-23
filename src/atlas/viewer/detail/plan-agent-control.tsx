@@ -12,7 +12,8 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { AtlasWorkspaceAgentClient } from '@/atlas/client/workspace-agent-run';
+import { AtlasItemChangeProposalClient, AtlasWorkspaceAgentClient } from '@/atlas/client/workspace-agent-run';
+import { atlasItemChangeProposalRef } from '@/atlas/model/workspace-agent-run';
 import { atlasWorkspaceRef } from '@/atlas/model/workspace-administration';
 import { changeDeliveriesQuery, itemChangeProposalsQuery, outboundChangesQuery } from '@/atlas/workspace/workspace-client-query';
 import { ContentChangeDiff } from './content-change-diff';
@@ -94,6 +95,10 @@ export const ItemChangeProposalControl = ({
   workspaceId: string;
 }) => {
   const run = useDurableOperation(AtlasWorkspaceAgentClient.domain.proposeItemChange);
+  const revisionRun = useDurableOperation(AtlasItemChangeProposalClient.domain.requestRevision);
+  const [revisionFeedback, setRevisionFeedback] = useState('');
+  const [requestingRevision, setRequestingRevision] = useState(false);
+  const isRevising = revisionRun.isPending || revisionRun.isQueued || revisionRun.isRunning || revisionRun.isWaiting;
   const acceptProposal = useOperation(AtlasWorkspaceAgentClient.domain.acceptItemChangeProposal);
   const discardProposal = useOperation(AtlasWorkspaceAgentClient.domain.discardItemChangeProposal);
   const publishOutboundChange = useOperation(AtlasWorkspaceAgentClient.domain.publishOutboundChange);
@@ -296,14 +301,39 @@ export const ItemChangeProposalControl = ({
     ? selectionInstructionSuggestion
     : itemInstructionSuggestion;
   const reviewProposal = (proposals.data ?? []).find(proposal => proposal.id === reviewProposalId);
+  const [previousRevision, setPreviousRevision] = useState<{ id: string; content: string } | null>(null);
+  const completedRevisionId = revisionRun.finalValue?.revisionId;
+  useEffect(() => {
+    if (!completedRevisionId) return;
+    void proposals.refetch();
+    notifyAtlasAgentWorkChanged();
+    setRequestingRevision(false);
+    setRevisionFeedback('');
+  }, [completedRevisionId, proposals.refetch]);
+
+  const requestRevision = (event: FormEvent) => {
+    event.preventDefault();
+    const feedback = revisionFeedback.trim();
+    if (!reviewProposal || !feedback || isRevising) return;
+    setError(null);
+    setPreviousRevision({ id: reviewProposal.id, content: reviewProposal.proposedContent });
+    void revisionRun.executeAsync({
+      proposal: atlasItemChangeProposalRef(reviewProposal.id),
+      expectedRevisionId: reviewProposal.currentRevisionId,
+      feedback,
+    }).then(result => {
+      if (!result.ok) setError(result.message);
+    }).catch(cause => setError(cause instanceof Error ? cause.message : 'Could not request changes.'));
+  };
   const resolveReviewProposal = (
     operation: typeof acceptProposal | typeof discardProposal,
   ) => {
-    if (!reviewProposal) return;
+    if (!reviewProposal || isRevising) return;
     setError(null);
     void operation.executeAsync({
       workspace: atlasWorkspaceRef(workspaceId),
       proposalId: reviewProposal.id,
+      expectedRevisionId: reviewProposal.currentRevisionId,
     }).then(result => {
       if (!result.ok) {
         setError(result.message);
@@ -497,6 +527,9 @@ export const ItemChangeProposalControl = ({
                 key={proposal.id}
                 onClick={() => {
                   setReviewProposalId(proposal.id);
+                  setPreviousRevision(null);
+                  setRequestingRevision(false);
+                  setRevisionFeedback('');
                   setReviewMode('compare');
                   setInboxOpen(false);
                 }}
@@ -527,16 +560,32 @@ export const ItemChangeProposalControl = ({
                 {(['proposed', 'compare', 'raw'] as const).map(mode => (
                   <button className={reviewMode === mode ? 'rounded-full bg-muted px-3 py-1.5 text-xs text-foreground' : 'rounded-full px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted/50'} key={mode} onClick={() => setReviewMode(mode)} type='button'>{mode}</button>
                 ))}
-                <button className='ml-2 rounded-full bg-amber-300 px-3 py-1.5 text-xs font-medium text-black hover:bg-amber-200' onClick={() => resolveReviewProposal(acceptProposal)} type='button'>Accept</button>
-                <button className='rounded-full px-3 py-1.5 text-xs text-rose-400 hover:bg-rose-500/10' onClick={() => resolveReviewProposal(discardProposal)} type='button'>Discard</button>
+                <button className='inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs hover:bg-muted' disabled={isRevising} onClick={() => setRequestingRevision(current => !current)} type='button'>
+                  {isRevising ? <LoaderCircle aria-hidden='true' className='size-3 motion-safe:animate-spin' /> : null}
+                  <span role='status'>{isRevising ? (runStatus(revisionRun) ?? 'Sending feedback…') : 'Request changes'}</span>
+                </button>
+                <button className='ml-2 rounded-full bg-amber-300 px-3 py-1.5 text-xs font-medium text-black hover:bg-amber-200 disabled:opacity-50' disabled={isRevising} onClick={() => resolveReviewProposal(acceptProposal)} type='button'>Accept</button>
+                <button className='rounded-full px-3 py-1.5 text-xs text-rose-400 hover:bg-rose-500/10 disabled:opacity-50' disabled={isRevising} onClick={() => resolveReviewProposal(discardProposal)} type='button'>Discard</button>
                 {onReviewProposal ? <button aria-label='Expand proposal review' className='ml-2 rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground' onClick={onReviewProposal} title='Expand review' type='button'><Maximize2 className='size-4' /></button> : null}
                 <button aria-label='Close proposal review' className='rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground' onClick={() => setReviewProposalId(null)} type='button'><X className='size-4' /></button>
               </div>
             </header>
+            {requestingRevision && !isRevising ? (
+              <form className='flex flex-wrap items-end gap-2 border-b border-border/60 px-5 py-3' onSubmit={requestRevision}>
+                <textarea aria-label='Revision feedback' className='min-w-48 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm' disabled={isRevising} maxLength={4000} onChange={event => setRevisionFeedback(event.target.value)} placeholder='What should change in this proposal?' value={revisionFeedback} />
+                <button className='rounded-lg bg-foreground px-3 py-2 text-xs text-background disabled:opacity-50' disabled={isRevising || !revisionFeedback.trim()} type='submit'>Send feedback</button>
+              </form>
+            ) : null}
+            {revisionRun.isFailed && revisionRun.runError?.message ? <p className='px-5 py-2 text-xs text-destructive' role='alert'>{revisionRun.runError.message}</p> : null}
             {error ? <p className='border-b border-rose-500/20 bg-rose-500/10 px-5 py-2 text-sm text-rose-300' role='alert'>{error}</p> : null}
             <div className='min-h-0 flex-1 overflow-y-auto p-5'>
               {reviewMode === 'raw' ? (
-                <ContentChangeDiff before={reviewProposal.baseContent} after={reviewProposal.proposedContent} />
+                <>
+                  <ContentChangeDiff before={reviewProposal.baseContent} after={reviewProposal.proposedContent} />
+                  {previousRevision?.id === reviewProposal.id && previousRevision.content !== reviewProposal.proposedContent ? (
+                    <details className='mt-4'><summary className='cursor-pointer text-sm'>Changes since previous revision</summary><ContentChangeDiff before={previousRevision.content} after={reviewProposal.proposedContent} /></details>
+                  ) : null}
+                </>
               ) : reviewMode === 'compare' ? (
                 <div className='grid min-h-full gap-5 xl:grid-cols-2'>
                   <section className='min-w-0 rounded-xl border border-border/70 p-5'><h3 className='mb-4 text-xs font-medium uppercase tracking-wide text-muted-foreground'>Current</h3>{renderProposalContent ? renderProposalContent(reviewProposal.baseContent) : <pre className='whitespace-pre-wrap text-sm'>{reviewProposal.baseContent}</pre>}</section>
