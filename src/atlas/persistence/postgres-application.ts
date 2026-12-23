@@ -299,6 +299,7 @@ const retainEvidenceFromFailedSources = (input: {
 export const createAtlasPostgresApplication = (input: {
   agentRuntime?: AgentRuntime;
   agentWorkspaceEnabled?: NonNullable<AtlasWorkspaceCapabilities['runtime']['agent']>['workspaceEnabled'];
+  changeDeliveryPublisher?: AtlasWorkspaceCapabilities['runtime']['changeDeliveryPublisher'];
   assistantProvider?: NonNullable<AtlasWorkspaceCapabilities['runtime']['assistant']>['provider'];
   invalidatePresentation?: () => void;
   loadProjection: (
@@ -327,6 +328,7 @@ export const createAtlasPostgresApplication = (input: {
         runtime: input.agentRuntime,
         workspaceEnabled: input.agentWorkspaceEnabled ?? (() => true),
       } } : {}),
+      ...(input.changeDeliveryPublisher ? { changeDeliveryPublisher: input.changeDeliveryPublisher } : {}),
       ...(input.assistantProvider ? { assistant: {
         provider: input.assistantProvider,
         authorize: (userId, workspaceId) =>
@@ -438,6 +440,7 @@ export const createAtlasPostgresApplication = (input: {
               title: string;
               kind: string;
               sourceId: string;
+              sourcePath: string;
               sourceRevision: string | null;
               markdown: string;
             }>(
@@ -462,6 +465,7 @@ export const createAtlasPostgresApplication = (input: {
                   node ->> 'title' AS title,
                   node ->> 'kind' AS kind,
                   COALESCE(node ->> 'sourceId', 'atlas') AS "sourceId",
+                  node ->> 'sourcePath' AS "sourcePath",
                   node ->> 'sourceRevision' AS "sourceRevision",
                   node ->> 'markdown' AS markdown
                 FROM candidates
@@ -478,6 +482,7 @@ export const createAtlasPostgresApplication = (input: {
               title: item.title,
               kind: item.kind,
               sourceId: item.sourceId,
+              sourcePath: item.sourcePath,
               baseRevision:
                 item.sourceRevision ?? createHash('sha256').update(item.markdown).digest('hex'),
               content: item.markdown,

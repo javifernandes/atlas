@@ -66,7 +66,10 @@ import {
   AtlasWorkspaceProposeItemChangeOutputSchema,
   AtlasWorkspaceDiscardItemChangeProposalInputSchema,
   AtlasWorkspaceDiscardItemChangeProposalOutputSchema,
+  AtlasWorkspacePublishOutboundChangeInputSchema,
+  AtlasWorkspacePublishOutboundChangeOutputSchema,
 } from '../model/workspace-agent-run';
+import type { AtlasChangeDeliveryPublisher } from '../sources/change-delivery-publisher';
 import {
   ATLAS_GITHUB_REPOSITORY_DISCOVERY_RESOURCE,
   type AtlasGitHubRepositoryDiscovery,
@@ -94,6 +97,7 @@ export type AtlasWorkspaceCapabilities = {
       runtime: AgentRuntime;
       workspaceEnabled(workspaceId: string): boolean;
     };
+    changeDeliveryPublisher?: AtlasChangeDeliveryPublisher;
     workspaceAuthorization: {
       roleFor(userId: string, workspaceId: string): Effect.Effect<AtlasWorkspaceRole | null>;
     };
@@ -103,6 +107,7 @@ export type AtlasWorkspaceCapabilities = {
         title: string;
         kind: string;
         sourceId: string;
+        sourcePath: string;
         baseRevision: string;
         content: string;
       } | null>;
@@ -293,6 +298,58 @@ export const atlasOutboundChangeFields = {
   acceptedByUserId: field.id(),
   createdAt: field.nonEmptyString({ trim: true }),
   updatedAt: field.nonEmptyString({ trim: true }),
+  branchName: field.nullable(field.string()),
+  commitSha: field.nullable(field.string()),
+  pullRequestNumber: field.nullable(field.number()),
+  pullRequestUrl: field.nullable(field.string()),
+  publicationError: field.nullable(field.string()),
+};
+
+export const atlasChangeDeliveryFields = {
+  id: field.id(),
+  workspaceId: field.id(),
+  outboundChangeId: field.id(),
+  itemId: field.id(),
+  provider: field.enum(['github', 'git', 'filesystem']),
+  mode: field.enum(['patch', 'filesystem-apply', 'git-commit', 'pull-request']),
+  status: field.enum([
+    'requested',
+    'publishing',
+    'published',
+    'failed',
+    'reviewing',
+    'merged',
+    'closed',
+    'applied',
+    'confirmed',
+  ]),
+  externalKind: field.nullable(field.enum(['patch', 'file', 'commit', 'pull-request'])),
+  externalId: field.nullable(field.string()),
+  externalUrl: field.nullable(field.string()),
+  providerRevision: field.nullable(field.string()),
+  metadataJson: field.string(),
+  error: field.nullable(field.string()),
+  createdAt: field.nonEmptyString({ trim: true }),
+  updatedAt: field.nonEmptyString({ trim: true }),
+};
+
+export const atlasChangeDeliveryEventFields = {
+  id: field.id(),
+  workspaceId: field.id(),
+  deliveryId: field.id(),
+  type: field.enum([
+    'requested',
+    'publishing',
+    'published',
+    'failed',
+    'reviewing',
+    'merged',
+    'closed',
+    'applied',
+    'confirmed',
+  ]),
+  dataJson: field.string(),
+  occurredAt: field.nonEmptyString({ trim: true }),
 };
 
 const sourceConfigurationRevision = (
@@ -365,6 +422,12 @@ const AtlasItemChangeProposalRef = entity.ref('AtlasItemChangeProposal', {
 });
 const AtlasOutboundChangeRef = entity.ref('AtlasOutboundChange', {
   fields: atlasOutboundChangeFields,
+});
+const AtlasChangeDeliveryRef = entity.ref('AtlasChangeDelivery', {
+  fields: atlasChangeDeliveryFields,
+});
+const AtlasChangeDeliveryEventRef = entity.ref('AtlasChangeDeliveryEvent', {
+  fields: atlasChangeDeliveryEventFields,
 });
 const AtlasSourceRecordRef = entity.ref('AtlasSourceRecord', {
   fields: {
@@ -445,6 +508,8 @@ export const AtlasWorkspace = entity({
       items: AtlasItemRef,
       changeProposals: AtlasItemChangeProposalRef,
       outboundChanges: AtlasOutboundChangeRef,
+      changeDeliveries: AtlasChangeDeliveryRef,
+      changeDeliveryEvents: AtlasChangeDeliveryEventRef,
       sourceRecords: AtlasSourceRecordRef,
       sourceRevisions: AtlasSourceRevisionRef,
     },
@@ -563,13 +628,13 @@ export const AtlasWorkspace = entity({
                 'The pending change proposal was not found.',
               );
             }
-            const item = (yield* entities.items
+            const storedItem = (yield* entities.items
               .where(candidate => candidate.id.eq(proposal.itemId))
               .limit(1)
               .run())[0];
-            const sourceRecord = item
+            const sourceRecord = storedItem
               ? (yield* entities.sourceRecords
-                  .where(record => record.id.eq(item.sourceRecordId))
+                  .where(record => record.id.eq(storedItem.sourceRecordId))
                   .limit(1)
                   .run())[0]
               : null;
@@ -579,6 +644,30 @@ export const AtlasWorkspace = entity({
                   .limit(1)
                   .run())[0]
               : null;
+            const projectedItem = !storedItem && app.runtime.workspaceProjection
+              ? yield* app.runtime.workspaceProjection.resolveItem(workspaceId, proposal.itemId)
+              : null;
+            const item = storedItem && sourceRecord && sourceRevision
+              ? {
+                  id: storedItem.id,
+                  sourceId: storedItem.sourceId,
+                  sourcePath: sourceRecord.sourcePath,
+                  baseSourceRevisionId: sourceRevision.id,
+                  baseProviderRevision: sourceRevision.revision,
+                  baseContentHash: sourceRecord.contentHash,
+                  content: sourceRecord.content,
+                }
+              : projectedItem
+                ? {
+                    id: projectedItem.id,
+                    sourceId: projectedItem.sourceId,
+                    sourcePath: projectedItem.sourcePath,
+                    baseSourceRevisionId: `${projectedItem.sourceId}:projection:${projectedItem.baseRevision}`,
+                    baseProviderRevision: projectedItem.baseRevision,
+                    baseContentHash: createHash('sha256').update(projectedItem.content).digest('hex'),
+                    content: projectedItem.content,
+                  }
+                : null;
             const source = item
               ? (yield* entities.sources
                   .where(candidate => candidate.workspaceId.eq(workspaceId))
@@ -587,16 +676,10 @@ export const AtlasWorkspace = entity({
                   .limit(1)
                   .run())[0]
               : null;
-            if (!item || !sourceRecord) {
+            if (!item) {
               return yield* failOperation(
                 'change_proposal_source_unavailable',
                 'The proposal no longer resolves to its source record.',
-              );
-            }
-            if (!sourceRevision) {
-              return yield* failOperation(
-                'change_proposal_revision_unavailable',
-                'The proposal base Source Revision is unavailable.',
               );
             }
             if (!source?.repository) {
@@ -605,7 +688,7 @@ export const AtlasWorkspace = entity({
                 'The proposal Source is not connected to a writable Git repository.',
               );
             }
-            if (sourceRecord.content !== proposal.baseContent) {
+            if (item.content !== proposal.baseContent) {
               return yield* failOperation(
                 'change_proposal_base_mismatch',
                 'The Item changed after this proposal was created. Review a fresh proposal before accepting it.',
@@ -618,18 +701,23 @@ export const AtlasWorkspace = entity({
               id: outboundChangeId,
               workspaceId,
               proposalId: proposal.id,
-              itemId: item.id,
+              itemId: proposal.itemId,
               sourceId: item.sourceId,
-              sourcePath: sourceRecord.sourcePath,
+              sourcePath: item.sourcePath,
               repository: source.repository,
-              baseSourceRevisionId: sourceRevision.id,
-              baseProviderRevision: sourceRevision.revision,
-              baseContentHash: sourceRecord.contentHash,
+              baseSourceRevisionId: item.baseSourceRevisionId,
+              baseProviderRevision: item.baseProviderRevision,
+              baseContentHash: item.baseContentHash,
               proposedContent: proposal.proposedContent,
               status: 'pending-publication',
               acceptedByUserId: userId,
               createdAt: now,
               updatedAt: now,
+              branchName: null,
+              commitSha: null,
+              pullRequestNumber: null,
+              pullRequestUrl: null,
+              publicationError: null,
             }).run();
             yield* entities.changeProposals
               .where(candidate => candidate.id.eq(proposal.id))
@@ -679,6 +767,232 @@ export const AtlasWorkspace = entity({
               .update({ status: 'discarded', resolvedAt: new Date().toISOString() })
               .run();
             return { proposalId: proposal.id, status: 'discarded' as const };
+          }),
+      }),
+      publishOutboundChange: operation({
+        receiver: { kind: 'input', path: 'workspace' },
+        description: 'Publish one accepted outbound change as a Pull Request.',
+        exposure: 'bridge',
+        bridge: {},
+        input: AtlasWorkspacePublishOutboundChangeInputSchema,
+        output: AtlasWorkspacePublishOutboundChangeOutputSchema,
+        run: input =>
+          Effect.gen(function* () {
+            const workspaceId = String(input.workspace.locator.id);
+            const principal = getCurrentInvocationContext()?.principal;
+            const role = principal?.kind === 'user'
+              ? yield* app.runtime.workspaceAuthorization.roleFor(principal.subject, workspaceId)
+              : null;
+            if (role !== 'owner' && role !== 'collaborator') {
+              return yield* failOperation(
+                'outbound_change_unauthorized',
+                'Only an active Workspace owner or collaborator can publish accepted changes.',
+              );
+            }
+            if (!app.runtime.changeDeliveryPublisher) {
+              return yield* failOperation(
+                'outbound_change_publisher_unavailable',
+                'No writable Source publisher is configured on this Atlas server.',
+              );
+            }
+            const change = (yield* entities.outboundChanges
+              .where(candidate => candidate.id.eq(input.outboundChangeId))
+              .where(candidate => candidate.workspaceId.eq(workspaceId))
+              .limit(1)
+              .run())[0];
+            if (!change || !['pending-publication', 'failed'].includes(change.status)) {
+              return yield* failOperation(
+                'outbound_change_not_publishable',
+                'The accepted change is no longer available for publication.',
+              );
+            }
+            const source = (yield* entities.sources
+              .where(candidate => candidate.workspaceId.eq(workspaceId))
+              .where(candidate => candidate.sourceId.eq(change.sourceId))
+              .where(candidate => candidate.status.eq('active'))
+              .limit(1)
+              .run())[0];
+            if (!source || source.provider !== 'github' || !source.repository) {
+              return yield* failOperation(
+                'outbound_change_source_unavailable',
+                'The accepted change no longer resolves to an active writable GitHub Source.',
+              );
+            }
+
+            const now = new Date().toISOString();
+            let delivery = (yield* entities.changeDeliveries
+              .where(candidate => candidate.outboundChangeId.eq(change.id))
+              .where(candidate => candidate.provider.eq('github'))
+              .where(candidate => candidate.mode.eq('pull-request'))
+              .limit(1)
+              .run())[0];
+            if (!delivery) {
+              const deliveryId = randomUUID();
+              delivery = {
+                id: deliveryId,
+                workspaceId,
+                outboundChangeId: change.id,
+                itemId: change.itemId,
+                provider: 'github' as const,
+                mode: 'pull-request' as const,
+                status: 'requested' as const,
+                externalKind: null,
+                externalId: null,
+                externalUrl: null,
+                providerRevision: null,
+                metadataJson: '{}',
+                error: null,
+                createdAt: now,
+                updatedAt: now,
+              };
+              yield* entities.changeDeliveries.insert(delivery).run();
+              yield* entities.changeDeliveryEvents.insert({
+                id: randomUUID(),
+                workspaceId,
+                deliveryId,
+                type: 'requested',
+                dataJson: '{}',
+                occurredAt: now,
+              }).run();
+            }
+            const branchName = change.branchName ?? `atlas/change-${change.id.slice(0, 8)}`;
+            const publishingAt = new Date().toISOString();
+            yield* entities.changeDeliveries
+              .where(candidate => candidate.id.eq(delivery.id))
+              .update({ status: 'publishing', error: null, updatedAt: publishingAt })
+              .run();
+            yield* entities.changeDeliveryEvents.insert({
+              id: randomUUID(),
+              workspaceId,
+              deliveryId: delivery.id,
+              type: 'publishing',
+              dataJson: JSON.stringify({ branchName }),
+              occurredAt: publishingAt,
+            }).run();
+            yield* entities.outboundChanges
+              .where(candidate => candidate.id.eq(change.id))
+              .update({
+                status: 'publishing',
+                branchName,
+                publicationError: null,
+                updatedAt: now,
+              })
+              .run();
+            const publication = yield* Effect.either(app.runtime.changeDeliveryPublisher.publish({
+              baseProviderRevision: change.baseProviderRevision,
+              baseRef: source.ref,
+              branchName,
+              content: change.proposedContent,
+              repository: source.repository,
+              sourcePath: change.sourcePath,
+              title: `Update ${change.sourcePath}`,
+            }));
+            if (publication._tag === 'Left') {
+              const message = publication.left.message || 'GitHub publication failed.';
+              const failedAt = new Date().toISOString();
+              yield* entities.changeDeliveries
+                .where(candidate => candidate.id.eq(delivery.id))
+                .update({ status: 'failed', error: message, updatedAt: failedAt })
+                .run();
+              yield* entities.changeDeliveryEvents.insert({
+                id: randomUUID(),
+                workspaceId,
+                deliveryId: delivery.id,
+                type: 'failed',
+                dataJson: JSON.stringify({ message }),
+                occurredAt: failedAt,
+              }).run();
+              yield* entities.outboundChanges
+                .where(candidate => candidate.id.eq(change.id))
+                .update({ status: 'failed', publicationError: message, updatedAt: new Date().toISOString() })
+                .run();
+              return yield* failOperation('outbound_change_publication_failed', message);
+            }
+            const publishedAt = new Date().toISOString();
+            const receipt = publication.right;
+            const publishedBranchName = typeof receipt.metadata.branchName === 'string'
+              ? receipt.metadata.branchName
+              : branchName;
+            const pullRequestNumber = receipt.externalRef?.kind === 'pull-request' && receipt.externalRef.id
+              ? Number(receipt.externalRef.id)
+              : null;
+            if (
+              receipt.mode !== 'pull-request'
+              || receipt.externalRef?.kind !== 'pull-request'
+              || !receipt.externalRef.url
+              || typeof pullRequestNumber !== 'number'
+              || !Number.isFinite(pullRequestNumber)
+              || !receipt.providerRevision
+            ) {
+              const message = 'The configured publisher returned an invalid Pull Request delivery receipt.';
+              const failedAt = new Date().toISOString();
+              yield* entities.changeDeliveries
+                .where(candidate => candidate.id.eq(delivery.id))
+                .update({ status: 'failed', error: message, updatedAt: failedAt })
+                .run();
+              yield* entities.changeDeliveryEvents.insert({
+                id: randomUUID(),
+                workspaceId,
+                deliveryId: delivery.id,
+                type: 'failed',
+                dataJson: JSON.stringify({ message }),
+                occurredAt: failedAt,
+              }).run();
+              yield* entities.outboundChanges
+                .where(candidate => candidate.id.eq(change.id))
+                .update({ status: 'failed', publicationError: message, updatedAt: failedAt })
+                .run();
+              return yield* failOperation(
+                'outbound_change_delivery_invalid',
+                message,
+              );
+            }
+            yield* entities.changeDeliveries
+              .where(candidate => candidate.id.eq(delivery.id))
+              .update({
+                status: 'published',
+                externalKind: 'pull-request',
+                externalId: receipt.externalRef.id,
+                externalUrl: receipt.externalRef.url,
+                providerRevision: receipt.providerRevision,
+                metadataJson: JSON.stringify(receipt.metadata),
+                error: null,
+                updatedAt: publishedAt,
+              })
+              .run();
+            yield* entities.changeDeliveryEvents.insert({
+              id: randomUUID(),
+              workspaceId,
+              deliveryId: delivery.id,
+              type: 'published',
+              dataJson: JSON.stringify({
+                externalKind: 'pull-request',
+                externalId: receipt.externalRef.id,
+                externalUrl: receipt.externalRef.url,
+              }),
+              occurredAt: publishedAt,
+            }).run();
+            yield* entities.outboundChanges
+              .where(candidate => candidate.id.eq(change.id))
+              .update({
+                status: 'published',
+                branchName: publishedBranchName,
+                commitSha: receipt.providerRevision,
+                pullRequestNumber,
+                pullRequestUrl: receipt.externalRef.url,
+                publicationError: null,
+                updatedAt: new Date().toISOString(),
+              })
+              .run();
+            return {
+              outboundChangeId: change.id,
+              deliveryId: delivery.id,
+              status: 'published' as const,
+              branchName: publishedBranchName,
+              commitSha: receipt.providerRevision,
+              pullRequestNumber,
+              pullRequestUrl: receipt.externalRef.url,
+            };
           }),
       }),
       proposeItemChange: operation({
@@ -1417,6 +1731,27 @@ export const AtlasWorkspace = entity({
               .limit(1)
               .run();
             if (sourceIdCollision[0]) {
+              if (sourceIdCollision[0].provider === 'local') {
+                const timestamp = new Date().toISOString();
+                yield* entities.sources
+                  .where(source => source.id.eq(sourceIdCollision[0]!.id))
+                  .update({
+                    provider: 'github',
+                    providerInstallationId,
+                    repository: inspected.fullName,
+                    ref: inspected.defaultRef,
+                    status: 'active',
+                    contributorAccess: 'approval-required',
+                    updatedAt: timestamp,
+                  })
+                  .run();
+                return {
+                  id: sourceIdCollision[0].id,
+                  sourceId,
+                  repository: inspected.fullName,
+                  ref: inspected.defaultRef,
+                };
+              }
               return yield* failOperation(
                 'workspace_source_id_taken',
                 `Another connected repository already uses the Source name ${sourceId}.`,
@@ -2121,5 +2456,35 @@ export const AtlasOutboundChange = entity({
   relations: {
     workspace: relation.belongsTo(AtlasWorkspace, { via: 'workspaceId' }),
     proposal: relation.belongsTo(AtlasItemChangeProposal, { via: 'proposalId' }),
+    deliveries: relation.hasMany(AtlasChangeDeliveryRef, { via: 'outboundChangeId' }),
+  },
+});
+
+export const AtlasChangeDelivery = entity({
+  name: 'AtlasChangeDelivery',
+  fields: atlasChangeDeliveryFields,
+  domainOperationDefaults: {
+    authority: 'server',
+    exposure: 'server-only',
+    layer: 'atlas.workspace',
+  },
+  relations: {
+    workspace: relation.belongsTo(AtlasWorkspace, { via: 'workspaceId' }),
+    outboundChange: relation.belongsTo(AtlasOutboundChange, { via: 'outboundChangeId' }),
+    events: relation.hasMany(AtlasChangeDeliveryEventRef, { via: 'deliveryId' }),
+  },
+});
+
+export const AtlasChangeDeliveryEvent = entity({
+  name: 'AtlasChangeDeliveryEvent',
+  fields: atlasChangeDeliveryEventFields,
+  domainOperationDefaults: {
+    authority: 'server',
+    exposure: 'server-only',
+    layer: 'atlas.workspace',
+  },
+  relations: {
+    workspace: relation.belongsTo(AtlasWorkspace, { via: 'workspaceId' }),
+    delivery: relation.belongsTo(AtlasChangeDelivery, { via: 'deliveryId' }),
   },
 });

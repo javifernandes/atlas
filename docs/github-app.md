@@ -1,16 +1,17 @@
 # Atlas GitHub App
 
-Atlas uses a private GitHub App to read federated source repositories and receive merged pull
-request events. GitHub remains authoritative for PR records; the webhook invalidates Atlas's cached
-source/evidence projection and returns without mirroring the event into Markdown.
+Atlas uses a private GitHub App to read federated source repositories, publish explicitly accepted
+Atlas changes as draft Pull Requests, and receive merged pull request events. GitHub remains
+authoritative for PR records; the webhook invalidates Atlas's cached source/evidence projection and
+returns without mirroring the event into Markdown.
 
 ## Registration
 
 Create a GitHub App without a Marketplace listing and configure:
 
 1. Repository permissions:
-   - Contents: read-only
-   - Pull requests: read-only
+   - Contents: read and write
+   - Pull requests: read and write
    - Metadata: read-only (implicit)
 2. Account permissions:
    - Email addresses: read-only
@@ -32,6 +33,8 @@ Atlas.
 Install the App only on repositories present in the Atlas source registry, including the Atlas
 repository itself. Atlas resolves the App installation for each configured repository and mints
 short-lived installation tokens; no user installation flow or installation database is required.
+Existing installations must approve the expanded write permissions before Atlas can publish an
+accepted outbound change.
 
 ## Environment
 

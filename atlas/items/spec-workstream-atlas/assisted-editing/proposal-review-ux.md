@@ -19,6 +19,11 @@ before any source file changes.
 
 Accepting a proposal is a human semantic decision, not a Git write. It creates a durable outbound
 change against the exact visible Source record and provider revision, then marks the proposal
-accepted. The UI keeps that work visible as pending publication across refreshes. A later explicit
-publish operation may create a branch and Pull Request; only provider observation can advance the
-accepted Git-backed Source lineage.
+accepted. The UI keeps that work visible as pending publication across refreshes and requires a
+second explicit action to publish it as a Pull Request. Publication progress, recoverable
+failure, retry, and the resulting Pull Request link remain attached to the Item. Only provider
+observation can advance the accepted Git-backed Source lineage.
+
+The normal Item inspector and Full Detail share this publication control. Accepting must
+immediately reveal durable accepted-change history and its Publish action; publication state is not
+hidden behind navigation to another Item surface.

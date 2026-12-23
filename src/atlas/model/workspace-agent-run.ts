@@ -44,6 +44,21 @@ export const AtlasWorkspaceAcceptItemChangeProposalOutputSchema = graphSchema.ob
   status: field.enum(['pending-publication']),
 });
 
+export const AtlasWorkspacePublishOutboundChangeInputSchema = graphSchema.object({
+  workspace: graphSchema.ref(AtlasWorkspaceReferenceSchema),
+  outboundChangeId: field.id(),
+});
+
+export const AtlasWorkspacePublishOutboundChangeOutputSchema = graphSchema.object({
+  outboundChangeId: field.id(),
+  deliveryId: field.id(),
+  status: field.enum(['published']),
+  branchName: field.nonEmptyString({ trim: true }),
+  commitSha: field.nonEmptyString({ trim: true }),
+  pullRequestNumber: field.number(),
+  pullRequestUrl: field.nonEmptyString({ trim: true }),
+});
+
 export type AtlasWorkspaceProposeItemChangeInput = GraphSchemaValue<
   typeof AtlasWorkspaceProposeItemChangeInputSchema
 >;

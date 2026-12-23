@@ -81,7 +81,7 @@ import { ContentChangeDiff } from './content-change-diff';
 import { useGraphQuery, useOperation } from '@ontahi/react/graph';
 import {
   itemChangeProposalsQuery,
-  pendingOutboundChangesQuery,
+  outboundChangesQuery,
 } from '@/atlas/workspace/workspace-client-query';
 import { AtlasWorkspaceAgentClient } from '@/atlas/client/workspace-agent-run';
 import { atlasWorkspaceRef } from '@/atlas/model/workspace-administration';
@@ -93,6 +93,13 @@ type ReadyItemChangeProposal = {
   summary: string;
   baseContent: string;
   proposedContent: string;
+};
+
+type OutboundChangeSummary = {
+  id: string;
+  status: 'pending-publication' | 'publishing' | 'published' | 'failed' | 'superseded';
+  pullRequestUrl: string | null;
+  publicationError: string | null;
 };
 
 const FullDetailSurfaceContent = ({
@@ -123,7 +130,9 @@ const FullDetailSurfaceContent = ({
   onDiscardProposal,
   onAcceptProposal,
   onProposalResolved,
-  pendingOutboundChangeCount = 0,
+  outboundChange,
+  onPublishOutboundChange,
+  publicationError,
 }: {
   activeTab: FullMarkdownModalTab;
   edges: PlanWorkstreamEdge[];
@@ -152,7 +161,9 @@ const FullDetailSurfaceContent = ({
   onDiscardProposal?: () => void;
   onAcceptProposal?: () => void;
   onProposalResolved?: () => void;
-  pendingOutboundChangeCount?: number;
+  outboundChange?: OutboundChangeSummary;
+  onPublishOutboundChange?: () => void;
+  publicationError?: string | null;
 }) => {
   const [permalinkCopied, setPermalinkCopied] = useState(false);
   const [sourceFileCopied, setSourceFileCopied] = useState(false);
@@ -640,10 +651,22 @@ const FullDetailSurfaceContent = ({
           </div>
         ) : null}
 
-        {activeTab === 'overview' && pendingOutboundChangeCount > 0 ? (
+        {activeTab === 'overview' && outboundChange ? (
           <div className='flex items-center gap-2 border-y border-emerald-400/20 bg-emerald-500/[0.05] px-6 py-2 text-xs text-muted-foreground'>
             <Check className='size-3.5 text-emerald-400' />
-            <span><span className='font-medium text-foreground'>{pendingOutboundChangeCount} accepted change{pendingOutboundChangeCount === 1 ? '' : 's'}</span> pending publication to Git.</span>
+            <span className='min-w-0 flex-1'>
+              {outboundChange.status === 'published' ? 'Published as a Pull Request.' :
+                outboundChange.status === 'publishing' ? 'Publishing accepted change to GitHub…' :
+                  outboundChange.status === 'failed' ? (publicationError ?? outboundChange.publicationError ?? 'Publication failed.') :
+                    'Accepted change pending publication to Git.'}
+            </span>
+            {outboundChange.status === 'published' && outboundChange.pullRequestUrl ? (
+              <a className='inline-flex items-center gap-1 font-medium text-emerald-300 hover:text-emerald-200' href={outboundChange.pullRequestUrl} rel='noreferrer' target='_blank'>Open PR <ExternalLink className='size-3' /></a>
+            ) : outboundChange.status === 'pending-publication' || outboundChange.status === 'failed' ? (
+              <button className='rounded bg-emerald-300 px-2.5 py-1 font-medium text-black hover:bg-emerald-200' onClick={onPublishOutboundChange} type='button'>
+                {outboundChange.status === 'failed' ? 'Retry publication' : 'Publish PR'}
+              </button>
+            ) : null}
           </div>
         ) : null}
 
@@ -1140,19 +1163,23 @@ const FullDetailSurfaceContent = ({
 
 type FullDetailSurfaceProps = Omit<
   Parameters<typeof FullDetailSurfaceContent>[0],
-  'onAcceptProposal' | 'onDiscardProposal' | 'onProposalResolved' | 'pendingOutboundChangeCount' | 'readyProposal' | 'readyProposalCount'
+  'onAcceptProposal' | 'onDiscardProposal' | 'onProposalResolved' | 'outboundChange' | 'onPublishOutboundChange' | 'publicationError' | 'readyProposal' | 'readyProposalCount'
 >;
 
 const ConnectedFullDetailSurface = (props: FullDetailSurfaceProps) => {
   const proposalQuery = useGraphQuery(itemChangeProposalsQuery(props.node.id), {
     queryKey: ['AtlasItemChangeProposal', 'item-change-proposals', props.workspaceId, props.node.id],
   });
-  const outboundChangeQuery = useGraphQuery(pendingOutboundChangesQuery(props.node.id), {
-    queryKey: ['AtlasOutboundChange', 'pending-outbound-changes', props.workspaceId, props.node.id],
+  const outboundChangeQuery = useGraphQuery(outboundChangesQuery(props.node.id), {
+    queryKey: ['AtlasOutboundChange', 'outbound-changes', props.workspaceId, props.node.id],
   });
   const acceptProposal = useOperation(AtlasWorkspaceAgentClient.domain.acceptItemChangeProposal);
   const discardProposal = useOperation(AtlasWorkspaceAgentClient.domain.discardItemChangeProposal);
+  const publishOutboundChange = useOperation(AtlasWorkspaceAgentClient.domain.publishOutboundChange);
+  const [publicationError, setPublicationError] = useState<string | null>(null);
+  const [isPublishing, setIsPublishing] = useState(false);
   const readyProposal = proposalQuery.data?.[0];
+  const outboundChange = outboundChangeQuery.data?.[0];
 
   return (
     <FullDetailSurfaceContent
@@ -1182,7 +1209,28 @@ const ConnectedFullDetailSurface = (props: FullDetailSurfaceProps) => {
       } : undefined}
       readyProposal={readyProposal}
       readyProposalCount={proposalQuery.data?.length ?? 0}
-      pendingOutboundChangeCount={outboundChangeQuery.data?.length ?? 0}
+      outboundChange={outboundChange && isPublishing
+        ? { ...outboundChange, status: 'publishing' }
+        : outboundChange}
+      publicationError={publicationError}
+      onPublishOutboundChange={outboundChange ? () => {
+        setPublicationError(null);
+        setIsPublishing(true);
+        void publishOutboundChange.executeAsync({
+          workspace: atlasWorkspaceRef(props.workspaceId!),
+          outboundChangeId: outboundChange.id,
+        }).then(result => {
+          if (!result.ok) {
+            setPublicationError(result.message ?? 'Publication failed.');
+          }
+          void outboundChangeQuery.refetch();
+        }).catch(cause => {
+          setPublicationError(cause instanceof Error ? cause.message : 'Publication failed.');
+          void outboundChangeQuery.refetch();
+        }).finally(() => {
+          setIsPublishing(false);
+        });
+      } : undefined}
     />
   );
 };

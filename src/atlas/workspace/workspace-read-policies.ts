@@ -13,6 +13,8 @@ import {
   AtlasWorkspaceSourceImport,
   AtlasItemChangeProposal,
   AtlasOutboundChange,
+  AtlasChangeDelivery,
+  AtlasChangeDeliveryEvent,
 } from './workspace-entities';
 
 export type AtlasRuntimeAuthority = {
@@ -80,6 +82,20 @@ const outboundChangeScope = ({ authority }: { authority: AtlasRuntimeAuthority }
   authority.workspace
     ? Selection.where(AtlasOutboundChange, change =>
         change.workspaceId.eq(authority.workspace!.id),
+      )
+    : noSelection;
+
+const changeDeliveryScope = ({ authority }: { authority: AtlasRuntimeAuthority }) =>
+  authority.workspace
+    ? Selection.where(AtlasChangeDelivery, delivery =>
+        delivery.workspaceId.eq(authority.workspace!.id),
+      )
+    : noSelection;
+
+const changeDeliveryEventScope = ({ authority }: { authority: AtlasRuntimeAuthority }) =>
+  authority.workspace
+    ? Selection.where(AtlasChangeDeliveryEvent, event =>
+        event.workspaceId.eq(authority.workspace!.id),
       )
     : noSelection;
 
@@ -290,9 +306,55 @@ export const atlasOutboundChangeReadPolicy = {
     status: { select: true, filter: ['eq'] },
     createdAt: { select: true, order: true },
     updatedAt: { select: true },
+    branchName: { select: true },
+    commitSha: { select: true },
+    pullRequestNumber: { select: true },
+    pullRequestUrl: { select: true },
+    publicationError: { select: true },
   },
   scope: outboundChangeScope,
 } satisfies GraphReadPolicy<typeof AtlasOutboundChange, AtlasRuntimeAuthority>;
+
+export const atlasChangeDeliveryReadPolicy = {
+  entity: AtlasChangeDelivery,
+  modes: ['run'],
+  cardinalities: ['many'],
+  maxLimit: 50,
+  fields: {
+    id: { select: true, order: true },
+    workspaceId: { select: true },
+    outboundChangeId: { select: true, filter: ['eq'] },
+    itemId: { select: true, filter: ['eq'] },
+    provider: { select: true, filter: ['eq'] },
+    mode: { select: true, filter: ['eq'] },
+    status: { select: true, filter: ['eq'] },
+    externalKind: { select: true },
+    externalId: { select: true },
+    externalUrl: { select: true },
+    providerRevision: { select: true },
+    metadataJson: { select: true },
+    error: { select: true },
+    createdAt: { select: true, order: true },
+    updatedAt: { select: true },
+  },
+  scope: changeDeliveryScope,
+} satisfies GraphReadPolicy<typeof AtlasChangeDelivery, AtlasRuntimeAuthority>;
+
+export const atlasChangeDeliveryEventReadPolicy = {
+  entity: AtlasChangeDeliveryEvent,
+  modes: ['run'],
+  cardinalities: ['many'],
+  maxLimit: 100,
+  fields: {
+    id: { select: true, order: true },
+    workspaceId: { select: true },
+    deliveryId: { select: true, filter: ['eq'] },
+    type: { select: true, filter: ['eq'] },
+    dataJson: { select: true },
+    occurredAt: { select: true, order: true },
+  },
+  scope: changeDeliveryEventScope,
+} satisfies GraphReadPolicy<typeof AtlasChangeDeliveryEvent, AtlasRuntimeAuthority>;
 
 export const atlasWorkspaceReadPolicies = [
   atlasWorkspaceReadPolicy,
@@ -305,4 +367,6 @@ export const atlasWorkspaceReadPolicies = [
   atlasWorkspaceProjectionRevisionReadPolicy,
   atlasItemChangeProposalReadPolicy,
   atlasOutboundChangeReadPolicy,
+  atlasChangeDeliveryReadPolicy,
+  atlasChangeDeliveryEventReadPolicy,
 ] as const;

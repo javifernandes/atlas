@@ -65,5 +65,8 @@ It records the accepted proposal, Principal, Workspace, Source path, base Source
 hash, and proposed complete content. Its `pending-publication` state is recoverable intent: it is
 neither an accepted Source Revision nor an observed ChangeSet.
 
-Publishing must revalidate the provider revision and content precondition. Successful inbound Git
-observation later supplies the authoritative ChangeSet and advances Source lineage.
+Publishing revalidates the provider branch against the accepted revision before mutation. The first
+GitHub adapter creates a deterministic branch, replaces the exact Source file, and opens a draft
+Pull Request. Atlas records branch, commit and Pull Request identity, plus recoverable publication
+failure, without advancing Source lineage. Successful inbound Git observation later supplies the
+authoritative ChangeSet and confirms the transition.

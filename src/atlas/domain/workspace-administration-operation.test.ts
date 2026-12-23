@@ -11,6 +11,7 @@ import { ATLAS_GITHUB_REPOSITORY_DISCOVERY_RESOURCE } from '../github/user-repos
 import { ATLAS_WORKSPACE_SOURCE_RECONCILIATION_RESOURCE } from '../workspace/workspace-source-reconciliation';
 import { atlasWorkspaceSourceImportReadPolicy } from '../workspace/workspace-read-policies';
 import { atlasWorkspaceRef } from '../model/workspace-administration';
+import { normalizeAtlasSourceRecord } from '../sources/normalized-source';
 
 const workspaceId = '00000000-0000-4000-8000-000000000137';
 const principal = {
@@ -621,6 +622,40 @@ describe('AtlasWorkspace.registerSource', () => {
     expect(result).toMatchObject({
       ok: true,
       value: { repository: 'acme/product', ref: 'trunk', sourceId: 'product' },
+    });
+  });
+
+  it('promotes an equivalent local Source when its GitHub repository is connected', async () => {
+    const atlas = createAtlasOntahiApplication([
+      normalizeAtlasSourceRecord({
+        path: 'atlas/items/product.md',
+        content: '---\nid: product\nkind: item\ntitle: Product\nstatus: active\n---\n\nProduct.',
+        source: 'product',
+      }),
+    ], {
+      workspaceRoleFor: () => Effect.succeed('owner'),
+    });
+    const operation = atlas.application.graph.entities.AtlasWorkspace.domain.registerSource;
+    const ownerContext = {
+      principal: { issuer: 'atlas', kind: 'user', subject: 'user-1' },
+      resources: new Map([[ATLAS_GITHUB_REPOSITORY_DISCOVERY_RESOURCE, {
+        installationUrl: () => Promise.resolve('https://github.test/install'),
+        list: () => Promise.resolve({
+          connectionRequired: false,
+          installationUrl: 'https://github.test/install',
+          repositories: [{ defaultRef: 'main', fullName: 'acme/product', installationId: 'installation-1', isPrivate: true }],
+        }),
+      }]]),
+    } as never;
+
+    await expect(withInvocationContext(ownerContext, () =>
+      atlas.application.invokeOperation(operation, {
+        workspace: atlasWorkspaceRef(workspaceId),
+        repository: 'acme/product',
+      }),
+    )).resolves.toMatchObject({
+      ok: true,
+      value: { repository: 'acme/product', ref: 'main', sourceId: 'product' },
     });
   });
 
