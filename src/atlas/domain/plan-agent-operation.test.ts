@@ -6,7 +6,7 @@ import type { AgentRuntime } from '../agents/agent-runtime';
 import { atlasWorkspaceRef } from '../model/workspace-administration';
 import { normalizeAtlasSourceRecord } from '../sources/normalized-source';
 import { createAtlasOntahiApplication } from './atlas-application';
-import type { AtlasOutboundChangePublisher } from '../sources/outbound-change-publisher';
+import type { AtlasChangeDeliveryPublisher } from '../sources/change-delivery-publisher';
 
 const workspaceId = '00000000-0000-4000-8000-000000000137';
 const itemId = 'atlas:atlas-model/agent-run';
@@ -17,7 +17,7 @@ const applicationWith = (
     Parameters<typeof createAtlasOntahiApplication>[1]
   >['workspaceProjection'],
   agentWorkspaceEnabled: (workspaceId: string) => boolean = () => true,
-  sourcePublisher?: AtlasOutboundChangePublisher,
+  changeDeliveryPublisher?: AtlasChangeDeliveryPublisher,
 ) =>
   createAtlasOntahiApplication(
     [
@@ -34,7 +34,7 @@ const applicationWith = (
       agentRuntime: runtime,
       agentWorkspaceEnabled,
       workspaceProjection,
-      sourcePublisher,
+      changeDeliveryPublisher,
       loadedSourceRevisions: [{
         id: 'atlas:markdown:test-revision',
         sourceId: 'atlas',
@@ -171,10 +171,15 @@ describe('AtlasWorkspace.proposeItemChange', () => {
 
   it('publishes an accepted change through the configured Source publisher', async () => {
     const publish = vi.fn(() => Effect.succeed({
-      branchName: 'atlas/change-12345678',
-      commitSha: 'commit-sha',
-      pullRequestNumber: 42,
-      pullRequestUrl: 'https://github.com/javifernandes/atlas/pull/42',
+      provider: 'github' as const,
+      mode: 'pull-request' as const,
+      providerRevision: 'commit-sha',
+      externalRef: {
+        kind: 'pull-request' as const,
+        id: '42',
+        url: 'https://github.com/javifernandes/atlas/pull/42',
+      },
+      metadata: { branchName: 'atlas/change-12345678', readyForReview: true },
     }));
     const atlas = applicationWith({
       start: vi.fn(async () => ({
@@ -200,6 +205,7 @@ describe('AtlasWorkspace.proposeItemChange', () => {
       ok: true,
       value: {
         outboundChangeId,
+        deliveryId: expect.any(String),
         status: 'published',
         pullRequestUrl: 'https://github.com/javifernandes/atlas/pull/42',
       },

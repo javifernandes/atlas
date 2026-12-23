@@ -25,3 +25,4 @@ The first useful version should not let an LLM silently mutate the repo. It shou
 4. [`Codex Agent Backend`](./assisted-editing/codex-agent-backend.md)
 5. [`Plan Status Review`](./assisted-editing/plan-status-review.md)
 6. [`Operation Command Interface`](./assisted-editing/operation-command-interface.md)
+7. [`Change Delivery`](./assisted-editing/change-delivery.md)

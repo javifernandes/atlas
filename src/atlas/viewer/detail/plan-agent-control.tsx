@@ -14,7 +14,7 @@ import { createPortal } from 'react-dom';
 
 import { AtlasWorkspaceAgentClient } from '@/atlas/client/workspace-agent-run';
 import { atlasWorkspaceRef } from '@/atlas/model/workspace-administration';
-import { itemChangeProposalsQuery, outboundChangesQuery } from '@/atlas/workspace/workspace-client-query';
+import { changeDeliveriesQuery, itemChangeProposalsQuery, outboundChangesQuery } from '@/atlas/workspace/workspace-client-query';
 import { ContentChangeDiff } from './content-change-diff';
 
 type SelectionPrompt = {
@@ -101,6 +101,9 @@ export const ItemChangeProposalControl = ({
   });
   const outboundChanges = useGraphQuery(outboundChangesQuery(itemId), {
     queryKey: ['AtlasOutboundChange', 'outbound-changes', workspaceId, itemId],
+  });
+  const deliveries = useGraphQuery(changeDeliveriesQuery(itemId), {
+    queryKey: ['AtlasChangeDelivery', 'change-deliveries', workspaceId, itemId],
   });
   const visibleOutboundChanges = (outboundChanges.data ?? []).filter(change =>
     ['pending-publication', 'publishing', 'published', 'failed'].includes(change.status),
@@ -305,6 +308,7 @@ export const ItemChangeProposalControl = ({
       setReviewProposalId(null);
       void proposals.refetch();
       void outboundChanges.refetch();
+      void deliveries.refetch();
       onProposalResolved?.();
     }).catch(cause => {
       setError(cause instanceof Error ? cause.message : 'The proposal could not be resolved.');
@@ -320,6 +324,7 @@ export const ItemChangeProposalControl = ({
     }).then(result => {
       if (!result.ok) setError(result.message);
       void outboundChanges.refetch();
+      void deliveries.refetch();
     }).catch(cause => {
       setError(cause instanceof Error ? cause.message : 'The accepted change could not be published.');
     }).finally(() => setPublishingChangeId(null));
@@ -390,22 +395,27 @@ export const ItemChangeProposalControl = ({
               <div className='max-h-[24rem] space-y-2 overflow-y-auto p-2'>
                 {visibleOutboundChanges.map(change => {
                   const publishing = publishingChangeId === change.id || change.status === 'publishing';
+                  const delivery = deliveries.data?.find(candidate => candidate.outboundChangeId === change.id);
+                  const externalUrl = delivery?.externalUrl ?? change.pullRequestUrl;
+                  const externalId = delivery?.externalId ?? change.pullRequestNumber?.toString() ?? null;
                   return (
                     <div className='grid gap-2 rounded-xl border border-border/60 bg-background/40 p-3' key={change.id}>
                       <div className='flex items-start gap-2'>
                         <GitPullRequest className='mt-0.5 size-3.5 text-emerald-300' />
                         <div className='min-w-0 flex-1'>
                           <p className='truncate text-xs font-medium text-foreground'>{change.sourcePath}</p>
-                          <p className='truncate text-[11px] text-muted-foreground'>{change.repository} · {publishing ? 'publishing' : change.status.replace('-', ' ')}</p>
+                          <p className='truncate text-[11px] text-muted-foreground'>
+                            {delivery ? `${delivery.provider} ${delivery.mode.replace('-', ' ')} · ${delivery.status}` : `${change.repository} · ${publishing ? 'publishing' : change.status.replace('-', ' ')}`}
+                          </p>
                         </div>
                       </div>
-                      {change.publicationError ? <p className='text-[11px] leading-4 text-rose-300'>{change.publicationError}</p> : null}
-                      {change.status === 'published' && change.pullRequestUrl ? (
-                        <a className='inline-flex w-fit items-center gap-1 text-xs font-medium text-emerald-300 hover:text-emerald-200' href={change.pullRequestUrl} rel='noreferrer' target='_blank'>Open draft PR <ExternalLink className='size-3' /></a>
+                      {delivery?.error || change.publicationError ? <p className='text-[11px] leading-4 text-rose-300'>{delivery?.error ?? change.publicationError}</p> : null}
+                      {change.status === 'published' && externalUrl ? (
+                        <a className='inline-flex w-fit items-center gap-1 text-xs font-medium text-emerald-300 hover:text-emerald-200' href={externalUrl} rel='noreferrer' target='_blank'>Open PR{externalId ? ` #${externalId}` : ''} <ExternalLink className='size-3' /></a>
                       ) : change.status === 'pending-publication' || change.status === 'failed' ? (
                         <button className='inline-flex w-fit items-center gap-1 rounded-md bg-emerald-300 px-2.5 py-1.5 text-xs font-medium text-black hover:bg-emerald-200 disabled:opacity-60' disabled={publishing} onClick={() => publishChange(change.id)} type='button'>
                           {publishing ? <LoaderCircle className='size-3 animate-spin' /> : <GitPullRequest className='size-3' />}
-                          {change.status === 'failed' ? 'Retry publication' : 'Publish draft PR'}
+                          {change.status === 'failed' ? 'Retry publication' : 'Publish PR'}
                         </button>
                       ) : null}
                     </div>

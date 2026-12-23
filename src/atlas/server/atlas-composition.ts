@@ -12,7 +12,7 @@ import {
 } from '../workspace/local-workspace-registry';
 import { listAtlasWorkspacesForUser } from '../workspace/workspace-access';
 import { Effect } from 'effect';
-import { createGitHubOutboundChangePublisher } from '../github/outbound-change-publisher';
+import { createGitHubChangeDeliveryPublisher } from '../github/change-delivery-publisher';
 
 type AtlasServerApplication =
   | ReturnType<typeof createAtlasOntahiApplication>
@@ -54,7 +54,7 @@ const createMemoryComposition = async () => {
   return createAtlasOntahiApplication(projection.records, {
     agentRuntime: createAtlasAgentRuntime() ?? undefined,
     agentWorkspaceEnabled: workspaceId => isAtlasAgentWorkspaceEnabled(workspaceId),
-    sourcePublisher: createGitHubOutboundChangePublisher(),
+    changeDeliveryPublisher: createGitHubChangeDeliveryPublisher(),
     assistantProvider: createAtlasModelProvider() ?? undefined,
     loadedSourceRevisions: projection.sourceRevisions,
     observedPullRequests: projection.observedPullRequests,

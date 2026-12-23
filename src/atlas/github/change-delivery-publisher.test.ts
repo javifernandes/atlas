@@ -1,19 +1,19 @@
 import { Effect } from 'effect';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createGitHubOutboundChangePublisher } from './outbound-change-publisher';
+import { createGitHubChangeDeliveryPublisher } from './change-delivery-publisher';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status,
   headers: { 'Content-Type': 'application/json' },
 });
 
-describe('GitHub outbound change publisher', () => {
+describe('GitHub change delivery publisher', () => {
   afterEach(() => {
     delete process.env.ATLAS_GITHUB_TOKEN;
   });
 
-  it('creates a branch, commit, and draft Pull Request from an exact base revision', async () => {
+  it('creates a branch, commit, and ready Pull Request from an exact base revision', async () => {
     process.env.ATLAS_GITHUB_TOKEN = 'test-token';
     const fetcher = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const url = new URL(String(input));
@@ -27,7 +27,7 @@ describe('GitHub outbound change publisher', () => {
       throw new Error(`Unexpected GitHub request: ${init?.method ?? 'GET'} ${url}`);
     }) as unknown as typeof fetch;
 
-    const result = await Effect.runPromise(createGitHubOutboundChangePublisher(fetcher).publish({
+    const result = await Effect.runPromise(createGitHubChangeDeliveryPublisher(fetcher).publish({
       repository: 'acme/atlas',
       baseRef: 'main',
       baseProviderRevision: 'base-sha',
@@ -38,12 +38,17 @@ describe('GitHub outbound change publisher', () => {
     }));
 
     expect(result).toEqual({
-      branchName: 'atlas/change-12345678',
-      commitSha: 'commit-sha',
-      pullRequestNumber: 42,
-      pullRequestUrl: 'https://github.com/acme/atlas/pull/42',
+      provider: 'github',
+      mode: 'pull-request',
+      providerRevision: 'commit-sha',
+      externalRef: {
+        kind: 'pull-request',
+        id: '42',
+        url: 'https://github.com/acme/atlas/pull/42',
+      },
+      metadata: { branchName: 'atlas/change-12345678', readyForReview: true },
     });
-    const createPull = vi.mocked(fetcher).mock.calls.find(([, init]) => init?.method === 'POST' && String(init.body).includes('"draft":true'));
+    const createPull = vi.mocked(fetcher).mock.calls.find(([, init]) => init?.method === 'POST' && String(init.body).includes('"draft":false'));
     expect(createPull).toBeDefined();
   });
 
@@ -54,7 +59,7 @@ describe('GitHub outbound change publisher', () => {
         ? json({ message: 'Not Found' }, 404)
         : json({ object: { sha: 'newer-sha' } })) as unknown as typeof fetch;
 
-    await expect(Effect.runPromise(createGitHubOutboundChangePublisher(fetcher).publish({
+    await expect(Effect.runPromise(createGitHubChangeDeliveryPublisher(fetcher).publish({
       repository: 'acme/atlas',
       baseRef: 'main',
       baseProviderRevision: 'base-sha',

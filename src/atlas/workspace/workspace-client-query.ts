@@ -141,6 +141,24 @@ const AtlasOutboundChangeSchema = defineEntitySchema('AtlasOutboundChange', {
   publicationError: field.nullable(field.string()),
 });
 
+const AtlasChangeDeliverySchema = defineEntitySchema('AtlasChangeDelivery', {
+  id: field.id(),
+  workspaceId: field.id(),
+  outboundChangeId: field.id(),
+  itemId: field.id(),
+  provider: field.enum(['github', 'git', 'filesystem']),
+  mode: field.enum(['patch', 'filesystem-apply', 'git-commit', 'pull-request']),
+  status: field.enum(['requested', 'publishing', 'published', 'failed', 'reviewing', 'merged', 'closed', 'applied', 'confirmed']),
+  externalKind: field.nullable(field.enum(['patch', 'file', 'commit', 'pull-request'])),
+  externalId: field.nullable(field.string()),
+  externalUrl: field.nullable(field.string()),
+  providerRevision: field.nullable(field.string()),
+  metadataJson: field.string(),
+  error: field.nullable(field.string()),
+  createdAt: field.nonEmptyString({ trim: true }),
+  updatedAt: field.nonEmptyString({ trim: true }),
+});
+
 const Workspace = defineClientEntity(AtlasWorkspaceSchema);
 const WorkspaceSettings = Workspace.view('AtlasWorkspaceSettings', {
   id: true,
@@ -297,3 +315,28 @@ export const outboundChangesQuery = (itemId: string) =>
     .where(change => change.itemId.eq(itemId))
     .orderBy(change => change.createdAt.desc())
     .limit(20);
+
+const ChangeDelivery = defineClientEntity(AtlasChangeDeliverySchema);
+const ChangeDeliverySummary = ChangeDelivery.view('AtlasChangeDeliverySummary', {
+  id: true,
+  outboundChangeId: true,
+  itemId: true,
+  provider: true,
+  mode: true,
+  status: true,
+  externalKind: true,
+  externalId: true,
+  externalUrl: true,
+  providerRevision: true,
+  metadataJson: true,
+  error: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const changeDeliveriesQuery = (itemId: string) =>
+  ChangeDelivery.all()
+    .as(ChangeDeliverySummary)
+    .where(delivery => delivery.itemId.eq(itemId))
+    .orderBy(delivery => delivery.createdAt.desc())
+    .limit(50);

@@ -655,16 +655,16 @@ const FullDetailSurfaceContent = ({
           <div className='flex items-center gap-2 border-y border-emerald-400/20 bg-emerald-500/[0.05] px-6 py-2 text-xs text-muted-foreground'>
             <Check className='size-3.5 text-emerald-400' />
             <span className='min-w-0 flex-1'>
-              {outboundChange.status === 'published' ? 'Published as a draft Pull Request.' :
+              {outboundChange.status === 'published' ? 'Published as a Pull Request.' :
                 outboundChange.status === 'publishing' ? 'Publishing accepted change to GitHub…' :
                   outboundChange.status === 'failed' ? (publicationError ?? outboundChange.publicationError ?? 'Publication failed.') :
                     'Accepted change pending publication to Git.'}
             </span>
             {outboundChange.status === 'published' && outboundChange.pullRequestUrl ? (
-              <a className='inline-flex items-center gap-1 font-medium text-emerald-300 hover:text-emerald-200' href={outboundChange.pullRequestUrl} rel='noreferrer' target='_blank'>Open draft PR <ExternalLink className='size-3' /></a>
+              <a className='inline-flex items-center gap-1 font-medium text-emerald-300 hover:text-emerald-200' href={outboundChange.pullRequestUrl} rel='noreferrer' target='_blank'>Open PR <ExternalLink className='size-3' /></a>
             ) : outboundChange.status === 'pending-publication' || outboundChange.status === 'failed' ? (
               <button className='rounded bg-emerald-300 px-2.5 py-1 font-medium text-black hover:bg-emerald-200' onClick={onPublishOutboundChange} type='button'>
-                {outboundChange.status === 'failed' ? 'Retry publication' : 'Publish as draft PR'}
+                {outboundChange.status === 'failed' ? 'Retry publication' : 'Publish PR'}
               </button>
             ) : null}
           </div>

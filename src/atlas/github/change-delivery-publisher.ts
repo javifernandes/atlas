@@ -2,9 +2,9 @@ import { Effect } from 'effect';
 
 import { getAtlasGitHubRequestHeaders } from './installation-client';
 import type {
-  AtlasOutboundChangePublication,
-  AtlasOutboundChangePublisher,
-} from '../sources/outbound-change-publisher';
+  AtlasChangeDeliveryReceipt,
+  AtlasChangeDeliveryPublisher,
+} from '../sources/change-delivery-publisher';
 
 const apiBase = 'https://api.github.com';
 
@@ -63,17 +63,23 @@ const publicationFromPullRequest = (
   body: unknown,
   branchName: string,
   commitSha: string,
-): AtlasOutboundChangePublication | null => {
+): AtlasChangeDeliveryReceipt | null => {
   const number = objectValue(body, 'number');
   const url = stringValue(body, 'html_url');
   return typeof number === 'number' && url
-    ? { branchName, commitSha, pullRequestNumber: number, pullRequestUrl: url }
+    ? {
+        provider: 'github',
+        mode: 'pull-request',
+        providerRevision: commitSha,
+        externalRef: { kind: 'pull-request', id: String(number), url },
+        metadata: { branchName, readyForReview: true },
+      }
     : null;
 };
 
-export const createGitHubOutboundChangePublisher = (
+export const createGitHubChangeDeliveryPublisher = (
   fetcher: typeof fetch = fetch,
-): AtlasOutboundChangePublisher => ({
+): AtlasChangeDeliveryPublisher => ({
   publish: input => Effect.tryPromise({
     try: async () => {
       const headers = await getAtlasGitHubRequestHeaders({
@@ -157,7 +163,7 @@ export const createGitHubOutboundChangePublisher = (
         body: {
           base: baseRef,
           body: 'Proposed and accepted in Atlas.',
-          draft: true,
+          draft: false,
           head: input.branchName,
           title: input.title,
         },

@@ -51,6 +51,7 @@ export const AtlasWorkspacePublishOutboundChangeInputSchema = graphSchema.object
 
 export const AtlasWorkspacePublishOutboundChangeOutputSchema = graphSchema.object({
   outboundChangeId: field.id(),
+  deliveryId: field.id(),
   status: field.enum(['published']),
   branchName: field.nonEmptyString({ trim: true }),
   commitSha: field.nonEmptyString({ trim: true }),

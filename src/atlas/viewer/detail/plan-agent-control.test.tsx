@@ -352,20 +352,82 @@ describe('ItemChangeProposalControl', () => {
         }] as never,
         refetch: refetchProposals,
       };
+    const deliveryResult = {
+      data: [{
+        id: 'delivery-1',
+        outboundChangeId: 'outbound-1',
+        provider: 'github',
+        mode: 'pull-request',
+        status: 'published',
+        externalId: '42',
+        externalUrl: 'https://github.com/acme/atlas/pull/42',
+        error: null,
+      }] as never,
+      refetch: refetchProposals,
+    };
     useGraphQuery.mockImplementation((...args: unknown[]) => {
       const options = args[1] as { queryKey?: string[] } | undefined;
-      return options?.queryKey?.[0] === 'AtlasOutboundChange' ? outboundResult : proposalResult;
+      return options?.queryKey?.[0] === 'AtlasOutboundChange'
+        ? outboundResult
+        : options?.queryKey?.[0] === 'AtlasChangeDelivery'
+          ? deliveryResult
+          : proposalResult;
     });
     render(<ItemChangeProposalControl itemId='atlas-model/agent-run' workspaceId='workspace-1' />);
 
     await userEvent.click(screen.getByRole('button', { name: '1 accepted change' }));
     expect(screen.getByText('Git publication history for this Item')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Publish draft PR' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Publish PR' }));
 
     expect(executeOperation).toHaveBeenLastCalledWith({
       workspace: expect.objectContaining({ locator: { id: 'workspace-1' } }),
       outboundChangeId: 'outbound-1',
     });
+  });
+
+  it('renders a published delivery as provider-neutral history with its external reference', async () => {
+    useDurableOperation.mockReturnValue(idleRun());
+    useGraphQuery.mockImplementation((...args: unknown[]) => {
+      const options = args[1] as { queryKey?: string[] } | undefined;
+      if (options?.queryKey?.[0] === 'AtlasOutboundChange') {
+        return {
+          data: [{
+            id: 'outbound-1',
+            itemId: 'atlas-model/agent-run',
+            repository: 'acme/atlas',
+            sourcePath: 'atlas/items/agent-run.md',
+            status: 'published',
+            pullRequestUrl: null,
+            publicationError: null,
+            createdAt: '2026-12-22T00:00:00.000Z',
+            updatedAt: '2026-12-22T00:00:00.000Z',
+          }] as never,
+          refetch: refetchProposals,
+        };
+      }
+      if (options?.queryKey?.[0] === 'AtlasChangeDelivery') {
+        return {
+          data: [{
+            id: 'delivery-1',
+            outboundChangeId: 'outbound-1',
+            provider: 'github',
+            mode: 'pull-request',
+            status: 'published',
+            externalId: '42',
+            externalUrl: 'https://github.com/acme/atlas/pull/42',
+            error: null,
+          }] as never,
+          refetch: refetchProposals,
+        };
+      }
+      return { data: [], refetch: refetchProposals };
+    });
+
+    render(<ItemChangeProposalControl itemId='atlas-model/agent-run' workspaceId='workspace-1' />);
+
+    await userEvent.click(screen.getByRole('button', { name: '1 accepted change' }));
+    expect(screen.getByText('github pull request · published')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open PR #42' })).toHaveAttribute('href', 'https://github.com/acme/atlas/pull/42');
   });
 
   it('keeps progress reachable after the task editor closes', async () => {

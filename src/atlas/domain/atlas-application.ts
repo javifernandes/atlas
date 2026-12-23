@@ -36,6 +36,8 @@ import {
   AtlasWorkspaceModelConnection,
   AtlasItemChangeProposal,
   AtlasOutboundChange,
+  AtlasChangeDelivery,
+  AtlasChangeDeliveryEvent,
   type AtlasWorkspaceCapabilities,
   type AtlasWorkspaceRole,
 } from '../workspace/workspace-entities';
@@ -127,6 +129,8 @@ export const atlasEntities = [
   AtlasWorkspaceModelConnection,
   AtlasItemChangeProposal,
   AtlasOutboundChange,
+  AtlasChangeDelivery,
+  AtlasChangeDeliveryEvent,
   AtlasExecutionStream,
   AtlasExecutionStreamActivity,
   AtlasExecutionStreamRoot,
@@ -456,7 +460,7 @@ export const createAtlasOntahiApplication = (
     assistantProvider?: NonNullable<AtlasWorkspaceCapabilities['runtime']['assistant']>['provider'];
     agentRuntime?: NonNullable<AtlasWorkspaceCapabilities['runtime']['agent']>['runtime'];
     agentWorkspaceEnabled?: NonNullable<AtlasWorkspaceCapabilities['runtime']['agent']>['workspaceEnabled'];
-    sourcePublisher?: AtlasWorkspaceCapabilities['runtime']['sourcePublisher'];
+    changeDeliveryPublisher?: AtlasWorkspaceCapabilities['runtime']['changeDeliveryPublisher'];
     workspaceProjection?: AtlasWorkspaceCapabilities['runtime']['workspaceProjection'];
     workspaceRoleFor?: (
       userId: string,
@@ -502,7 +506,7 @@ export const createAtlasOntahiApplication = (
           workspaceEnabled: options.agentWorkspaceEnabled ?? (() => true),
         } } : {}),
         ...(options.workspaceProjection ? { workspaceProjection: options.workspaceProjection } : {}),
-        ...(options.sourcePublisher ? { sourcePublisher: options.sourcePublisher } : {}),
+        ...(options.changeDeliveryPublisher ? { changeDeliveryPublisher: options.changeDeliveryPublisher } : {}),
         ...(options.assistantProvider ? { assistant: {
           provider: options.assistantProvider,
           authorize: (_userId, workspaceId) =>
