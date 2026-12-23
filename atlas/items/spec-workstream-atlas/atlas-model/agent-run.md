@@ -95,6 +95,15 @@ with proposal summaries and instruction previews; selecting one opens a large mo
 current Item with rich Proposed and Compare views plus a raw diff. Full-detail review remains an
 explicit expansion path for long documents and complex evidence rather than the default navigation.
 
+Agent work also has a Workspace-level handle in the Atlas shell. It aggregates durable work that
+survives Item navigation: ready Proposals, accepted changes awaiting or attempting publication,
+recoverable failures, and recent external delivery outcomes. Entries return to their subject Item
+or open the external delivery without turning the shell into a second lifecycle implementation.
+The handle refreshes after semantic client transitions and when Atlas regains focus; it does not
+poll the graph continuously. Active run narration is not yet global because the current launch
+client owns that transient projection. Making working, waiting, questions, and provider progress
+visible across navigation requires querying the persisted Ontahí Task Run and progress stream.
+
 Rendered-block keys and exact selected text establish the first durable anchor evidence, but they
 are not yet a safe rebase contract. Prefix, suffix, approximate source position, stale detection,
 and recabling remain required before Atlas can reliably relocate a text range after source edits.

@@ -18,6 +18,7 @@ import type {
   PlanWorkstreamSnapshot,
 } from '@/atlas/model/snapshot';
 import { ExecutionStreamView } from '@/atlas/viewer/execution-stream-view';
+import { AgentWorkControl } from '@/atlas/viewer/agent-work-control';
 import { atlasDetailSurfaceChangedEvent } from '@/atlas/viewer/detail-surface-events';
 import { recordRecentAtlasNode } from '@/atlas/viewer/recent-nodes';
 import { cn } from '@/lib/classes';
@@ -854,7 +855,7 @@ export const PlanWorkstreamExplorer = ({
 
       <div className='pointer-events-none absolute inset-x-0 top-0 z-20 h-36 bg-gradient-to-b from-background/95 via-background/55 to-transparent' />
 
-      <div className='pointer-events-auto absolute left-1/2 top-4 z-40 grid -translate-x-1/2 grid-cols-3 gap-1 rounded-lg border border-border/70 bg-background/78 p-1.5 shadow-lg backdrop-blur-xl'>
+      <div className='pointer-events-auto absolute left-1/2 top-4 z-40 flex -translate-x-1/2 gap-1 rounded-lg border border-border/70 bg-background/78 p-1.5 shadow-lg backdrop-blur-xl'>
         {(
           [
             { icon: Network, label: 'Map', value: 'map' },
@@ -913,6 +914,13 @@ export const PlanWorkstreamExplorer = ({
             </span>
           );
         })}
+        {workspaceId ? (
+          <AgentWorkControl
+            onOpenItem={openFullNode}
+            resolveItemLabel={itemId => nodesById.get(itemId)?.title ?? itemId.replace(/^atlas:/, '')}
+            workspaceId={workspaceId}
+          />
+        ) : null}
       </div>
 
       <AtlasSearch nodes={referenceNodes} onOpenNode={openSearchResult} />
