@@ -646,7 +646,7 @@ export const AtlasWorkspace = entity({
               id: outboundChangeId,
               workspaceId,
               proposalId: proposal.id,
-              itemId: item.id,
+              itemId: proposal.itemId,
               sourceId: item.sourceId,
               sourcePath: item.sourcePath,
               repository: source.repository,

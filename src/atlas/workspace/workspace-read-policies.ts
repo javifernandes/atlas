@@ -290,6 +290,11 @@ export const atlasOutboundChangeReadPolicy = {
     status: { select: true, filter: ['eq'] },
     createdAt: { select: true, order: true },
     updatedAt: { select: true },
+    branchName: { select: true },
+    commitSha: { select: true },
+    pullRequestNumber: { select: true },
+    pullRequestUrl: { select: true },
+    publicationError: { select: true },
   },
   scope: outboundChangeScope,
 } satisfies GraphReadPolicy<typeof AtlasOutboundChange, AtlasRuntimeAuthority>;
