@@ -292,6 +292,12 @@ export const itemChangeProposalsQuery = (itemId: string) =>
     .orderBy(proposal => proposal.createdAt.desc())
     .limit(20);
 
+export const workspaceItemChangeProposalsQuery = ItemChangeProposal.all()
+  .as(ItemChangeProposalReview)
+  .where(proposal => proposal.status.eq('ready'))
+  .orderBy(proposal => proposal.createdAt.desc())
+  .limit(50);
+
 const OutboundChange = defineClientEntity(AtlasOutboundChangeSchema);
 const OutboundChangeSummary = OutboundChange.view('AtlasOutboundChangeSummary', {
   id: true,
@@ -315,6 +321,11 @@ export const outboundChangesQuery = (itemId: string) =>
     .where(change => change.itemId.eq(itemId))
     .orderBy(change => change.createdAt.desc())
     .limit(20);
+
+export const workspaceOutboundChangesQuery = OutboundChange.all()
+  .as(OutboundChangeSummary)
+  .orderBy(change => change.updatedAt.desc())
+  .limit(50);
 
 const ChangeDelivery = defineClientEntity(AtlasChangeDeliverySchema);
 const ChangeDeliverySummary = ChangeDelivery.view('AtlasChangeDeliverySummary', {
@@ -340,3 +351,8 @@ export const changeDeliveriesQuery = (itemId: string) =>
     .where(delivery => delivery.itemId.eq(itemId))
     .orderBy(delivery => delivery.createdAt.desc())
     .limit(50);
+
+export const workspaceChangeDeliveriesQuery = ChangeDelivery.all()
+  .as(ChangeDeliverySummary)
+  .orderBy(delivery => delivery.updatedAt.desc())
+  .limit(50);

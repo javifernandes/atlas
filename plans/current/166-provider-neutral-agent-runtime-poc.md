@@ -206,6 +206,10 @@ new run and provider session. Atlas should default delayed answers and ordinary 
 - [ ] Introduce Changesets before enabling acceptance, conflict resolution, or publication.
 - [ ] Introduce versioned Changesets before allowing a proposal to modify source or publish a PR.
 - [ ] Rehydrate existing Item-subject Task Runs after navigation, reload, or another client launch.
+- [x] Add a Workspace-level agent-work handle that keeps ready Proposals, pending publication,
+      failures, and recent delivery outcomes reachable while navigating between Items.
+- [ ] Project active Task Runs and their durable progress events into that Workspace-level surface;
+      the first global handle intentionally exposes only already-persisted review and delivery work.
 - [ ] Move agent credentials from the server-wide POC configuration to a governed Workspace Agent
       Connection.
 - [x] Keep development frictionless while requiring an explicit Workspace ID allowlist in every

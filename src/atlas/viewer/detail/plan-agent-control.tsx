@@ -16,6 +16,7 @@ import { AtlasWorkspaceAgentClient } from '@/atlas/client/workspace-agent-run';
 import { atlasWorkspaceRef } from '@/atlas/model/workspace-administration';
 import { changeDeliveriesQuery, itemChangeProposalsQuery, outboundChangesQuery } from '@/atlas/workspace/workspace-client-query';
 import { ContentChangeDiff } from './content-change-diff';
+import { notifyAtlasAgentWorkChanged } from '../agent-work-events';
 
 type SelectionPrompt = {
   text: string;
@@ -143,7 +144,10 @@ export const ItemChangeProposalControl = ({
   }, [run.isFailed]);
 
   useEffect(() => {
-    if (run.isCompleted && run.finalValue?.proposalId) void proposals.refetch();
+    if (run.isCompleted && run.finalValue?.proposalId) {
+      void proposals.refetch();
+      notifyAtlasAgentWorkChanged();
+    }
   }, [proposals.refetch, run.finalValue?.proposalId, run.isCompleted]);
 
   useEffect(() => {
@@ -309,6 +313,7 @@ export const ItemChangeProposalControl = ({
       void proposals.refetch();
       void outboundChanges.refetch();
       void deliveries.refetch();
+      notifyAtlasAgentWorkChanged();
       onProposalResolved?.();
     }).catch(cause => {
       setError(cause instanceof Error ? cause.message : 'The proposal could not be resolved.');
@@ -325,6 +330,7 @@ export const ItemChangeProposalControl = ({
       if (!result.ok) setError(result.message);
       void outboundChanges.refetch();
       void deliveries.refetch();
+      notifyAtlasAgentWorkChanged();
     }).catch(cause => {
       setError(cause instanceof Error ? cause.message : 'The accepted change could not be published.');
     }).finally(() => setPublishingChangeId(null));
