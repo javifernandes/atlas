@@ -1041,6 +1041,28 @@ export const createAtlasPostgresApplication = (input: {
     );
 
     for (const [workspaceId, triggerSource] of matchingByWorkspace) {
+      const mergeRevision = 'number' in webhook ? webhook.mergeCommitSha : null;
+      if ('number' in webhook && mergeRevision) {
+        const changes = yield* entities.AtlasOutboundChange
+          .where(change => change.workspaceId.eq(workspaceId))
+          .where(change => change.repository.eq(triggerSource.repository!))
+          .where(change => change.pullRequestNumber.eq(webhook.number))
+          .run();
+        for (const change of changes) {
+          const deliveries = yield* entities.AtlasChangeDelivery
+            .where(delivery => delivery.outboundChangeId.eq(change.id))
+            .where(delivery => delivery.provider.eq('github'))
+            .where(delivery => delivery.mode.eq('pull-request'))
+            .run();
+          for (const delivery of deliveries) {
+            if (delivery.status === 'applied' || delivery.status === 'confirmed') continue;
+            yield* entities.AtlasChangeDelivery.where(candidate => candidate.id.eq(delivery.id))
+              .where(candidate => candidate.status.eq(delivery.status))
+              .update({ status: 'merged', providerRevision: mergeRevision, updatedAt: webhook.mergedAt, error: null })
+              .run();
+          }
+        }
+      }
       const previous = yield* entities.AtlasWorkspaceSourceImport
         .where(sourceImport => sourceImport.workspaceId.eq(workspaceId))
         .where(sourceImport => sourceImport.providerDeliveryId.eq(webhook.deliveryId))

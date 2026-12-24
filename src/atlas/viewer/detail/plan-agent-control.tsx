@@ -434,6 +434,8 @@ export const ItemChangeProposalControl = ({
                   const delivery = deliveries.data?.find(candidate => candidate.outboundChangeId === change.id);
                   const externalUrl = delivery?.externalUrl ?? change.pullRequestUrl;
                   const externalId = delivery?.externalId ?? change.pullRequestNumber?.toString() ?? null;
+                  const deliveryStatus = delivery?.status === 'merged' ? 'Merged'
+                    : delivery?.status === 'applied' ? 'Applied' : delivery?.status;
                   return (
                     <div className='grid gap-2 rounded-xl border border-border/60 bg-background/40 p-3' key={change.id}>
                       <div className='flex items-start gap-2'>
@@ -441,7 +443,7 @@ export const ItemChangeProposalControl = ({
                         <div className='min-w-0 flex-1'>
                           <p className='truncate text-xs font-medium text-foreground'>{change.sourcePath}</p>
                           <p className='truncate text-[11px] text-muted-foreground'>
-                            {delivery ? `${delivery.provider} ${delivery.mode.replace('-', ' ')} · ${delivery.status}` : `${change.repository} · ${publishing ? 'publishing' : change.status.replace('-', ' ')}`}
+                            {delivery ? `${delivery.provider} ${delivery.mode.replace('-', ' ')} · ${deliveryStatus}` : `${change.repository} · ${publishing ? 'publishing' : change.status.replace('-', ' ')}`}
                           </p>
                         </div>
                       </div>

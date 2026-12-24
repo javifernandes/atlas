@@ -16,7 +16,9 @@ import {
 import { getAtlasRepoRoot } from '../atlas/server/atlas-postgres-composition';
 import {
   ATLAS_WORKSPACE_SOURCE_RECONCILIATION_RESOURCE,
+  observeImportedMergeAncestors,
   reconcileAtlasWorkspaceSources,
+  type AtlasWorkspaceSourceReconciliationInput,
 } from '../atlas/workspace/workspace-source-reconciliation';
 import { getAtlasGitHubAppInstallationUrl } from '../atlas/github/installation-client';
 import { listAtlasGitHubInstallationRepositories } from '../atlas/github/user-installations';
@@ -205,12 +207,17 @@ export const getAtlasRuntimeInvocationContext = async (request: Request) => {
       [
         ATLAS_WORKSPACE_SOURCE_RECONCILIATION_RESOURCE,
         {
-          reconcile: ({ sources }: { sources: Array<{ id: string; ref: string; repository: string }> }) =>
-            reconcileAtlasWorkspaceSources({
+          reconcile: async ({ workspaceId, sources }: AtlasWorkspaceSourceReconciliationInput) => {
+            const result = await reconcileAtlasWorkspaceSources({
               fetcher: githubFetcher,
               repoRoot: getAtlasRepoRoot(),
               sources,
-            }),
+            });
+            const databaseUrl = readAtlasAuthConfiguration().databaseUrl;
+            return databaseUrl
+              ? observeImportedMergeAncestors(getAtlasPostgresPool(databaseUrl), workspaceId, result, githubFetcher)
+              : result;
+          },
         },
       ],
     ]),
