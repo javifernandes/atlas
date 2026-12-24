@@ -908,7 +908,9 @@ export const PlanWorkstreamExplorer = ({
                   role='tooltip'
                   className='pointer-events-none absolute left-1/2 top-full z-50 mt-2 w-max max-w-56 -translate-x-1/2 translate-y-1 rounded-md border border-border/70 bg-popover/95 px-2.5 py-1.5 text-center text-[11px] font-normal leading-4 text-muted-foreground opacity-0 shadow-lg backdrop-blur-md transition-[opacity,transform] group-hover/nav:translate-y-0 group-hover/nav:opacity-100 group-focus-within/nav:translate-y-0 group-focus-within/nav:opacity-100'
                 >
-                  Sign in with GitHub to view your Sessions
+                  {workspaceSlug
+                    ? 'Workspace membership is required to view Sessions'
+                    : 'Sign in with GitHub to view your Sessions'}
                 </span>
               ) : null}
             </span>

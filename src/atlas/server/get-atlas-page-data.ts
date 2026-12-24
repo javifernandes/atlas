@@ -76,6 +76,7 @@ export const getAtlasPageData = async (
   userId?: string | null,
   selectedStreamId?: string | null,
   workspaceId?: string | null,
+  options?: { requireWorkspaceProjection: true },
 ): Promise<AtlasPageData> =>
   withAtlasPostgresQueryContext(
     {
@@ -84,6 +85,10 @@ export const getAtlasPageData = async (
     },
     async () => {
       const atlas = await getAtlasServerApplication();
+      if (options?.requireWorkspaceProjection &&
+          (!workspaceId || !('getWorkspacePageProjection' in atlas))) {
+        return emptyPageData();
+      }
       const hasWorkspaceRevision = Boolean(workspaceId && 'getWorkspacePageProjection' in atlas);
       const [pageProjection, executionStreams] = await Promise.all([
         workspaceId && 'getWorkspacePageProjection' in atlas
@@ -107,7 +112,8 @@ export const getAtlasPageData = async (
       ]);
 
       const snapshot =
-        workspaceId && resolveAtlasStorageMode() === 'memory' && 'getProjectionSnapshot' in atlas
+        !options?.requireWorkspaceProjection && workspaceId &&
+          resolveAtlasStorageMode() === 'memory' && 'getProjectionSnapshot' in atlas
           ? await atlas.getProjectionSnapshot()
           : pageProjection?.snapshot;
 

@@ -162,3 +162,8 @@ treating administration as the destination. Sources leads with registered reposi
 repository picker opens only from a secondary `Add repository` action and closes after a successful
 import. Future configuration areas such as model BYOK can extend the left menu without flattening
 all administration into one page.
+
+Public visibility now admits a GitHub-authenticated reader to the Workspace's map and projected
+documents without creating a Membership. Private reads still require an active Membership.
+The page and document endpoint share the read decision. Workspace Runtime authority remains
+membership-based, with role checks at the boundaries of privileged Operations.

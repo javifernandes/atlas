@@ -25,6 +25,10 @@ export type AtlasWorkspaceAccess = {
 
 export type AtlasWorkspaceAuthority = Pick<AtlasWorkspaceAccess, 'id' | 'role'>;
 
+type AtlasWorkspaceReadAccess = Omit<AtlasWorkspaceAccess, 'role'> & {
+  role: AtlasWorkspaceRole | null;
+};
+
 type WorkspaceAccessRow = {
   id: string;
   name: string;
@@ -143,6 +147,29 @@ export const listAtlasWorkspacesForUser = async (
   return createAtlasWorkspaceAccessStore(
     getAtlasPostgresPool(connectionString),
   ).listForUser(userId);
+};
+
+export const getAtlasReadableWorkspaceForUser = async (
+  userId: string,
+  slug: string,
+): Promise<AtlasWorkspaceReadAccess | null> => {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) return getAtlasWorkspaceForUser(userId, slug);
+
+  const result = await getAtlasPostgresPool(connectionString).query<AtlasWorkspaceReadAccess>(
+    `
+      SELECT workspace.id, workspace.slug, workspace.name, workspace.visibility, membership.role
+      FROM atlas_workspaces AS workspace
+      LEFT JOIN atlas_workspace_memberships AS membership
+        ON membership.workspace_id = workspace.id
+        AND membership.user_id = $1
+        AND membership.status = 'active'
+      WHERE workspace.slug = $2
+        AND (workspace.visibility = 'public' OR membership.role IS NOT NULL)
+    `,
+    [userId, slug],
+  );
+  return result.rows[0] ?? null;
 };
 
 export const getAtlasWorkspaceAuthorityForUser = async (

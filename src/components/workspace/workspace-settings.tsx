@@ -392,7 +392,7 @@ const WorkspaceVisibilitySettings = ({
           onChange={setVisibility}
           options={[
             { value: 'private', label: 'Private', description: 'Only Workspace members can read it.' },
-            { value: 'public', label: 'Public', description: 'Anyone can discover and read it.' },
+            { value: 'public', label: 'Public', description: 'Anyone signed in with GitHub can read the map and documents.' },
           ]}
           value={visibility}
         />
