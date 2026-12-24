@@ -23,7 +23,9 @@ sources, Sessions, and later Client Applications administered together, while Me
 stable [[spec-workstream-atlas.access-identity.persistent-user|Persistent User]] to that Workspace.
 
 The first implementation migrates the deployment-wide Atlas projection into one stable default
-Workspace. An active Membership, not authentication alone, grants private read access. Roles begin
+Workspace. Reading a private Workspace requires an active Membership. A User signed in with
+GitHub can read a public Workspace's map and projected documents without a Membership.
+Workspace operations continue to require an active Membership with the appropriate role. Roles begin
 as `owner`, `collaborator`, and `viewer`; administration belongs to the Workspace owner rather than a
 global Atlas administrator.
 

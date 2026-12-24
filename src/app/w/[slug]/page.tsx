@@ -3,7 +3,7 @@ import { headers } from 'next/headers';
 import { getAtlasPageData } from '@/atlas/server/get-atlas-page-data';
 import { hasAtlasWorkspaceModelProvider } from '@/atlas/server/model-provider';
 import {
-  getAtlasWorkspaceForUser,
+  getAtlasReadableWorkspaceForUser,
   listAtlasWorkspacesForUser,
 } from '@/atlas/workspace/workspace-access';
 import {
@@ -130,25 +130,42 @@ const WorkspacePage = async ({ params, searchParams }: WorkspacePageProps) => {
     return (
       <AuthLanding
         authAvailable={access.authAvailable}
+        callbackURL={`/w/${encodeURIComponent(params.slug)}`}
         configurationError={access.configurationError}
         viewer={access.viewer}
       />
     );
   }
 
-  const [workspace, workspaces] = await Promise.all([
-    getAtlasWorkspaceForUser(access.viewer.id, params.slug),
-    listAtlasWorkspacesForUser(access.viewer.id),
-  ]);
+  const workspace = await getAtlasReadableWorkspaceForUser(access.viewer.id, params.slug);
   if (!workspace) return <WorkspaceAccessDenied viewer={access.viewer} />;
 
+  if (workspace.role === null) {
+    const { snapshot } = await getAtlasPageData(null, null, workspace.id, {
+      requireWorkspaceProjection: true,
+    });
+    return (
+      <>
+        <AtlasExplorerClient executionStreams={[]} snapshot={snapshot} workspaceSlug={workspace.slug} />
+        <AuthControl
+          authAvailable={access.authAvailable}
+          className='fixed right-4 z-[140]'
+          variant='chrome'
+          viewer={access.viewer}
+        />
+      </>
+    );
+  }
+
+  const memberWorkspace = { ...workspace, role: workspace.role };
   const selectedStreamId = Array.isArray(searchParams?.session)
     ? searchParams.session[0]
     : searchParams?.session;
-  const [{ executionStreams, snapshot, workspaceProjectionRevisionId }, syncRuns, sources] = await Promise.all([
+  const [{ executionStreams, snapshot, workspaceProjectionRevisionId }, syncRuns, sources, workspaces] = await Promise.all([
     getAtlasPageData(access.viewer.id, selectedStreamId, workspace.id),
     listAtlasWorkspaceSyncRuns(workspace.id),
     listAtlasWorkspaceSources(workspace.id),
+    listAtlasWorkspacesForUser(access.viewer.id),
   ]);
 
   const projectionIsEmpty =
@@ -158,7 +175,7 @@ const WorkspacePage = async ({ params, searchParams }: WorkspacePageProps) => {
   if (projectionIsEmpty && sources.length === 0) {
     return (
       <>
-        <WorkspaceEmptyState workspace={workspace} workspaces={workspaces} />
+        <WorkspaceEmptyState workspace={memberWorkspace} workspaces={workspaces} />
         <WorkspaceProjectionObserver key={workspace.id} renderedRevisionId={workspaceProjectionRevisionId} />
         <WorkspaceSyncActivity runs={syncRuns} />
       </>
@@ -199,7 +216,7 @@ const WorkspacePage = async ({ params, searchParams }: WorkspacePageProps) => {
         variant='chrome'
         viewer={access.viewer}
       />
-      <WorkspaceControl workspace={workspace} workspaces={workspaces} />
+      <WorkspaceControl workspace={memberWorkspace} workspaces={workspaces} />
       {await hasAtlasWorkspaceModelProvider(workspace.id) ? (
         <PlanAssistant workspaceId={workspace.id} />
       ) : null}

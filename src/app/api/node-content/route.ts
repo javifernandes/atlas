@@ -1,6 +1,6 @@
 import { getAtlasRequestAccess } from '@/auth/server';
 import { getAtlasServerApplication } from '@/atlas/server/atlas-composition';
-import { getAtlasWorkspaceForUser } from '@/atlas/workspace/workspace-access';
+import { getAtlasReadableWorkspaceForUser } from '@/atlas/workspace/workspace-access';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,18 +21,25 @@ export const GET = async (request: Request) => {
   const nodeId = searchParams.get('nodeId');
   const workspaceSlug = searchParams.get('workspace');
 
+  if (workspaceSlug && !access.viewer) {
+    return Response.json({ error: 'not_authenticated' }, { status: 401 });
+  }
+
   if (!nodeId) {
     return Response.json({ error: 'missing_node_id' }, { status: 400 });
   }
 
   const workspace = workspaceSlug && access.viewer
-    ? await getAtlasWorkspaceForUser(access.viewer.id, workspaceSlug)
+    ? await getAtlasReadableWorkspaceForUser(access.viewer.id, workspaceSlug)
     : null;
   if (workspaceSlug && !workspace) {
     return Response.json({ error: 'workspace_not_found' }, { status: 404 });
   }
 
   const atlas = await getAtlasServerApplication();
+  if (workspace?.role === null && !('getProjectionNodeContent' in atlas)) {
+    return Response.json({ error: 'node_not_found' }, { status: 404 });
+  }
   if (searchParams.get('translations') === 'published') {
     const translations =
       'getProjectionNodeTranslations' in atlas
@@ -58,5 +65,5 @@ export const GET = async (request: Request) => {
     return Response.json({ error: 'node_not_found' }, { status: 404 });
   }
 
-  return Response.json({ markdown });
+  return Response.json({ markdown }, { headers: { 'Cache-Control': 'private, no-store' } });
 };

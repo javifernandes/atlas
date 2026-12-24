@@ -113,6 +113,20 @@ describe('Atlas page data', () => {
     expect(getProjectionSnapshot).not.toHaveBeenCalled();
   });
 
+  it('never falls back to the default projection for public workspace readers', async () => {
+    getStorageMode.mockReturnValue('memory');
+    const getProjectionSnapshot = vi.fn();
+    getApplication.mockResolvedValue({ getProjectionSnapshot } as never);
+
+    await expect(getAtlasPageData(null, null, 'public-workspace', {
+      requireWorkspaceProjection: true,
+    })).resolves.toMatchObject({
+      executionStreams: [],
+      snapshot: { nodes: [{ id: 'root:planning' }] },
+    });
+    expect(getProjectionSnapshot).not.toHaveBeenCalled();
+  });
+
   it('uses a storage-bounded Workspace page projection when one is available', async () => {
     const pageSnapshot: PlanWorkstreamSnapshot = {
       generatedAt: '2026-11-17T00:00:00.000Z',
