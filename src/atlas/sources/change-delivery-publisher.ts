@@ -13,6 +13,12 @@ export type AtlasChangeDeliveryReceipt = {
 };
 
 export type AtlasChangeDeliveryPublisher = {
+  readOpenPullRequest?(input: {
+    repository: string;
+    branchName: string;
+    pullRequestNumber: number;
+    sourcePath: string;
+  }): Effect.Effect<{ head: string; content: string }, Error>;
   publish(input: {
     baseProviderRevision: string;
     baseRef: string;
@@ -21,5 +27,7 @@ export type AtlasChangeDeliveryPublisher = {
     repository: string;
     sourcePath: string;
     title: string;
+    existingPullRequestNumber?: number;
+    changeId?: string;
   }): Effect.Effect<AtlasChangeDeliveryReceipt, Error>;
 };

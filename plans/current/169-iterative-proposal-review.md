@@ -96,10 +96,13 @@ and migration 036 records predecessor, feedback, and reviewer provenance. The ad
 bounded turn with the reviewed document and feedback. Moving accept and discard off the Workspace
 bridge and rehydrating the revision history in the UI remain follow-ups.
 
-Capture a follow-up for feedback after publication. An accepted revision and its delivery
-remain attributable. Explore proposing a follow-up against the current PR head, reviewing
-and accepting that revision in Atlas, then explicitly publishing it to the same open PR.
-Verify branch drift and handle merged or closed PRs before enabling this path.
+Feedback after publication uses the same Proposal receiver with a published outbound change
+as context. It creates a separate pending Proposal linked to that change, based on the file
+observed at the exact PR head. The review modal compares against that snapshot. Accept &
+update PR records an accepted outbound change and publishes it to the original open PR.
+The GitHub adapter verifies the expected repository, branch, head and open state before
+advancing the branch without force. If publication fails, the accepted change remains
+available with its error. Request fresh changes when the PR head has advanced.
 
 - Add `Request changes` to the proposal review modal. Send the feedback as a follow-up scoped
   to this proposal and its reviewed revision.

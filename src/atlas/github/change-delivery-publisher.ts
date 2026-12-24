@@ -77,9 +77,43 @@ const publicationFromPullRequest = (
     : null;
 };
 
+const readOpenPull = async (
+  request: (path: string) => Promise<{ body: unknown }>,
+  repository: string,
+  branchName: string,
+  number: number,
+) => {
+  const { body } = await request(`/pulls/${number}`);
+  const head = objectValue(body, 'head');
+  const sha = stringValue(head, 'sha');
+  if (stringValue(body, 'state') !== 'open' || stringValue(head, 'ref') !== branchName ||
+      stringValue(objectValue(head, 'repo'), 'full_name')?.toLowerCase() !== repository.toLowerCase() || !sha) {
+    throw new Error('The original Pull Request is no longer open on the expected branch.');
+  }
+  return { body, sha };
+};
+
+const encodeSourcePath = (path: string) => path.split('/').map(encodeURIComponent).join('/');
+
 export const createGitHubChangeDeliveryPublisher = (
   fetcher: typeof fetch = fetch,
 ): AtlasChangeDeliveryPublisher => ({
+  readOpenPullRequest: input => Effect.tryPromise({
+    try: async () => {
+      const headers = await getAtlasGitHubRequestHeaders({
+        fetcher, repositoryFullName: input.repository,
+      });
+      const request = (path: string) => requestJson({ fetcher, headers, path: `/repos/${input.repository}${path}` });
+      const { sha } = await readOpenPull(request, input.repository, input.branchName, input.pullRequestNumber);
+      const { body } = await request(`/contents/${encodeSourcePath(input.sourcePath)}?ref=${encodeURIComponent(sha)}`);
+      const encoded = stringValue(body, 'content');
+      if (encoded === null || stringValue(body, 'encoding') !== 'base64') {
+        throw new Error('GitHub did not return the file from the Pull Request head.');
+      }
+      return { head: sha, content: Buffer.from(encoded, 'base64').toString('utf8') };
+    },
+    catch: cause => cause instanceof Error ? cause : new Error('Could not read the Pull Request.'),
+  }),
   publish: input => Effect.tryPromise({
     try: async () => {
       const headers = await getAtlasGitHubRequestHeaders({
@@ -89,6 +123,48 @@ export const createGitHubChangeDeliveryPublisher = (
       const baseRef = normalizeBaseRef(input.baseRef);
       const repositoryPath = `/repos/${input.repository}`;
       const branchPath = `${repositoryPath}/git/ref/heads/${encodeURIComponent(input.branchName)}`;
+      if (input.existingPullRequestNumber !== undefined) {
+        const request = (path: string, method?: string, body?: unknown) =>
+          requestJson({ fetcher, headers, path: repositoryPath + path, method, body });
+        const number = input.existingPullRequestNumber;
+        const expected = input.baseProviderRevision;
+        const pull = await readOpenPull(request, input.repository, input.branchName, number);
+        const { body: parent } = await request(`/git/commits/${expected}`);
+        const baseTree = stringValue(objectValue(parent, 'tree'), 'sha');
+        if (!baseTree) throw new Error('GitHub did not return the reviewed commit tree.');
+        const { body: tree } = await request('/git/trees', 'POST', {
+          base_tree: baseTree,
+          tree: [{ path: input.sourcePath, mode: '100644', type: 'blob', content: input.content }],
+        });
+        const treeSha = stringValue(tree, 'sha');
+        if (!treeSha) throw new Error('GitHub did not return the updated tree.');
+        const commitMessage = `${input.title}\n\nAtlas change: ${input.changeId ?? ''}`;
+        if (pull.sha !== expected) {
+          const { body: tip } = await request(`/git/commits/${pull.sha}`);
+          const parents = objectValue(tip, 'parents');
+          if (!input.changeId || !Array.isArray(parents) || parents.length !== 1 ||
+              stringValue(parents[0], 'sha') !== expected || stringValue(tip, 'message') !== commitMessage ||
+              stringValue(objectValue(tip, 'tree'), 'sha') !== treeSha) {
+            throw new Error('The Pull Request branch changed. Request a fresh proposal from its current head.');
+          }
+          const receipt = publicationFromPullRequest(pull.body, input.branchName, pull.sha);
+          if (!receipt) throw new Error('GitHub returned an invalid Pull Request response.');
+          return receipt;
+        }
+        const { body: commit } = await request('/git/commits', 'POST', {
+          message: commitMessage, tree: treeSha, parents: [expected],
+        });
+        const commitSha = stringValue(commit, 'sha');
+        if (!commitSha) throw new Error('GitHub did not return the follow-up commit.');
+        const latest = await readOpenPull(request, input.repository, input.branchName, number);
+        if (latest.sha !== expected) throw new Error('The Pull Request branch changed before publication.');
+        await request(`/git/refs/heads/${encodeURIComponent(input.branchName)}`, 'PATCH', {
+          sha: commitSha, force: false,
+        });
+        const receipt = publicationFromPullRequest(latest.body, input.branchName, commitSha);
+        if (!receipt) throw new Error('GitHub returned an invalid Pull Request response.');
+        return receipt;
+      }
       const existingBranch = await requestJson({
         fetcher,
         headers,

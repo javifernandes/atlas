@@ -216,7 +216,7 @@ describe('AtlasWorkspace.proposeItemChange', () => {
     });
   });
 
-  it('publishes an accepted change through the configured Source publisher', async () => {
+  it('reviews a follow-up from the PR head and publishes it to the same PR', async () => {
     const publish = vi.fn(() => Effect.succeed({
       provider: 'github' as const,
       mode: 'pull-request' as const,
@@ -228,6 +228,7 @@ describe('AtlasWorkspace.proposeItemChange', () => {
       },
       metadata: { branchName: 'atlas/change-12345678', readyForReview: true },
     }));
+    const readOpenPullRequest = vi.fn(() => Effect.succeed({ head: 'current-pr-head', content: 'Current PR file' }));
     const atlas = applicationWith({
       start: vi.fn(async () => ({
         ref: { runtime: 'fixture-agent', runId: 'session-1', turnId: 'turn-1' },
@@ -237,7 +238,7 @@ describe('AtlasWorkspace.proposeItemChange', () => {
           output: '<atlas-proposal>{"summary":"Clarify durability.","proposedContent":"Revised source"}</atlas-proposal>',
         },
       })),
-    }, undefined, () => true, { publish });
+    }, undefined, () => true, { publish, readOpenPullRequest });
 
     await invoke(atlas);
     const terminal = await waitForTerminalRun(atlas);
@@ -262,6 +263,38 @@ describe('AtlasWorkspace.proposeItemChange', () => {
       content: 'Revised source',
       repository: 'javifernandes/atlas',
       sourcePath: 'atlas/items/agent-run.md',
+    }));
+    const { application } = atlas;
+    const Proposal = application.graph.entities.AtlasItemChangeProposal;
+    const [original] = await application.graph.read(query(Proposal));
+    const requested = await withInvocationContext(
+      { principal: { issuer: 'atlas', kind: 'user', subject: 'user-1' } } as never,
+      () => application.invokeOperation(Proposal.domain.requestRevision, {
+        proposal: atlasItemChangeProposalRef(proposalId),
+        expectedRevisionId: original!.currentRevisionId,
+        publishedChangeId: outboundChangeId,
+        feedback: 'Follow up on the published draft.',
+      }),
+    );
+    expect(requested).toMatchObject({ ok: true, value: { status: 'queued' } });
+    let followupId = '';
+    await vi.waitFor(async () => {
+      const records = await application.graph.read(query(Proposal));
+      const followup = records.find(record => record.followupOfChangeId === outboundChangeId);
+      expect(followup).toMatchObject({ status: 'ready', baseContent: 'Current PR file' });
+      expect(records.find(record => record.id === proposalId)?.status).toBe('accepted');
+      followupId = followup!.id;
+    });
+    expect(publish).toHaveBeenCalledTimes(1);
+    const followupAccepted = await acceptProposal(atlas, followupId);
+    expect(followupAccepted).toMatchObject({ ok: true });
+    if (!followupAccepted.ok) throw new Error('Expected accepted follow-up');
+    const newChangeId = (followupAccepted.value as { outboundChangeId: string }).outboundChangeId;
+    expect(await publishOutboundChange(atlas, newChangeId)).toMatchObject({ ok: true });
+    expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({
+      baseProviderRevision: 'current-pr-head',
+      branchName: 'atlas/change-12345678',
+      existingPullRequestNumber: 42,
     }));
   });
 

@@ -32,3 +32,7 @@ hidden behind navigation to another Item surface.
 While a proposal is ready for review, Request changes starts a durable operation on that
 proposal. Feedback targets the reviewed revision. The previous version remains available
 while the agent works. Acceptance records the exact revision selected for delivery.
+
+After publication, Request changes on the published change creates a follow-up proposal
+against the file at the open Pull Request head. Accept & update PR records the reviewed
+version and publishes to the existing branch. The previous acceptance remains attributable.

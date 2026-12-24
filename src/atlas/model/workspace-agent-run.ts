@@ -9,9 +9,11 @@ export const RequestProposalRevisionInput = graphSchema.object({
   proposal: graphSchema.ref(ProposalReference),
   expectedRevisionId: field.id(),
   feedback: field.nonEmptyString({ trim: true }),
+  publishedChangeId: graphSchema.optional(field.id()),
 });
 
 export const RequestProposalRevisionOutput = graphSchema.object({
+  proposalId: field.id(),
   revisionId: field.id(),
 });
 

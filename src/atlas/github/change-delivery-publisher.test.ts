@@ -13,6 +13,48 @@ describe('GitHub change delivery publisher', () => {
     delete process.env.ATLAS_GITHUB_TOKEN;
   });
 
+  it.each(['open', 'advanced', 'closed'] as const)('guards PR updates when the target is %s', async state => {
+    process.env.ATLAS_GITHUB_TOKEN = 'test-token';
+    const fetcher = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const path = new URL(String(input)).pathname;
+      if (path.endsWith('/pulls/42')) return json({
+        number: 42,
+        html_url: 'https://github.com/acme/atlas/pull/42',
+        state: state === 'closed' ? 'closed' : 'open',
+        head: { ref: 'atlas/change', repo: { full_name: 'acme/atlas' }, sha: state === 'advanced' ? 'other' : 'reviewed' },
+      });
+      if (path.endsWith('/git/commits/reviewed')) return json({ tree: { sha: 'base-tree' } });
+      if (path.endsWith('/git/commits/other')) return json({ message: 'Unrelated commit' });
+      if (path.endsWith('/git/trees')) return json({ sha: 'new-tree' });
+      if (path.endsWith('/git/commits')) {
+        expect(JSON.parse(String(init?.body))).toMatchObject({ parents: ['reviewed'], tree: 'new-tree' });
+        return json({ sha: 'new-commit' });
+      }
+      if (path.endsWith('/git/refs/heads/atlas%2Fchange') && init?.method === 'PATCH') {
+        expect(JSON.parse(String(init.body))).toEqual({ sha: 'new-commit', force: false });
+        return json({});
+      }
+      throw new Error(`Unexpected GitHub request: ${path}`);
+    });
+    const result = Effect.runPromise(createGitHubChangeDeliveryPublisher(fetcher as typeof fetch).publish({
+      repository: 'acme/atlas',
+      baseRef: 'main',
+      baseProviderRevision: 'reviewed',
+      branchName: 'atlas/change',
+      existingPullRequestNumber: 42,
+      changeId: 'follow-up-1',
+      sourcePath: 'atlas/items/example.md',
+      content: 'Revised content',
+      title: 'Update example',
+    }));
+    if (state === 'open') {
+      await expect(result).resolves.toMatchObject({ providerRevision: 'new-commit', externalRef: { id: '42' } });
+    } else {
+      await expect(result).rejects.toThrow(state === 'closed' ? 'no longer open' : 'branch changed');
+    }
+    expect(fetcher.mock.calls.filter(([, init]) => init?.method === 'PATCH')).toHaveLength(state === 'open' ? 1 : 0);
+  });
+
   it('creates a branch, commit, and ready Pull Request from an exact base revision', async () => {
     process.env.ATLAS_GITHUB_TOKEN = 'test-token';
     const fetcher = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {

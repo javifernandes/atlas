@@ -98,6 +98,7 @@ export const ItemChangeProposalControl = ({
   const revisionRun = useDurableOperation(AtlasItemChangeProposalClient.domain.requestRevision);
   const [revisionFeedback, setRevisionFeedback] = useState('');
   const [requestingRevision, setRequestingRevision] = useState(false);
+  const [publishedTargetId, setPublishedTargetId] = useState<string | null>(null);
   const isRevising = revisionRun.isPending || revisionRun.isQueued || revisionRun.isRunning || revisionRun.isWaiting;
   const acceptProposal = useOperation(AtlasWorkspaceAgentClient.domain.acceptItemChangeProposal);
   const discardProposal = useOperation(AtlasWorkspaceAgentClient.domain.discardItemChangeProposal);
@@ -119,6 +120,7 @@ export const ItemChangeProposalControl = ({
   const [inboxOpen, setInboxOpen] = useState(false);
   const [changesOpen, setChangesOpen] = useState(false);
   const [publishingChangeId, setPublishingChangeId] = useState<string | null>(null);
+  const [resolvingProposal, setResolvingProposal] = useState(false);
   const [reviewProposalId, setReviewProposalId] = useState<string | null>(null);
   const [reviewMode, setReviewMode] = useState<'proposed' | 'compare' | 'raw'>('compare');
   const [instruction, setInstruction] = useState('');
@@ -303,24 +305,36 @@ export const ItemChangeProposalControl = ({
   const reviewProposal = (proposals.data ?? []).find(proposal => proposal.id === reviewProposalId);
   const [previousRevision, setPreviousRevision] = useState<{ id: string; content: string } | null>(null);
   const completedRevisionId = revisionRun.finalValue?.revisionId;
+  const completedProposalId = revisionRun.finalValue?.proposalId;
   useEffect(() => {
-    if (!completedRevisionId) return;
-    void proposals.refetch();
+    if (!completedRevisionId || !completedProposalId) return;
+    void proposals.refetch().then(result => {
+      if (result.data?.some(proposal => proposal.id === completedProposalId)) {
+        setReviewMode('compare');
+        setReviewProposalId(completedProposalId);
+        setChangesOpen(false);
+      }
+    });
     notifyAtlasAgentWorkChanged();
     setRequestingRevision(false);
+    setPublishedTargetId(null);
     setRevisionFeedback('');
-  }, [completedRevisionId, proposals.refetch]);
+  }, [completedProposalId, completedRevisionId, proposals.refetch]);
 
   const requestRevision = (event: FormEvent) => {
     event.preventDefault();
     const feedback = revisionFeedback.trim();
-    if (!reviewProposal || !feedback || isRevising) return;
+    const target = visibleOutboundChanges.find(change => change.id === publishedTargetId);
+    const proposalId = target?.proposalId ?? reviewProposal?.id;
+    const expectedRevisionId = target?.proposalRevisionId ?? reviewProposal?.currentRevisionId;
+    if (!proposalId || !expectedRevisionId || !feedback || isRevising) return;
     setError(null);
-    setPreviousRevision({ id: reviewProposal.id, content: reviewProposal.proposedContent });
+    setPreviousRevision(reviewProposal ? { id: reviewProposal.id, content: reviewProposal.proposedContent } : null);
     void revisionRun.executeAsync({
-      proposal: atlasItemChangeProposalRef(reviewProposal.id),
-      expectedRevisionId: reviewProposal.currentRevisionId,
+      proposal: atlasItemChangeProposalRef(proposalId),
+      expectedRevisionId,
       feedback,
+      ...(target ? { publishedChangeId: target.id } : {}),
     }).then(result => {
       if (!result.ok) setError(result.message);
     }).catch(cause => setError(cause instanceof Error ? cause.message : 'Could not request changes.'));
@@ -328,8 +342,10 @@ export const ItemChangeProposalControl = ({
   const resolveReviewProposal = (
     operation: typeof acceptProposal | typeof discardProposal,
   ) => {
-    if (!reviewProposal || isRevising) return;
+    if (!reviewProposal || isRevising || resolvingProposal) return;
+    const updatePullRequest = operation === acceptProposal && Boolean(reviewProposal.followupOfChangeId);
     setError(null);
+    setResolvingProposal(true);
     void operation.executeAsync({
       workspace: atlasWorkspaceRef(workspaceId),
       proposalId: reviewProposal.id,
@@ -340,6 +356,10 @@ export const ItemChangeProposalControl = ({
         return;
       }
       setReviewProposalId(null);
+      if (updatePullRequest && 'outboundChangeId' in result.value) {
+        setChangesOpen(true);
+        publishChange(String(result.value.outboundChangeId));
+      }
       void proposals.refetch();
       void outboundChanges.refetch();
       void deliveries.refetch();
@@ -347,7 +367,7 @@ export const ItemChangeProposalControl = ({
       onProposalResolved?.();
     }).catch(cause => {
       setError(cause instanceof Error ? cause.message : 'The proposal could not be resolved.');
-    });
+    }).finally(() => setResolvingProposal(false));
   };
 
   const publishChange = (outboundChangeId: string) => {
@@ -434,6 +454,7 @@ export const ItemChangeProposalControl = ({
                   const delivery = deliveries.data?.find(candidate => candidate.outboundChangeId === change.id);
                   const externalUrl = delivery?.externalUrl ?? change.pullRequestUrl;
                   const externalId = delivery?.externalId ?? change.pullRequestNumber?.toString() ?? null;
+                  const prMerged = delivery?.status === 'merged' || delivery?.status === 'applied';
                   const deliveryStatus = delivery?.status === 'merged' ? 'Merged'
                     : delivery?.status === 'applied' ? 'Applied' : delivery?.status;
                   return (
@@ -449,12 +470,29 @@ export const ItemChangeProposalControl = ({
                       </div>
                       {delivery?.error || change.publicationError ? <p className='text-[11px] leading-4 text-rose-300'>{delivery?.error ?? change.publicationError}</p> : null}
                       {change.status === 'published' && externalUrl ? (
-                        <a className='inline-flex w-fit items-center gap-1 text-xs font-medium text-emerald-300 hover:text-emerald-200' href={externalUrl} rel='noreferrer' target='_blank'>Open PR{externalId ? ` #${externalId}` : ''} <ExternalLink className='size-3' /></a>
+                        <div className='flex flex-wrap items-center gap-3'>
+                          <a className='inline-flex w-fit items-center gap-1 text-xs font-medium text-emerald-300 hover:text-emerald-200' href={externalUrl} rel='noreferrer' target='_blank'>Open PR{externalId ? ` #${externalId}` : ''} <ExternalLink className='size-3' /></a>
+                          {!prMerged ? <button className='text-xs font-medium hover:underline disabled:opacity-50' disabled={isRevising} onClick={() => {
+                            setError(null);
+                            setPublishedTargetId(change.id);
+                            setRevisionFeedback('');
+                            setReviewProposalId(null);
+                          }} type='button'>Request changes</button> : null}
+                        </div>
                       ) : change.status === 'pending-publication' || change.status === 'failed' ? (
                         <button className='inline-flex w-fit items-center gap-1 rounded-md bg-emerald-300 px-2.5 py-1.5 text-xs font-medium text-black hover:bg-emerald-200 disabled:opacity-60' disabled={publishing} onClick={() => publishChange(change.id)} type='button'>
                           {publishing ? <LoaderCircle className='size-3 animate-spin' /> : <GitPullRequest className='size-3' />}
-                          {change.status === 'failed' ? 'Retry publication' : 'Publish PR'}
+                          {change.status === 'failed' ? 'Retry publication' : change.pullRequestNumber ? `Update PR #${change.pullRequestNumber}` : 'Publish PR'}
                         </button>
+                      ) : null}
+                      {!prMerged && publishedTargetId === change.id ? (
+                        <form className='grid gap-2' onSubmit={requestRevision}>
+                          <textarea aria-label='Pull Request revision feedback' className='rounded border border-border bg-background p-2 text-xs' disabled={isRevising} maxLength={4000} onChange={event => setRevisionFeedback(event.target.value)} placeholder='What should change in this PR?' value={revisionFeedback} />
+                          <button className='justify-self-end rounded bg-foreground px-2 py-1 text-xs text-background disabled:opacity-50' disabled={isRevising || !revisionFeedback.trim()} type='submit'>
+                            {isRevising ? 'Preparing proposal…' : 'Send feedback'}
+                          </button>
+                          {revisionRun.isFailed && revisionRun.runError?.message ? <p className='text-xs text-destructive' role='alert'>{revisionRun.runError.message}</p> : null}
+                        </form>
                       ) : null}
                     </div>
                   );
@@ -531,6 +569,7 @@ export const ItemChangeProposalControl = ({
                   setReviewProposalId(proposal.id);
                   setPreviousRevision(null);
                   setRequestingRevision(false);
+                  setPublishedTargetId(null);
                   setRevisionFeedback('');
                   setReviewMode('compare');
                   setInboxOpen(false);
@@ -566,8 +605,8 @@ export const ItemChangeProposalControl = ({
                   {isRevising ? <LoaderCircle aria-hidden='true' className='size-3 motion-safe:animate-spin' /> : null}
                   <span role='status'>{isRevising ? (runStatus(revisionRun) ?? 'Sending feedback…') : 'Request changes'}</span>
                 </button>
-                <button className='ml-2 rounded-full bg-amber-300 px-3 py-1.5 text-xs font-medium text-black hover:bg-amber-200 disabled:opacity-50' disabled={isRevising} onClick={() => resolveReviewProposal(acceptProposal)} type='button'>Accept</button>
-                <button className='rounded-full px-3 py-1.5 text-xs text-rose-400 hover:bg-rose-500/10 disabled:opacity-50' disabled={isRevising} onClick={() => resolveReviewProposal(discardProposal)} type='button'>Discard</button>
+                <button className='ml-2 rounded-full bg-amber-300 px-3 py-1.5 text-xs font-medium text-black hover:bg-amber-200 disabled:opacity-50' disabled={isRevising || resolvingProposal} onClick={() => resolveReviewProposal(acceptProposal)} type='button'>{reviewProposal.followupOfChangeId ? 'Accept & update PR' : 'Accept'}</button>
+                <button className='rounded-full px-3 py-1.5 text-xs text-rose-400 hover:bg-rose-500/10 disabled:opacity-50' disabled={isRevising || resolvingProposal} onClick={() => resolveReviewProposal(discardProposal)} type='button'>Discard</button>
                 {onReviewProposal ? <button aria-label='Expand proposal review' className='ml-2 rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground' onClick={onReviewProposal} title='Expand review' type='button'><Maximize2 className='size-4' /></button> : null}
                 <button aria-label='Close proposal review' className='rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground' onClick={() => setReviewProposalId(null)} type='button'><X className='size-4' /></button>
               </div>
@@ -590,7 +629,7 @@ export const ItemChangeProposalControl = ({
                 </>
               ) : reviewMode === 'compare' ? (
                 <div className='grid min-h-full gap-5 xl:grid-cols-2'>
-                  <section className='min-w-0 rounded-xl border border-border/70 p-5'><h3 className='mb-4 text-xs font-medium uppercase tracking-wide text-muted-foreground'>Current</h3>{renderProposalContent ? renderProposalContent(reviewProposal.baseContent) : <pre className='whitespace-pre-wrap text-sm'>{reviewProposal.baseContent}</pre>}</section>
+                  <section className='min-w-0 rounded-xl border border-border/70 p-5'><h3 className='mb-4 text-xs font-medium uppercase tracking-wide text-muted-foreground'>{reviewProposal.followupOfChangeId ? 'Pull Request base' : 'Current'}</h3>{renderProposalContent ? renderProposalContent(reviewProposal.baseContent) : <pre className='whitespace-pre-wrap text-sm'>{reviewProposal.baseContent}</pre>}</section>
                   <section className='min-w-0 rounded-xl border border-amber-400/30 bg-amber-500/[0.03] p-5'><h3 className='mb-4 text-xs font-medium uppercase tracking-wide text-muted-foreground'>Proposed</h3>{renderProposalContent ? renderProposalContent(reviewProposal.proposedContent) : <pre className='whitespace-pre-wrap text-sm'>{reviewProposal.proposedContent}</pre>}</section>
                 </div>
               ) : (

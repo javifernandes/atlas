@@ -106,6 +106,7 @@ const AtlasWorkspaceProjectionRevisionSchema = defineEntitySchema(
 const AtlasItemChangeProposalSchema = defineEntitySchema('AtlasItemChangeProposal', {
   id: field.id(),
   currentRevisionId: field.id(),
+  followupOfChangeId: field.nullable(field.id()),
   workspaceId: field.id(),
   itemId: field.id(),
   baseRevision: field.nonEmptyString({ trim: true }),
@@ -127,6 +128,7 @@ const AtlasOutboundChangeSchema = defineEntitySchema('AtlasOutboundChange', {
   id: field.id(),
   workspaceId: field.id(),
   proposalId: field.id(),
+  proposalRevisionId: field.id(),
   itemId: field.id(),
   sourceId: field.nonEmptyString({ trim: true }),
   sourcePath: field.nonEmptyString({ trim: true }),
@@ -273,6 +275,7 @@ const ItemChangeProposal = defineClientEntity(AtlasItemChangeProposalSchema);
 const ItemChangeProposalReview = ItemChangeProposal.view('AtlasItemChangeProposalReview', {
   id: true,
   currentRevisionId: true,
+  followupOfChangeId: true,
   itemId: true,
   instruction: true,
   selection: true,
@@ -303,6 +306,8 @@ export const workspaceItemChangeProposalsQuery = ItemChangeProposal.all()
 const OutboundChange = defineClientEntity(AtlasOutboundChangeSchema);
 const OutboundChangeSummary = OutboundChange.view('AtlasOutboundChangeSummary', {
   id: true,
+  proposalId: true,
+  proposalRevisionId: true,
   itemId: true,
   sourcePath: true,
   repository: true,
