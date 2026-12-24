@@ -1,4 +1,6 @@
 import type { ReplicatedCollectionStorageCapability } from '@ontahi/core';
+import type { Pool } from 'pg';
+import { getAtlasGitHubRequestHeaders } from '../github/installation-client';
 
 import { loadAtlasPullRequestEvidenceObservation } from '../github/load-pull-request-evidence';
 import { createHash } from 'node:crypto';
@@ -39,6 +41,48 @@ export type AtlasWorkspaceSourceReconciler = {
   reconcile(
     input: AtlasWorkspaceSourceReconciliationInput,
   ): Promise<AtlasWorkspaceSourceReconciliationResult>;
+};
+
+export const observeImportedMergeAncestors = async (
+  pool: Pick<Pool, 'query'>,
+  workspaceId: string,
+  result: AtlasWorkspaceSourceReconciliationResult,
+  fetcher: typeof fetch = fetch,
+): Promise<AtlasWorkspaceSourceReconciliationResult> => {
+  const { rows } = await pool.query<{ source_id: string; repository: string; provider_revision: string }>(
+    `SELECT DISTINCT outbound.source_id, outbound.repository, delivery.provider_revision
+     FROM atlas_change_deliveries delivery
+     JOIN atlas_outbound_changes outbound ON outbound.id = delivery.outbound_change_id
+     WHERE delivery.workspace_id = $1 AND delivery.status = 'merged'
+       AND delivery.provider = 'github' AND delivery.mode = 'pull-request'
+       AND delivery.provider_revision IS NOT NULL`,
+    [workspaceId],
+  );
+  const sourceRevisions = await Promise.all(result.sourceRevisions.map(async revision => {
+    const repository = revision.repository;
+    if (!repository || revision.revisionKind !== 'git') return revision;
+    const candidates = rows.filter(row => row.source_id === revision.sourceId
+      && row.repository.toLowerCase() === repository.toLowerCase()
+      && row.provider_revision !== revision.revision);
+    const ancestors: string[] = [];
+    for (const candidate of candidates) {
+      try {
+        const repo = repository.split('/').map(encodeURIComponent).join('/');
+        const range = [candidate.provider_revision, revision.revision].map(encodeURIComponent).join('...');
+        const response = await fetcher(`https://api.github.com/repos/${repo}/compare/${range}`, {
+          headers: await getAtlasGitHubRequestHeaders({ repositoryFullName: repository, fetcher }),
+          signal: AbortSignal.timeout(5000),
+        });
+        if (response.ok && (await response.json()).status === 'ahead') {
+          ancestors.push(candidate.provider_revision);
+        }
+      } catch (error) {
+        console.warn('Could not verify GitHub merge ancestry', error);
+      }
+    }
+    return { ...revision, mergeAncestors: ancestors };
+  }));
+  return { ...result, sourceRevisions };
 };
 
 export const reconcileAtlasWorkspaceSources = async (input: {

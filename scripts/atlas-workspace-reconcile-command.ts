@@ -9,6 +9,7 @@ import {
 import { atlasWorkspaceRef } from '../src/atlas/model/workspace-administration';
 import {
   ATLAS_WORKSPACE_SOURCE_RECONCILIATION_RESOURCE,
+  observeImportedMergeAncestors,
   reconcileAtlasWorkspaceSources,
   type AtlasWorkspaceSourceReconciliationInput,
 } from '../src/atlas/workspace/workspace-source-reconciliation';
@@ -66,8 +67,9 @@ export const runWorkspaceReconciliation = async (
           [
             ATLAS_WORKSPACE_SOURCE_RECONCILIATION_RESOURCE,
             {
-              reconcile: ({ sources }: AtlasWorkspaceSourceReconciliationInput) =>
-                reconcileAtlasWorkspaceSources({ repoRoot, sources, ...prepared }),
+              reconcile: async ({ sources }: AtlasWorkspaceSourceReconciliationInput) =>
+                observeImportedMergeAncestors(pool, workspace.id,
+                  await reconcileAtlasWorkspaceSources({ repoRoot, sources, ...prepared })),
             },
           ],
         ]),

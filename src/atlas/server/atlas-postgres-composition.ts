@@ -9,7 +9,7 @@ import {
   createAtlasWorkspaceModelProviderResolver,
 } from './model-provider';
 import { createAtlasSecretStore } from './secret-store';
-import { reconcileAtlasWorkspaceSources } from '../workspace/workspace-source-reconciliation';
+import { observeImportedMergeAncestors, reconcileAtlasWorkspaceSources } from '../workspace/workspace-source-reconciliation';
 import { createAtlasAgentRuntime, isAtlasAgentWorkspaceEnabled } from './agent-provider';
 import { createGitHubChangeDeliveryPublisher } from '../github/change-delivery-publisher';
 
@@ -43,8 +43,9 @@ export const createAtlasPostgresComposition = (input: {
       secretStore: createAtlasSecretStore(),
     }),
     pool: input.pool,
-    reconcileWorkspaceSources: ({ sources }, activeStorage) =>
-      reconcileAtlasWorkspaceSources({ activeStorage, repoRoot, sources }),
+    reconcileWorkspaceSources: async ({ workspaceId, sources }, activeStorage) =>
+      observeImportedMergeAncestors(input.pool, workspaceId,
+        await reconcileAtlasWorkspaceSources({ activeStorage, repoRoot, sources })),
     loadProjection: async (request, baseline, reconciliationObserver, activeStorage) => {
       if (request.webhook) {
         input.invalidateRepository?.(request.webhook.repositoryFullName);
