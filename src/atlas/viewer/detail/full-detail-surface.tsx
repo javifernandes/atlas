@@ -1192,6 +1192,7 @@ const ConnectedFullDetailSurface = (props: FullDetailSurfaceProps) => {
         void acceptProposal.executeAsync({
           workspace: atlasWorkspaceRef(props.workspaceId!),
           proposalId: readyProposal.id,
+          expectedRevisionId: readyProposal.currentRevisionId,
         }).then(result => {
           if (result.ok) {
             void proposalQuery.refetch();
@@ -1203,6 +1204,7 @@ const ConnectedFullDetailSurface = (props: FullDetailSurfaceProps) => {
         void discardProposal.executeAsync({
           workspace: atlasWorkspaceRef(props.workspaceId!),
           proposalId: readyProposal.id,
+          expectedRevisionId: readyProposal.currentRevisionId,
         }).then(result => {
           if (result.ok) void proposalQuery.refetch();
         });

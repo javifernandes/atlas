@@ -10,6 +10,7 @@ supports:
 relatedPlans:
   - plans/backlog/103-workstream-atlas-assisted-editing.md
   - plans/current/157-atlas-editing-and-git-write-back.md
+  - plans/current/169-iterative-proposal-review.md
 ---
 
 Proposal Review UX is the human checkpoint around LLM-suggested atlas edits.
@@ -27,3 +28,7 @@ observation can advance the accepted Git-backed Source lineage.
 The normal Item inspector and Full Detail share this publication control. Accepting must
 immediately reveal durable accepted-change history and its Publish action; publication state is not
 hidden behind navigation to another Item surface.
+
+While a proposal is ready for review, Request changes starts a durable operation on that
+proposal. Feedback targets the reviewed revision. The previous version remains available
+while the agent works. Acceptance records the exact revision selected for delivery.

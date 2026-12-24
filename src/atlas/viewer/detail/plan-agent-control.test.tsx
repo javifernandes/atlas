@@ -227,10 +227,12 @@ describe('ItemChangeProposalControl', () => {
   });
 
   it('opens a compact inbox and reviews a proposal without leaving the Item', async () => {
-    useDurableOperation.mockReturnValue(idleRun());
+    const run = idleRun();
+    useDurableOperation.mockReturnValue(run);
     useGraphQuery.mockReturnValue({
       data: [{
         id: 'proposal-1',
+        currentRevisionId: 'revision-1',
         anchorKey: 'markdown:paragraph-2',
         anchorMetadataJson: '{}',
         anchorType: 'block',
@@ -266,10 +268,20 @@ describe('ItemChangeProposalControl', () => {
     expect(screen.getByText('Current content')).toBeInTheDocument();
     expect(screen.getByText('Proposed content')).toBeInTheDocument();
 
+    await userEvent.click(screen.getByRole('button', { name: 'Request changes' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Revision feedback' }), 'Keep the example.');
+    await userEvent.click(screen.getByRole('button', { name: 'Send feedback' }));
+    expect(run.executeAsync).toHaveBeenCalledWith({
+      proposal: expect.objectContaining({ locator: { id: 'proposal-1' } }),
+      expectedRevisionId: 'revision-1',
+      feedback: 'Keep the example.',
+    });
+
     await userEvent.click(screen.getByRole('button', { name: 'Accept' }));
     expect(executeOperation).toHaveBeenCalledWith({
       workspace: expect.objectContaining({ locator: { id: 'workspace-1' } }),
       proposalId: 'proposal-1',
+      expectedRevisionId: 'revision-1',
     });
     expect(refetchProposals).toHaveBeenCalled();
   });

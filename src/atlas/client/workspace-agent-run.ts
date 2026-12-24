@@ -11,7 +11,35 @@ import {
   AtlasWorkspaceDiscardItemChangeProposalOutputSchema,
   AtlasWorkspacePublishOutboundChangeInputSchema,
   AtlasWorkspacePublishOutboundChangeOutputSchema,
+  RequestProposalRevisionInput,
+  RequestProposalRevisionOutput,
+  requestProposalRevisionTaskId,
 } from '../model/workspace-agent-run';
+
+export const AtlasItemChangeProposalClient = defineClientEntity('AtlasItemChangeProposal', {
+  domainOperations: {
+    requestRevision: defineClientDomainOperation({
+      authority: 'server',
+      exposure: 'bridge',
+      bridge: {},
+      receiver: {
+        kind: 'input',
+        path: 'proposal',
+        entityName: 'AtlasItemChangeProposal',
+        participant: 'ref',
+        requirement: 'portable',
+        source: 'declaration',
+      },
+      input: RequestProposalRevisionInput,
+      output: RequestProposalRevisionOutput,
+      durable: {
+        runtime: 'in-process',
+        taskId: requestProposalRevisionTaskId,
+        finalOutput: RequestProposalRevisionOutput,
+      },
+    }),
+  },
+});
 
 export const AtlasWorkspaceAgentClient = defineClientEntity('AtlasWorkspace', {
   domainOperations: {

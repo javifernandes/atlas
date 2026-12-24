@@ -105,6 +105,7 @@ const AtlasWorkspaceProjectionRevisionSchema = defineEntitySchema(
 
 const AtlasItemChangeProposalSchema = defineEntitySchema('AtlasItemChangeProposal', {
   id: field.id(),
+  currentRevisionId: field.id(),
   workspaceId: field.id(),
   itemId: field.id(),
   baseRevision: field.nonEmptyString({ trim: true }),
@@ -271,6 +272,7 @@ export const workspaceProjectionRevisionQuery = ProjectionRevision.all()
 const ItemChangeProposal = defineClientEntity(AtlasItemChangeProposalSchema);
 const ItemChangeProposalReview = ItemChangeProposal.view('AtlasItemChangeProposalReview', {
   id: true,
+  currentRevisionId: true,
   itemId: true,
   instruction: true,
   selection: true,
