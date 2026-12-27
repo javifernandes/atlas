@@ -224,11 +224,12 @@ const FullDetailSurfaceContent = ({
       nodesBySemanticId,
       onOpenFull,
       sourceNode: node,
+      workspaceSlug,
     }),
-    [node, nodesById, nodesByPath, nodesBySemanticId, onOpenFull],
+    [node, nodesById, nodesByPath, nodesBySemanticId, onOpenFull, workspaceSlug],
   );
   const proposedMarkdownContext = useMemo<MarkdownRenderContext | null>(
-    () => proposedNode ? { ...markdownContext, sourceNode: proposedNode } : null,
+    () => proposedNode ? { ...markdownContext, sourceNode: proposedNode, workspaceSlug: undefined } : null,
     [markdownContext, proposedNode],
   );
 
@@ -556,14 +557,18 @@ const FullDetailSurfaceContent = ({
                   itemId={node.id}
                   onProposalResolved={onProposalResolved}
                   onReviewProposal={() => setProposalReviewMode('proposed')}
-                  renderProposalContent={content => {
+                  renderProposalContent={(content, comparison) => {
                     const proposalNode = { ...node, markdown: content };
                     const proposalDocument = parseMarkdownDocument(proposalNode);
 
                     return renderMarkdownBody(proposalDocument.body, {
                       ...markdownContext,
+                      workspaceSlug: undefined,
                       sourceNode: proposalNode,
-                    });
+                    }, comparison ? {
+                      otherBody: parseMarkdownDocument({ ...node, markdown: comparison.content }).body,
+                      side: comparison.side,
+                    } : undefined);
                   }}
                   selectionRootRef={contentScrollRef}
                   workspaceId={workspaceId}
@@ -689,11 +694,15 @@ const FullDetailSurfaceContent = ({
                 <div className='grid gap-5 xl:grid-cols-2'>
                   <section className='min-w-0 rounded-xl border border-border/70 bg-background p-5'>
                     <h3 className='mb-4 text-xs font-medium uppercase tracking-wide text-muted-foreground'>Current</h3>
-                    {renderMarkdownBody(parsedDocument.body, markdownContext)}
+                    {renderMarkdownBody(parsedDocument.body, { ...markdownContext, workspaceSlug: undefined }, {
+                      otherBody: proposedDocument.body, side: 'removed',
+                    })}
                   </section>
-                  <section className='min-w-0 rounded-xl border border-amber-400/30 bg-amber-500/[0.03] p-5'>
+                  <section className='min-w-0 rounded-xl border border-border/70 bg-background p-5'>
                     <h3 className='mb-4 text-xs font-medium uppercase tracking-wide text-muted-foreground'>Proposed</h3>
-                    {renderMarkdownBody(proposedDocument.body, proposedMarkdownContext)}
+                    {renderMarkdownBody(proposedDocument.body, proposedMarkdownContext, {
+                      otherBody: parsedDocument.body, side: 'added',
+                    })}
                   </section>
                 </div>
               ) : (

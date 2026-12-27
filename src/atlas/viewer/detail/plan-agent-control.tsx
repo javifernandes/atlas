@@ -17,7 +17,7 @@ import { atlasItemChangeProposalRef } from '@/atlas/model/workspace-agent-run';
 import { atlasWorkspaceRef } from '@/atlas/model/workspace-administration';
 import { changeDeliveriesQuery, itemChangeProposalsQuery, outboundChangesQuery } from '@/atlas/workspace/workspace-client-query';
 import { ContentChangeDiff } from './content-change-diff';
-import { notifyAtlasAgentWorkChanged } from '../agent-work-events';
+import { atlasProposalReviewEvent, notifyAtlasAgentWorkChanged } from '../agent-work-events';
 
 type SelectionPrompt = {
   text: string;
@@ -90,7 +90,7 @@ export const ItemChangeProposalControl = ({
   itemId: string;
   onProposalResolved?: () => void;
   onReviewProposal?: () => void;
-  renderProposalContent?: (content: string) => ReactNode;
+  renderProposalContent?: (content: string, comparison?: { content: string; side: 'added' | 'removed' }) => ReactNode;
   selectionRootRef?: RefObject<HTMLElement | null>;
   workspaceId: string;
 }) => {
@@ -131,6 +131,23 @@ export const ItemChangeProposalControl = ({
   const [composerPosition, setComposerPosition] = useState<Pick<SelectionPrompt, 'left' | 'top'> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const status = runStatus(run);
+  useEffect(() => {
+    const review = (event: Event) => {
+      if (!(event instanceof CustomEvent) || !event.detail) return;
+      const target = event.detail;
+      if (target.workspaceId !== workspaceId || target.itemId !== itemId || typeof target.proposalId !== 'string') return;
+      void proposals.refetch().then(result => {
+        if (!result.data?.some(proposal => proposal.id === target.proposalId)) return;
+        setError(null);
+        setReviewMode('compare');
+        setReviewProposalId(target.proposalId);
+        setInboxOpen(false);
+        setChangesOpen(false);
+      });
+    };
+    globalThis.addEventListener(atlasProposalReviewEvent, review);
+    return () => globalThis.removeEventListener(atlasProposalReviewEvent, review);
+  }, [itemId, proposals.refetch, workspaceId]);
   const isActive = run.isPending || run.isQueued || run.isRunning || run.isWaiting;
   const buttonLabel = readyProposal || (run.isCompleted && run.finalValue?.proposedContent)
     ? 'Review proposal'
@@ -629,8 +646,8 @@ export const ItemChangeProposalControl = ({
                 </>
               ) : reviewMode === 'compare' ? (
                 <div className='grid min-h-full gap-5 xl:grid-cols-2'>
-                  <section className='min-w-0 rounded-xl border border-border/70 p-5'><h3 className='mb-4 text-xs font-medium uppercase tracking-wide text-muted-foreground'>{reviewProposal.followupOfChangeId ? 'Pull Request base' : 'Current'}</h3>{renderProposalContent ? renderProposalContent(reviewProposal.baseContent) : <pre className='whitespace-pre-wrap text-sm'>{reviewProposal.baseContent}</pre>}</section>
-                  <section className='min-w-0 rounded-xl border border-amber-400/30 bg-amber-500/[0.03] p-5'><h3 className='mb-4 text-xs font-medium uppercase tracking-wide text-muted-foreground'>Proposed</h3>{renderProposalContent ? renderProposalContent(reviewProposal.proposedContent) : <pre className='whitespace-pre-wrap text-sm'>{reviewProposal.proposedContent}</pre>}</section>
+                  <section className='min-w-0 rounded-xl border border-border/70 p-5'><h3 className='mb-4 text-xs font-medium uppercase tracking-wide text-muted-foreground'>{reviewProposal.followupOfChangeId ? 'Pull Request base' : 'Current'}</h3>{renderProposalContent ? renderProposalContent(reviewProposal.baseContent, { content: reviewProposal.proposedContent, side: 'removed' }) : <pre className='whitespace-pre-wrap text-sm'>{reviewProposal.baseContent}</pre>}</section>
+                  <section className='min-w-0 rounded-xl border border-border/70 p-5'><h3 className='mb-4 text-xs font-medium uppercase tracking-wide text-muted-foreground'>Proposed</h3>{renderProposalContent ? renderProposalContent(reviewProposal.proposedContent, { content: reviewProposal.baseContent, side: 'added' }) : <pre className='whitespace-pre-wrap text-sm'>{reviewProposal.proposedContent}</pre>}</section>
                 </div>
               ) : (
                 <article className='mx-auto grid max-w-4xl gap-5'>{renderProposalContent ? renderProposalContent(reviewProposal.proposedContent) : <pre className='whitespace-pre-wrap text-sm'>{reviewProposal.proposedContent}</pre>}</article>

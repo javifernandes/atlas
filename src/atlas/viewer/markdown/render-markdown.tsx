@@ -8,6 +8,9 @@ import { getItemKindSectionPresentation } from '@/atlas/viewer/item-kind-present
 import { PlanIdBadge } from '@/atlas/viewer/plan-title';
 import { cn } from '@/lib/classes';
 import { HighlightedCodeBlock } from './highlighted-code-block';
+import { readPendingAssertion } from '@/atlas/model/semantic-assertion';
+import { SemanticAssertion } from './semantic-assertion';
+import { changedMarkdownLines } from '../detail/content-change-diff';
 import {
   getMarkdownHeadingId,
   getMarkdownHeadingLabel,
@@ -367,13 +370,29 @@ const isMarkdownTableSeparator = (line: string) => {
 const isMarkdownTableStart = (lines: string[], index: number) =>
   isMarkdownTableRow(lines[index] ?? '') && isMarkdownTableSeparator(lines[index + 1] ?? '');
 
-export const renderMarkdownBody = (body: string, context: MarkdownRenderContext) => {
+export type MarkdownComparison = { otherBody: string; side: 'added' | 'removed' };
+
+export const renderMarkdownBody = (body: string, context: MarkdownRenderContext, comparison?: MarkdownComparison) => {
   context = { ...context, renderedInferredTargetIds: new Set<string>() };
   const lines = body.trim().split('\n');
   const blocks: ReactNode[] = [];
+  const changedBlocks = new Set<number>();
+  const changedLines = comparison ? changedMarkdownLines(body, comparison.otherBody, comparison.side) : null;
   let index = 0;
 
   while (index < lines.length) {
+    const start = index;
+    const pushBlock = (block: ReactNode) => {
+      if (changedLines) {
+        for (let lineIndex = start; lineIndex < Math.max(start + 1, index); lineIndex += 1) {
+          if (changedLines.has(lineIndex)) {
+            changedBlocks.add(blocks.length);
+            break;
+          }
+        }
+      }
+      blocks.push(block);
+    };
     const line = lines[index] ?? '';
     const trimmed = line.trim();
 
@@ -393,7 +412,12 @@ export const renderMarkdownBody = (body: string, context: MarkdownRenderContext)
       }
 
       index += 1;
-      blocks.push(
+      const assertion = language === 'atlas-assertion' ? readPendingAssertion(codeLines.join('\n')) : null;
+      if (assertion) {
+        pushBlock(<SemanticAssertion key={JSON.stringify([context.workspaceSlug, context.sourceNode.id, index, assertion])} assertion={assertion} workspace={context.workspaceSlug} nodeId={context.sourceNode.id} />);
+        continue;
+      }
+      pushBlock(
         <HighlightedCodeBlock
           key={`code-block-${index}`}
           code={codeLines.join('\n')}
@@ -410,7 +434,7 @@ export const renderMarkdownBody = (body: string, context: MarkdownRenderContext)
       const content = heading[2] ?? '';
       const HeadingTag = level === 2 ? 'h3' : 'h4';
 
-      blocks.push(
+      pushBlock(
         <HeadingTag
           key={`heading-${index}`}
           id={getMarkdownHeadingId(index, content)}
@@ -430,7 +454,7 @@ export const renderMarkdownBody = (body: string, context: MarkdownRenderContext)
       );
 
       if (level === 2 && sectionPresentation === 'entity-behavior') {
-        blocks.push(
+        pushBlock(
           <EntityBehaviorViews key={`entity-behavior-${index}`} context={context} />,
         );
       }
@@ -457,7 +481,7 @@ export const renderMarkdownBody = (body: string, context: MarkdownRenderContext)
         const label = alertLabel(alert[1] ?? 'NOTE');
         const content = quoteLines.slice(1).join(' ').trim();
 
-        blocks.push(
+        pushBlock(
           <aside
             key={`alert-${index}`}
             className={cn(
@@ -475,7 +499,7 @@ export const renderMarkdownBody = (body: string, context: MarkdownRenderContext)
         continue;
       }
 
-      blocks.push(
+      pushBlock(
         <blockquote
           key={`quote-${index}`}
           className='border-l-2 border-sky-400/60 bg-background/45 px-3 py-2 text-sm leading-6 text-muted-foreground'
@@ -515,7 +539,7 @@ export const renderMarkdownBody = (body: string, context: MarkdownRenderContext)
         break;
       }
 
-      blocks.push(
+      pushBlock(
         <div
           key={`checklist-${index}`}
           className='grid gap-2.5 rounded-md border border-border/70 bg-background/35 px-4 py-3'
@@ -555,7 +579,7 @@ export const renderMarkdownBody = (body: string, context: MarkdownRenderContext)
         index += 1;
       }
 
-      blocks.push(
+      pushBlock(
         <div
           key={`table-${index}`}
           className='my-6 overflow-hidden rounded-xl bg-muted/[0.08]'
@@ -644,7 +668,7 @@ export const renderMarkdownBody = (body: string, context: MarkdownRenderContext)
           ))}
         </ul>
       );
-      blocks.push(renderList(items, `list-${index}`));
+      pushBlock(renderList(items, `list-${index}`));
       continue;
     }
 
@@ -675,7 +699,7 @@ export const renderMarkdownBody = (body: string, context: MarkdownRenderContext)
         break;
       }
 
-      blocks.push(
+      pushBlock(
         <ol
           key={`ordered-list-${index}`}
           className='grid list-decimal gap-2.5 pl-9 text-[15px] text-muted-foreground marker:font-mono marker:font-semibold marker:text-sky-300'
@@ -692,7 +716,7 @@ export const renderMarkdownBody = (body: string, context: MarkdownRenderContext)
     }
 
     if (/^---+$/.test(trimmed)) {
-      blocks.push(<hr key={`rule-${index}`} className='border-border/70' />);
+      pushBlock(<hr key={`rule-${index}`} className='border-border/70' />);
       index += 1;
       continue;
     }
@@ -715,7 +739,7 @@ export const renderMarkdownBody = (body: string, context: MarkdownRenderContext)
       index += 1;
     }
 
-    blocks.push(
+    pushBlock(
       <p
         key={`paragraph-${index}`}
         className='max-w-[76ch] text-[15px] leading-7 text-muted-foreground'
@@ -728,14 +752,26 @@ export const renderMarkdownBody = (body: string, context: MarkdownRenderContext)
   return blocks.length > 0
     ? blocks.map((block, blockIndex) => {
         const blockKey = String(isValidElement(block) ? block.key : blockIndex);
+        const change = changedBlocks.has(blockIndex) ? comparison?.side : undefined;
 
         return (
           <div
             className='relative rounded-sm border-l-2 border-transparent pl-2 transition-colors data-[agent-proposals]:border-amber-400/45 data-[agent-proposals]:bg-amber-500/[0.025] after:absolute after:-right-2 after:top-1 after:hidden after:size-4 after:place-items-center after:rounded-full after:bg-amber-400 after:text-[9px] after:font-semibold after:text-black after:content-[attr(data-agent-proposals)] data-[agent-proposals]:after:grid'
             data-atlas-block-id={`markdown:${blockKey}`}
+            data-review-change={change}
             key={`anchored-${blockKey}`}
           >
-            {block}
+            {change ? (
+              <div className={cn(
+                'rounded-md border-l-2 px-3 py-2',
+                change === 'added' ? 'border-emerald-500 bg-emerald-500/10' : 'border-rose-500 bg-rose-500/10',
+              )}>
+                <span className={cn('block text-xs font-semibold', change === 'added' ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300')}>
+                  {change === 'added' ? '+ Added' : '− Removed'}
+                </span>
+                {block}
+              </div>
+            ) : block}
           </div>
         );
       })

@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AgentWorkControl } from './agent-work-control';
+import { reportAtlasLocalAgentRun } from './agent-work-events';
 
 const useGraphQuery = vi.hoisted(() => vi.fn());
 vi.mock('@ontahi/react/graph', () => ({ useGraphQuery }));
@@ -15,6 +16,20 @@ const queryResult = (data: unknown[]) => ({
 
 describe('AgentWorkControl', () => {
   beforeEach(() => useGraphQuery.mockReset());
+
+  it('shows active documentation work only for the current workspace', async () => {
+    useGraphQuery.mockReturnValue(queryResult([]));
+    render(<AgentWorkControl onOpenItem={vi.fn()} resolveItemLabel={() => 'Linearization'} workspaceId='wollok' />);
+    const run = { id: 'active', workspaceId: 'wollok', itemId: 'linearization', label: 'Preparing documentation proposal…' };
+    act(() => {
+      reportAtlasLocalAgentRun({ ...run, workspaceId: 'other' }, true);
+      reportAtlasLocalAgentRun(run, true);
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Agent activity, 1 working' }));
+    expect(screen.getByRole('region', { name: 'In progress' })).toHaveTextContent(run.label);
+    act(() => reportAtlasLocalAgentRun(run, false));
+    expect(screen.queryByRole('region', { name: 'In progress' })).not.toBeInTheDocument();
+  });
 
   it('aggregates reviewable work and opens its Item', async () => {
     useGraphQuery.mockImplementation((_query, options?: { queryKey: string[] }) =>

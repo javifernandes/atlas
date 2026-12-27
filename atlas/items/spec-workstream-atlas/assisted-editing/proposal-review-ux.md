@@ -36,3 +36,7 @@ while the agent works. Acceptance records the exact revision selected for delive
 After publication, Request changes on the published change creates a follow-up proposal
 against the file at the open Pull Request head. Accept & update PR records the reviewed
 version and publishes to the existing branch. The previous acceptance remains attributable.
+
+A source-backed semantic assertion can record a Workspace reviewer's decision and rationale.
+The decision can launch a documentation proposal that carries the rationale and evidence into
+the usual review flow. Rich Compare marks changed Markdown blocks in their rendered context.

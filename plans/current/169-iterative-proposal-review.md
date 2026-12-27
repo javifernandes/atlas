@@ -118,6 +118,16 @@ available with its error. Request fresh changes when the PR head has advanced.
 
 ## Slice 2 — Pending semantic assertions
 
+First pilot: render a source-backed `atlas-assertion` block with an implementation observation,
+a pinned evidence link, and a semantic review question. Validate the presentation in Linearization
+before introducing workspace-owned assertion decisions or agent-authored assertions.
+
+Decision pilot: an owner or collaborator can record whether the observed behavior is part of
+the language contract or left to implementations. The record binds the decision, rationale,
+reviewer and timestamp to the exact published assertion text, question and evidence within
+the workspace. The card can start a documentation proposal with the saved decision, reason,
+and evidence as context, then open that exact proposal in the usual diff review.
+
 - Define an agent output contract for a proposed assertion with a stable Item or fragment
   reference, statement, pinned evidence, and a review question.
 - Preview the assertions alongside the content diff. Accepting the edit can register the
