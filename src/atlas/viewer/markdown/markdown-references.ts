@@ -7,6 +7,7 @@ export type MarkdownRenderContext = {
   onOpenFull: (nodeId: string) => void;
   renderedInferredTargetIds?: Set<string>;
   sourceNode: PlanWorkstreamNode;
+  workspaceSlug?: string;
 };
 
 const normalizeMarkdownPath = (value: string) => {

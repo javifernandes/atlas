@@ -855,7 +855,7 @@ export const PlanWorkstreamExplorer = ({
 
       <div className='pointer-events-none absolute inset-x-0 top-0 z-20 h-36 bg-gradient-to-b from-background/95 via-background/55 to-transparent' />
 
-      <div className='pointer-events-auto absolute left-1/2 top-4 z-40 flex -translate-x-1/2 gap-1 rounded-lg border border-border/70 bg-background/78 p-1.5 shadow-lg backdrop-blur-xl'>
+      <div className='pointer-events-auto absolute left-1/2 top-4 z-[60] flex -translate-x-1/2 gap-1 rounded-lg border border-border/70 bg-background/78 p-1.5 shadow-lg backdrop-blur-xl'>
         {(
           [
             { icon: Network, label: 'Map', value: 'map' },
@@ -959,6 +959,7 @@ export const PlanWorkstreamExplorer = ({
               : []
           }
           workspaceId={workspaceId}
+          workspaceSlug={workspaceSlug}
         />
       ) : null}
 

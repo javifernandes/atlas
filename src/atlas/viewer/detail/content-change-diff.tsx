@@ -4,7 +4,7 @@ type ContentDiffLine =
   | { kind: 'same' | 'added' | 'removed'; text: string }
   | { kind: 'collapsed'; count: number };
 
-export const buildContentDiff = (before: string, after: string): ContentDiffLine[] => {
+const compareContentLines = (before: string, after: string) => {
   const left = before.split('\n');
   const right = after.split('\n');
   const width = right.length + 1;
@@ -21,7 +21,7 @@ export const buildContentDiff = (before: string, after: string): ContentDiffLine
     }
   }
 
-  const lines: ContentDiffLine[] = [];
+  const lines: Array<Exclude<ContentDiffLine, { kind: 'collapsed' }>> = [];
   let leftIndex = 0;
   let rightIndex = 0;
   while (leftIndex < left.length || rightIndex < right.length) {
@@ -42,6 +42,28 @@ export const buildContentDiff = (before: string, after: string): ContentDiffLine
     }
   }
 
+  return lines;
+};
+
+export const changedMarkdownLines = (body: string, other: string, side: 'added' | 'removed') => {
+  const current = body.trim();
+  const comparison = other.trim();
+  const changed = new Set<number>();
+  if (current === comparison) return changed;
+  // Bound the allocation for very large documents in rich review.
+  if ((current.split('\n').length + 1) * (comparison.split('\n').length + 1) > 4_000_000) return changed;
+  let lineNumber = 0;
+  const lines = side === 'added' ? compareContentLines(comparison, current) : compareContentLines(current, comparison);
+  for (const line of lines) {
+    if (line.kind !== 'same' && line.kind !== side) continue;
+    if (line.kind === side && line.text.trim()) changed.add(lineNumber);
+    lineNumber += 1;
+  }
+  return changed;
+};
+
+export const buildContentDiff = (before: string, after: string): ContentDiffLine[] => {
+  const lines = compareContentLines(before, after);
   const compact: ContentDiffLine[] = [];
   for (let index = 0; index < lines.length;) {
     if (lines[index]?.kind !== 'same') {

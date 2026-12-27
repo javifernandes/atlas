@@ -19,7 +19,7 @@ import {
   workspaceOutboundChangesQuery,
 } from '@/atlas/workspace/workspace-client-query';
 import { cn } from '@/lib/classes';
-import { atlasAgentWorkChangedEvent } from './agent-work-events';
+import { atlasAgentWorkChangedEvent, atlasLocalAgentRunEvent, type AtlasLocalAgentRun } from './agent-work-events';
 
 type AgentWorkControlProps = {
   onOpenItem: (itemId: string) => void;
@@ -43,6 +43,7 @@ export const AgentWorkControl = ({
   workspaceId,
 }: AgentWorkControlProps) => {
   const [open, setOpen] = useState(false);
+  const [localRuns, setLocalRuns] = useState<AtlasLocalAgentRun[]>([]);
   const proposals = useGraphQuery(workspaceItemChangeProposalsQuery, {
     queryKey: ['AtlasItemChangeProposal', 'agent-work', workspaceId],
   });
@@ -71,6 +72,19 @@ export const AgentWorkControl = ({
     };
   }, [refresh]);
 
+  useEffect(() => {
+    const trackRun = (event: Event) => {
+      const { run, active } = (event as CustomEvent<{ run: AtlasLocalAgentRun; active: boolean }>).detail;
+      if (run.workspaceId !== workspaceId) return;
+      setLocalRuns(current => {
+        const others = current.filter(candidate => candidate.id !== run.id);
+        return active ? [...others, run] : others;
+      });
+    };
+    globalThis.addEventListener(atlasLocalAgentRunEvent, trackRun);
+    return () => globalThis.removeEventListener(atlasLocalAgentRunEvent, trackRun);
+  }, [workspaceId]);
+
   const pendingChanges = useMemo(
     () => (outboundChanges.data ?? []).filter(change =>
       ['pending-publication', 'publishing', 'failed'].includes(change.status)),
@@ -87,7 +101,8 @@ export const AgentWorkControl = ({
       change.status === 'published' && !deliveredChangeIds.has(change.id)).slice(0, 8);
   }, [deliveries.data, outboundChanges.data]);
   const attentionCount = (proposals.data?.length ?? 0) + pendingChanges.length;
-  const isWorking = pendingChanges.some(change => change.status === 'publishing');
+  const activeRuns = localRuns.filter(run => run.workspaceId === workspaceId);
+  const isWorking = activeRuns.length > 0 || pendingChanges.some(change => change.status === 'publishing');
   const hasFailures = pendingChanges.some(change => change.status === 'failed') ||
     recentDeliveries.some(delivery => delivery.status === 'failed');
 
@@ -100,7 +115,7 @@ export const AgentWorkControl = ({
     <div className='relative border-l border-border/60 pl-1.5'>
       <button
         aria-expanded={open}
-        aria-label={`Agent activity${attentionCount > 0 ? `, ${attentionCount} needing attention` : ''}`}
+        aria-label={`Agent activity${activeRuns.length ? `, ${activeRuns.length} working` : ''}${attentionCount > 0 ? `, ${attentionCount} needing attention` : ''}`}
         className={cn(
           'relative grid h-9 min-w-10 place-items-center rounded-md px-2 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground',
           open && 'bg-primary/12 text-foreground ring-1 ring-primary/35',
@@ -141,6 +156,20 @@ export const AgentWorkControl = ({
           </header>
 
           <div className='min-h-0 flex-1 space-y-5 overflow-y-auto p-3'>
+            {activeRuns.length > 0 ? (
+              <section aria-label='In progress'>
+                <p className='mb-1.5 px-1 text-xs font-medium text-muted-foreground'>In progress</p>
+                {activeRuns.map(run => (
+                  <div key={run.id} className='flex items-center gap-2 rounded-xl px-2.5 py-2'>
+                    <LoaderCircle aria-hidden='true' className='size-3.5 shrink-0 text-emerald-300 motion-safe:animate-spin' />
+                    <div className='min-w-0'>
+                      <p className='truncate text-xs font-medium'>{resolveItemLabel(run.itemId)}</p>
+                      <p className='text-[11px] text-muted-foreground'>{run.label}</p>
+                    </div>
+                  </div>
+                ))}
+              </section>
+            ) : null}
             {(proposals.data?.length ?? 0) > 0 ? (
               <div>
                 <p className='mb-1.5 px-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground'>Ready to review · {proposals.data?.length}</p>
@@ -213,7 +242,7 @@ export const AgentWorkControl = ({
               </div>
             ) : null}
 
-            {attentionCount === 0 && recentDeliveries.length === 0 && recentPublishedChanges.length === 0 ? (
+            {activeRuns.length === 0 && attentionCount === 0 && recentDeliveries.length === 0 && recentPublishedChanges.length === 0 ? (
               <div className='grid place-items-center gap-2 py-10 text-center'>
                 <span className='grid size-10 place-items-center rounded-full bg-muted/50'><Bot className='size-4 text-muted-foreground' /></span>
                 <div><p className='text-sm text-foreground'>No agent work yet</p><p className='mt-1 text-xs text-muted-foreground'>Suggestions and deliveries will stay visible here.</p></div>

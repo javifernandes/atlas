@@ -267,7 +267,7 @@ export const atlasItemChangeProposalReadPolicy = {
   entity: AtlasItemChangeProposal,
   modes: ['run'],
   cardinalities: ['many'],
-  maxLimit: 20,
+  maxLimit: 50,
   fields: {
     id: { select: true, order: true },
     workspaceId: { select: true },
@@ -295,7 +295,7 @@ export const atlasOutboundChangeReadPolicy = {
   entity: AtlasOutboundChange,
   modes: ['run'],
   cardinalities: ['many'],
-  maxLimit: 20,
+  maxLimit: 50,
   fields: {
     id: { select: true, order: true },
     workspaceId: { select: true },
@@ -308,7 +308,7 @@ export const atlasOutboundChangeReadPolicy = {
     baseProviderRevision: { select: true },
     status: { select: true, filter: ['eq'] },
     createdAt: { select: true, order: true },
-    updatedAt: { select: true },
+    updatedAt: { select: true, order: true },
     branchName: { select: true },
     commitSha: { select: true },
     pullRequestNumber: { select: true },
@@ -338,7 +338,7 @@ export const atlasChangeDeliveryReadPolicy = {
     metadataJson: { select: true },
     error: { select: true },
     createdAt: { select: true, order: true },
-    updatedAt: { select: true },
+    updatedAt: { select: true, order: true },
   },
   scope: changeDeliveryScope,
 } satisfies GraphReadPolicy<typeof AtlasChangeDelivery, AtlasRuntimeAuthority>;

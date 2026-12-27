@@ -119,6 +119,7 @@ export const SelectionPanel = ({
   outgoing,
   semanticSignals,
   workspaceId,
+  workspaceSlug,
 }: {
   incoming: PlanWorkstreamEdge[];
   node: PlanWorkstreamNode;
@@ -131,6 +132,7 @@ export const SelectionPanel = ({
   outgoing: PlanWorkstreamEdge[];
   semanticSignals: SemanticSignal[];
   workspaceId?: string;
+  workspaceSlug?: string;
 }) => {
   const panelRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -165,8 +167,9 @@ export const SelectionPanel = ({
       nodesBySemanticId,
       onOpenFull: navigateInInspector,
       sourceNode: node,
+      workspaceSlug,
     }),
-    [navigateInInspector, node, nodesById, nodesByPath, nodesBySemanticId],
+    [navigateInInspector, node, nodesById, nodesByPath, nodesBySemanticId, workspaceSlug],
   );
   const futureSignals = semanticSignals.filter(
     signal => signal.kind === 'future' || signal.kind === 'question',
@@ -328,14 +331,18 @@ export const SelectionPanel = ({
               <ItemChangeProposalControl
                 itemId={node.id}
                 onReviewProposal={() => onOpenFull(node.id)}
-                renderProposalContent={content => {
+                renderProposalContent={(content, comparison) => {
                   const proposalNode = { ...node, markdown: content };
                   const proposalDocument = parseMarkdownDocument(proposalNode);
 
                   return renderMarkdownBody(proposalDocument.body, {
                     ...markdownContext,
+                    workspaceSlug: undefined,
                     sourceNode: proposalNode,
-                  });
+                  }, comparison ? {
+                    otherBody: parseMarkdownDocument({ ...node, markdown: comparison.content }).body,
+                    side: comparison.side,
+                  } : undefined);
                 }}
                 selectionRootRef={contentRef}
                 workspaceId={workspaceId}
